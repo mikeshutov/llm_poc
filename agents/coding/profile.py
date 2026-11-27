@@ -1,12 +1,5 @@
 from __future__ import annotations
 
-from capabilities.registry.constants import (
-    TOOL_CATEGORY_FINANCE,
-    TOOL_CATEGORY_FINANCE_CRYPTO,
-    TOOL_CATEGORY_MATH,
-    TOOL_CATEGORY_CODE_EXECUTION,
-)
-
 from agent_runtime.models.agent_profile import (
     AgentDelegationArgs,
     AgentExecutionStrategy,
@@ -17,6 +10,10 @@ from capabilities.adapters.math import calculate
 from capabilities.adapters.finance import get_crypto_historical_prices
 from capabilities.adapters.web import web_fetch
 from capabilities.registry.constants import (
+    TOOL_CATEGORY_MATH,
+    TOOL_CATEGORY_FINANCE,
+    TOOL_CATEGORY_FINANCE_CRYPTO,
+    TOOL_CATEGORY_CODE_EXECUTION,
     TOOL_NAME_CALCULATE,
     TOOL_NAME_GET_CRYPTO_HISTORICAL_PRICES,
     TOOL_NAME_CODE_EXECUTE,
@@ -30,7 +27,9 @@ from capabilities.registry.constants import (
     TOOL_NAME_WEB_FETCH,
 )
 from capabilities.registry.tools import MEMORY_TOOLS
-from capabilities.registry.tools import WORKSPACE_TOOLS
+from capabilities.registry.tools import WORKING_MEMORY_TOOLS, WORKSPACE_TOOLS
+from agent_runtime.strategies.working_memory import load_strategy_working_memory_template
+from agent_runtime.planning.prompts.planner_rules import WORKING_MEMORY_LIFECYCLE_RULE
 from agents.coding.prompts import build_coding_prompt
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -68,17 +67,20 @@ def build_coding_profile() -> AgentProfile:
         version=9,
         description=(
             "An agent capable of generating, executing, and validating code to solve "
-            "computational tasks. Use for CSV, structured data files, charts, and source-code artifacts. "
-            "Writes raw content with the correct extension, validates it, and promotes completed artifacts. "
-            "Do not wrap source code in Markdown."
+            "computational tasks."
         ),
-        allowed_categories={TOOL_CATEGORY_MATH, TOOL_CATEGORY_FINANCE, TOOL_CATEGORY_FINANCE_CRYPTO, TOOL_CATEGORY_CODE_EXECUTION},
-        static_tools=static_tools,
-        execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
-        can_delegate_agents=True,
-        default_available_agent_names={AgentName.DELEGATE},
+        allowed_categories={
+            TOOL_CATEGORY_MATH,
+            TOOL_CATEGORY_FINANCE,
+            TOOL_CATEGORY_FINANCE_CRYPTO,
+            TOOL_CATEGORY_CODE_EXECUTION,
+        },
+        static_tools=[*static_tools, *WORKING_MEMORY_TOOLS],
+        execution_strategy=AgentExecutionStrategy.REACT,
         delegatable=True,
-        planner_instruction=build_coding_prompt(),
+        max_turns=10,
+        planner_instruction=f"{WORKING_MEMORY_LIFECYCLE_RULE}\n\n{build_coding_prompt()}",
+        working_memory_template=load_strategy_working_memory_template(AgentExecutionStrategy.REACT),
         delegation_args_schema=AgentDelegationArgs,
     )
 

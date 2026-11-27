@@ -5,7 +5,6 @@ from pathlib import Path
 
 from common.config import UTF8_ENCODING
 
-
 @lru_cache(maxsize=1)
 def build_coding_prompt() -> str:
     return Path(__file__).with_name("coding.md").read_text(encoding=UTF8_ENCODING).strip()

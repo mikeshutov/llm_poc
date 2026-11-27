@@ -32,6 +32,8 @@ class AgentState:
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
+    working_memory_file_name: str | None = None
+    memory_task_completed: bool = False
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().main_agent.planner.provider,
@@ -90,6 +92,25 @@ class AgentState:
 
     def resolve_agent_scope(self) -> str:
         return self.agent_profile.scope
+
+    @property
+    def can_complete(self) -> bool:
+        return not self.agent_profile.uses_memory_state or self.memory_task_completed
+
+    def render_working_memory(self) -> str:
+        """Render the profile's runtime memory template for this task."""
+        return bound_working_memory(self.read_working_memory() or render_working_memory_template(self))
+
+    def read_working_memory(self) -> str:
+        """Return the initialized runtime memory file without template decoration."""
+        path = working_memory_path(self)
+        if path is not None:
+            try:
+                with path.open(encoding=UTF8_ENCODING) as memory_file:
+                    return bound_working_memory(memory_file.read(MAX_WORKING_MEMORY_BYTES + 1)).strip()
+            except (OSError, UnicodeError):
+                return ""
+        return ""
 
     def condense_reasoner_history(self, results: list[ToolResult]) -> None:
         """Persist compaction and remove compactable exchanges from active history."""

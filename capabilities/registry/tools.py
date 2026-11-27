@@ -1,3 +1,4 @@
+from common.config import get_env_bool, get_env_float, get_env_int
 from capabilities.registry.constants import (
     TOOL_CATEGORY_PRODUCTS,
     TOOL_CATEGORY_WEATHER,
@@ -19,7 +20,6 @@ from capabilities.registry.constants import (
     TOOL_CATEGORY_WRITING,
     TOOL_CATEGORY_WORKSPACE,
 )
-from common.config import get_env_bool, get_env_float, get_env_int
 from capabilities.adapters.books import search_books
 from capabilities.adapters.code import code_execute
 from capabilities.adapters.calendar import get_world_time, public_holidays_lookup
@@ -83,6 +83,9 @@ from capabilities.adapters.workspace import (
     workspace_file_read,
     workspace_file_write,
 )
+from capabilities.adapters.workspace.working_memory import (
+    update_memory_state,
+)
 from capabilities.registry.constants import TOOL_RESULT_TYPE_BOOK_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CALCULATION
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CODE_EXECUTION
@@ -135,7 +138,7 @@ BRAVE_RETRY_POLICY = RetryPolicy(
 )
 
 # Tool Definitions
-PRODUCT_TOOLS = [Tool(search_products, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_PRODUCT_RESULTS, cache_policy=ToolCachePolicy(900)), Tool(list_product_categories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_CATEGORIES, cache_policy=ToolCachePolicy(3600))]
+PRODUCT_TOOLS = [Tool(search_products, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_RESULTS, cache_policy=ToolCachePolicy(900)), Tool(list_product_categories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_CATEGORIES, cache_policy=ToolCachePolicy(3600))]
 WEATHER_TOOLS = [
     Tool(get_weather, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEATHER, cache_policy=ToolCachePolicy(300)),
 ]
@@ -148,10 +151,10 @@ CRYPTO_TOOLS = [
     Tool(get_crypto_historical_prices, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CRYPTO_MARKET, cache_policy=ToolCachePolicy(3600)),
 ]
 WEB_SEARCH_TOOLS = [
-    Tool(generic_web_search, can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
+    Tool(generic_web_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(news_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(hn_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300)),
-    Tool(web_fetch, can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
+    Tool(web_fetch, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
 ]
 KNOWLEDGE_TOOLS = [
     Tool(wikipedia_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_KNOWLEDGE, cache_policy=ToolCachePolicy(3600)),
@@ -164,13 +167,14 @@ BOOKS_TOOLS = [Tool(search_books, can_run_concurrently=True, result_type=TOOL_RE
 LANGUAGE_TOOLS = [Tool(define_word, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_DEFINITION, cache_policy=ToolCachePolicy(86400))]
 FOOD_TOOLS = [
     Tool(
-        search_meals, can_run_concurrently=True,
+        search_meals,
+        can_run_concurrently=True,
         result_type=TOOL_RESULT_TYPE_MEAL_RESULTS,
         cache_policy=ToolCachePolicy(3600),
     ),
     Tool(search_cocktails, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_COCKTAIL_RESULTS, cache_policy=ToolCachePolicy(3600)),
 ]
-MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
+MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
 CODE_EXECUTION_TOOLS = [Tool(code_execute, result_type=TOOL_RESULT_TYPE_CODE_EXECUTION, version=2)]
 GAMES_TOOLS = [
     Tool(get_commander_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_DECKS, cache_policy=ToolCachePolicy(3600)),
@@ -194,7 +198,8 @@ FILE_MANAGEMENT_TOOLS = [
 ]
 WRITING_TOOLS = [
     Tool(
-        writing_templates, can_run_concurrently=True,
+        writing_templates,
+        can_run_concurrently=True,
         result_type=TOOL_RESULT_TYPE_WRITING_TEMPLATES,
         version=1,
         cache_policy=ToolCachePolicy(3600),
@@ -204,13 +209,24 @@ WORKSPACE_READ_TOOLS = [
     Tool(workspace_file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
     Tool(workspace_file_list, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
 ]
+
+# Ordinary workspace operations are safe for agents that need to inspect or
+# maintain workspace state. Promotion is intentionally kept out of
+# this group because it converts a workspace file into a managed artifact.
 WORKSPACE_COMMON_TOOLS = [
-    Tool(workspace_file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
+    Tool(workspace_file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=4),
     *WORKSPACE_READ_TOOLS,
-    Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
+    Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=4),
     Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
 ]
 # Promotion publishes managed artifacts; keep it separate from workspace edits.
+WORKSPACE_PROMOTION_TOOLS = [
+    Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
+]
+WORKSPACE_TOOLS = [*WORKSPACE_COMMON_TOOLS, *WORKSPACE_PROMOTION_TOOLS]
+WORKSPACE_MUTATION_TOOLS = [
+    tool for tool in WORKSPACE_COMMON_TOOLS if tool.name not in {item.name for item in WORKSPACE_READ_TOOLS}
+]
 WORKSPACE_PROMOTION_TOOLS = [
     Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
 ]
@@ -243,6 +259,9 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     TOOL_CATEGORY_PRODUCTS: ToolCategory(
         tools=PRODUCT_TOOLS,
         description="Search and browse products and product categories from the internal catalog.",
+        rules=[
+            "Make sure that previous context is taken into account when providing filters unless explicitly told not to.",
+        ]
     ),
     TOOL_CATEGORY_WEATHER: ToolCategory(
         tools=WEATHER_TOOLS,

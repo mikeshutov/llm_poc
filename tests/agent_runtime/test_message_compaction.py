@@ -23,11 +23,74 @@ def test_appending_results_does_not_itself_compact_history(plan_factory, plan_st
     ]
 
 
-def test_agent_state_condenses_mixed_calls_but_retains_noncompactable_tools(agent_state_factory, tool_exchange_factory):
-    persistent = StructuredTool.from_function(
-        lambda: None, name="persistent_tool", description="Retained context", metadata={"compactable": False},
-    )
-    GLOBAL_TOOL_REGISTRY.register(persistent)
+def test_read_phase_sees_saved_memory_and_compacted_prior_history(
+    update_memory_state,
+    recording_tool_repository,
+    monkeypatch,
+):
+    state, old_id = update_memory_state
+    reads = []
+
+    def execute(name, **kwargs):
+        if name == "update_memory_state":
+            return call_tool(name=name, **kwargs)
+        assert "Findings" in state.read_working_memory()
+        assert recording_tool_repository.compacted_ids == {old_id}
+        assert not state.reasoner_message_history
+        assert state.result.tool_call_ids == [old_id]  # No current-batch records exist yet.
+        reads.append(name)
+        return ToolResult(result={"new": True})
+
+    # Discovery is itself serial, so leave only the read and memory update.
+    state.node_states.planner.plan.steps = [
+        step for step in state.node_states.planner.plan.steps if step.tool != "discover_capabilities"
+    ]
+    monkeypatch.setattr("agent_runtime.execution.tool_executor.call_tool", execute)
+
+    run_executor(state)
+
+    assert reads == ["web_search"]
+    assert [message.name for message in state.reasoner_message_history if isinstance(message, ToolMessage)] == [
+        "web_search", "update_memory_state",
+    ]
+
+
+def test_multiple_memory_writes_never_compact_current_batch_results(
+    plan_step_factory,
+    update_memory_state,
+    recording_tool_repository,
+):
+    state, old_id = update_memory_state
+    state.node_states.planner.plan.steps.append(plan_step_factory(
+        id="second-memory", tool="update_memory_state", plan="Save again", args={"append": "More findings"},
+    ))
+
+    run_executor(state)
+
+    assert recording_tool_repository.compacted_ids == {old_id}
+    assert [message.name for message in state.reasoner_message_history if isinstance(message, ToolMessage)] == [
+        "web_search", "discover_capabilities", "update_memory_state", "update_memory_state",
+    ]
+
+
+def test_completion_update_cannot_hide_unreviewed_batch_results(
+    update_memory_state,
+    recording_tool_repository,
+):
+    state, old_id = update_memory_state
+    state.node_states.planner.plan.steps[-1].args["task_completed"] = True
+
+    run_executor(state)
+
+    memory_result = state.gather_tool_results()[-1]
+    assert memory_result.status == "error"
+    assert "must run alone" in memory_result.result["error"]
+    assert not recording_tool_repository.compacted_ids
+    assert state.node_states.planner.decision_status != "satisfied"
+    assert "Old search results already viewed" in state.reasoner_message_history[1].content
+
+
+def test_agent_state_condenses_mixed_calls_but_retains_excluded_tools(agent_state_factory, tool_exchange_factory):
     state = agent_state_factory()
     user = HumanMessage(content="Find an answer")
     assistant = AIMessage(content="", tool_calls=[
