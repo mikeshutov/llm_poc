@@ -271,5 +271,3 @@ def test_evaluator_router_synthesizes_after_profile_completion_tool(agent_state_
     ]
 
     assert evaluator_router(state) == SYNTHESIZE_EDGE
-
-
