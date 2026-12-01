@@ -10,6 +10,7 @@ import pytest
 
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
+from agent_runtime.models.agent_checkpoint import AgentToolResult
 from capabilities.registry.constants import (
     TOOL_CATEGORY_FILE_MANAGEMENT,
     TOOL_CATEGORY_MATH,
@@ -23,6 +24,8 @@ from langchain_core.tools import StructuredTool
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
 from agent_runtime.strategies.single_pass.graph import DirectReturnStrategy
 from agent_runtime.context import current_agent_state
+from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from tests.fixtures.evidence import selected_evidence
 
 
 def test_substitute_refs_uses_typed_tool_results() -> None:
@@ -212,7 +215,7 @@ def test_run_executor_exposes_only_final_subagent_evaluation(
     assert outcome.status == "needs_input"
     assert outcome.reason == "The annual wage series."
     assert outcome.missing_inputs == ["The annual wage series."]
-    assert parent.direct_tool_results[0].result["status"] == "pending"
+    assert "status" not in parent.direct_tool_results[0].result
 
 
 def test_executor_runs_explicitly_concurrent_tools_and_agents_together(
@@ -283,8 +286,8 @@ def test_executor_preserves_failures_and_duplicate_results(
     monkeypatch.setattr("agent_runtime.execution.tool_executor.call_tool", broken)
     run_executor(state)
 
-    assert len(calls) == 2
     results = state.gather_tool_results()
+    assert len(calls) == 2
     assert "Provider unavailable" in results[0].result["error"]
     assert results[2].result["status"] == "duplicate"
     assert [result.plan_step_id for result in results] == [step.db_id for step in plan.steps]
@@ -330,26 +333,29 @@ def test_discovery_cannot_grant_permissions_at_execution(
     assert "not allowed" in state.direct_tool_results[1].result["error"]
 
 
-def test_executor_persists_agent_result_with_original_step_and_evidence(
+def test_executor_persists_agent_result_with_original_step_and_accepted_ids_only(
     monkeypatch,
     agent_state_factory,
     recording_tool_repository,
     plan_factory,
     plan_step_factory,
     evidence_factory,
+    runtime_workspace,
 ) -> None:
     plan = plan_factory(steps=[
         plan_step_factory(id="E1", plan="Write a document", tool="document_writing", args={"task": "Write a document"}),
     ])
     parent = agent_state_factory(plan=plan)
     parent.execution_context.roundtrip_id = uuid4()
+    parent.execution_context.conversation_id = "conversation-test"
     parent.agent_profile.name = "request_orchestrator"
-    child = agent_state_factory(profile=DOCUMENT_WRITING_PROFILE)
+    child = agent_state_factory(profile=DOCUMENT_WRITING_PROFILE, execution_context=parent.execution_context)
     parent.available_agent_states = {"document_writing": child}
     evidence = evidence_factory(id=str(uuid4()), type="file", source="test", summary="Document saved")
 
     def run_child(state):
-        state.direct_tool_results.append(ToolResult(result={"saved": True}, evidence=[evidence]))
+        state.direct_tool_results.append(ToolResult(tool_name="workspace_file_write", result={"saved": True}, evidence=[evidence]))
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence(evidence.id)})
         return state
 
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: run_child)
@@ -359,12 +365,15 @@ def test_executor_persists_agent_result_with_original_step_and_evidence(
     step = payload["step"]
     assert step is plan.steps[0]
     assert payload["output_payload"].plan_step_id == step.db_id
-    assert payload["evidence"] == [evidence]
+    assert payload["evidence"] == []
     assert "evidence" not in payload["output_payload"].result
-    assert payload["output_payload"].result["output_evidence_ids"] == [evidence.id]
+    assert payload["output_payload"].result["relevant_evidence"] == selected_evidence(evidence.id)
     assert payload["is_subagent"] is False
     assert parent.result.tool_call_ids == [call_id]
-    assert "Document saved" in parent.reasoner_message_history[1].content
+    assert evidence.id not in parent.reasoner_message_history[1].content
+    assert "ev_1" in parent.reasoner_message_history[1].content
+    assert parent.evidence_refs["ev_1"] == evidence.id
+    assert "Document saved" not in parent.reasoner_message_history[1].content
 
 
 def test_executor_persists_failure_status_and_direct_return_does_not_report_success(
@@ -393,34 +402,24 @@ def test_executor_persists_failure_status_and_direct_return_does_not_report_succ
     assert state.result.execution_status.value == "failed"
 
 
-@pytest.mark.parametrize("answer_status, execution_status, expected", [
-    (AnswerStatus.SUCCESS, ExecutionStatus.SUCCESS, "completed the delegated task"),
-    (AnswerStatus.PARTIAL_SUCCESS, ExecutionStatus.SUCCESS, "partially completed the delegated task"),
-    (AnswerStatus.SUCCESS, ExecutionStatus.PARTIAL, "partially completed the delegated task"),
-    (AnswerStatus.FAILED, ExecutionStatus.NO_NEW_WORK, "stopped because no new work was available"),
-    (AnswerStatus.FAILED, ExecutionStatus.FAILED, "failed to complete the delegated task"),
-    (AnswerStatus.PENDING, ExecutionStatus.PENDING, "has not completed the delegated task"),
-])
-def test_delegated_summary_reflects_status(
+def test_delegated_handoff_deduplicates_accepted_evidence(
     agent_profile_factory,
-    agent_state_factory,
-    answer_status,
-    execution_status,
-    expected,
+    checkpoint_state_factory,
     evidence_factory,
 ):
-    child = agent_state_factory(profile=agent_profile_factory(
-        name="child", scope="main_agent", execution_strategy=AgentExecutionStrategy.REACT,
-    ))
-    child.result = child.result.copy(answer_status=answer_status, execution_status=execution_status)
     evidence = evidence_factory(id="ev-1", type="test", source="test", summary="Supporting finding")
-    child.direct_tool_results = [ToolResult(evidence=[evidence, evidence])]
+    child = checkpoint_state_factory(profile=agent_profile_factory(
+        name="child", scope="main_agent", execution_strategy=AgentExecutionStrategy.REACT,
+    ), entries=[{"relevant_evidence": selected_evidence(evidence.id, evidence.id)}])
+    child.direct_tool_results = [
+        ToolResult(evidence=[evidence, evidence]),
+        ToolResult(tool_name="delegate", result=AgentToolResult(
+            checkpoints="",
+            relevant_evidence=selected_evidence(evidence.id, evidence.id),
+        ).model_dump()),
+    ]
 
-    result = _agent_completion_result(agent_name="child", state=child, task="Do the task")
+    result = _agent_completion_result(agent_name="child", state=child)
 
-    assert result.result["summary"] == f"child {expected}. Supporting finding"
-    assert result.result["status"] == (
-        execution_status.value if execution_status not in {ExecutionStatus.PENDING, ExecutionStatus.SUCCESS}
-        else answer_status.value
-    )
-    assert result.evidence == [evidence]
+    assert result.result["relevant_evidence"] == selected_evidence(evidence.id)
+    assert result.evidence == []

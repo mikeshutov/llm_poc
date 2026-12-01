@@ -4,25 +4,25 @@ import json
 
 from langchain_core.messages import AIMessage, ToolMessage
 
-from common.data import bounded_json_value
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.evidence_refs import project_evidence_refs, render_evidence_refs
+from agent_runtime.tool_payload import serialize_tool_payload
 from retrieval.evidence import ToolResult
 
 
 def _model_facing_tool_result(result: ToolResult) -> dict:
     """Serialize tool output without exposing internal execution identifiers.
 
-    Evidence UUIDs are projected to agent-local references when appended.
-    Tool-call and plan-step IDs are transport/debugging identifiers and are
-    deliberately kept out of the model-facing tool message.
+    append_execution_messages projects canonical evidence IDs to agent-local
+    references. Tool-call and plan-step IDs are transport/debugging identifiers
+    and are deliberately kept out of the model-facing tool message.
     """
     payload = {
         "tool_name": result.tool_name,
         "iteration": result.iteration,
         "hypothesis": result.hypothesis,
-        "result": bounded_json_value(result.result, max_bytes=12_000),
+        "result": serialize_tool_payload(result.result, max_bytes=12_000),
         "tool_metadata": result.tool_metadata.model_dump(mode="json", exclude_none=True),
         "evidence": [evidence.model_dump(mode="json") for evidence in result.evidence],
     }
@@ -46,6 +46,7 @@ def append_execution_messages(state: AgentState) -> None:
     for step in plan.steps:
         if not step.tool:
             continue
+        result = results_by_step.get(str(step.db_id))
         capability_name = step.tool
         if use_native_tool_args:
             capability_args = step.args
@@ -66,7 +67,6 @@ def append_execution_messages(state: AgentState) -> None:
                 }],
             )
         )
-        result = results_by_step.get(str(step.db_id))
         payload = (
             {"tool_name": capability_name, "status": "pending"}
             if result is None
@@ -74,6 +74,7 @@ def append_execution_messages(state: AgentState) -> None:
         )
         state.reasoner_message_history.append(
             ToolMessage(
+                id=str(result.tool_call_id or result.plan_step_id) if result is not None else None,
                 content=json.dumps(project_evidence_refs(payload, state.evidence_refs), default=str),
                 tool_call_id=step.id,
                 name=capability_name,

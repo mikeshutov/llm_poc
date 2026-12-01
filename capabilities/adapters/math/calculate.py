@@ -30,7 +30,6 @@ class CalculateArgs(BaseModel):
         description="A mathematical expression to evaluate. Supports standard arithmetic, and math functions like sqrt, sin, cos, log, pi, e etc."
     )
 
-
 @tool(
     TOOL_NAME_CALCULATE,
     args_schema=CalculateArgs,
@@ -50,7 +49,3 @@ def calculate(expression: str) -> ToolResult:
         return _tool_result(str(result))
     except Exception as e:
         return ToolResult.error(f"Could not evaluate expression: {e}")
-
-
-
-

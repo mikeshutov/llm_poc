@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE, ModelSelection
 from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentKind, AgentProfile
+from capabilities.registry.tools import CHECKPOINT_TOOLS
+from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 
 
 class AgentType(StrEnum):
@@ -64,7 +66,11 @@ class Agent(BaseModel):
                 config.stage: ModelSelection(provider=config.provider, model=config.model)
                 for config in self.model_configs
             },
-            planner_instruction=self.planner_instruction,
+            planner_instruction=(
+                self.planner_instruction if self.execution_strategy == AgentExecutionStrategy.DIRECT_RETURN
+                else f"{CHECKPOINT_LIFECYCLE_RULE}\n\n{self.planner_instruction}"
+            ),
+            static_tools=list(CHECKPOINT_TOOLS),
             delegatable=True,
             max_turns=self.max_turns,
         )

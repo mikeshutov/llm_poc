@@ -120,6 +120,7 @@ class ToolOutcome(BaseModel):
 
 
 class ToolResult(BaseModel):
+    visible_evidence_ids: list[str] | None = Field(default=None, exclude=True)
     tool_call_id: UUID | None = None
     plan_step_id: UUID | None = None
     tool_name: str = ""

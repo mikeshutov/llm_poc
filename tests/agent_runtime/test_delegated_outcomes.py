@@ -24,21 +24,18 @@ def test_delegated_outcomes_follow_final_status_for_every_strategy(
     state.result = state.result.copy(answer_status=answer, execution_status=execution)
     state.node_states.evaluator.missing_information = ["Missing source"]
 
-    result = _agent_completion_result(agent_name="helper", state=state, task="Research")
+    result = _agent_completion_result(agent_name="helper", state=state)
 
     assert result.state.status == outcome
     assert result.state.missing_inputs == ([] if outcome == ToolOutcomeStatus.COMPLETED else ["Missing source"])
-    assert result.result["status"] == (
-        execution.value if execution not in {ExecutionStatus.PENDING, ExecutionStatus.SUCCESS} else answer.value
-    )
-    assert type(result.result["status"]) is str
+    assert set(result.result) == {"checkpoints", "relevant_evidence", "artifact_paths"}
 
 
 def test_delegated_outcome_preserves_failure_reason(agent_state_factory):
     state = agent_state_factory()
     state.result = state.result.copy(answer_status=AnswerStatus.FAILED, execution_status=ExecutionStatus.FAILED)
 
-    result = _agent_completion_result(agent_name="helper", state=state, task="Research", error="Provider failed")
+    result = _agent_completion_result(agent_name="helper", state=state, error="Provider failed")
 
     assert result.state.status == ToolOutcomeStatus.FAILED
     assert result.state.reason == "Provider failed"

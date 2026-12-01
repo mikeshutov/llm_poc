@@ -12,7 +12,7 @@ from common.http import HttpClientError
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
 from capabilities.registry.tools import (
-    WORKING_MEMORY_TOOLS,
+    CHECKPOINT_TOOLS,
     WORKSPACE_MUTATION_TOOLS,
     WORKSPACE_PROMOTION_TOOLS,
     tools,
@@ -63,7 +63,10 @@ def build_agent_tool(profile):
         name=profile.name,
         description=profile.description,
         args_schema=profile.delegation_args_schema,
-        metadata={"agent_name": profile.name, "can_run_concurrently": profile.can_run_concurrently},
+        metadata={
+            "agent_name": profile.name,
+            "can_run_concurrently": profile.can_run_concurrently,
+        },
     )
 
 
@@ -274,7 +277,7 @@ PROFILE_RUNTIME_TOOLS = (
     upsert_user_attribute,
 )
 AGENT_ONLY_TOOLS = tuple([
-    *WORKING_MEMORY_TOOLS,
+    *CHECKPOINT_TOOLS,
     *WORKSPACE_MUTATION_TOOLS,
     *WORKSPACE_PROMOTION_TOOLS,
 ])

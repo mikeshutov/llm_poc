@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 from typing import Any
+from uuid import UUID
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import ToolMessage
 
-from agent_runtime.compaction import should_compact_tool
+from agent_runtime.compaction import filter_evidence, prompt_tool_results
+from agent_runtime.models.agent_checkpoint import CheckpointState
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
 from llm.conversation_model_config import ConversationModelConfig
@@ -32,8 +35,9 @@ class AgentState:
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
-    working_memory_file_name: str | None = None
-    memory_task_completed: bool = False
+    evidence_refs: dict[str, str] = field(default_factory=dict)
+    checkpoints: CheckpointState = field(default_factory=CheckpointState)
+    checkpoint_history_index: int = 0
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().main_agent.planner.provider,
@@ -95,65 +99,47 @@ class AgentState:
 
     @property
     def can_complete(self) -> bool:
-        return not self.agent_profile.uses_memory_state or self.memory_task_completed
+        return not self.agent_profile.uses_checkpoints or self.checkpoints.task_completed
 
-    def render_working_memory(self) -> str:
-        """Render the profile's runtime memory template for this task."""
-        return bound_working_memory(self.read_working_memory() or render_working_memory_template(self))
-
-    def read_working_memory(self) -> str:
-        """Return the initialized runtime memory file without template decoration."""
-        path = working_memory_path(self)
-        if path is not None:
-            try:
-                with path.open(encoding=UTF8_ENCODING) as memory_file:
-                    return bound_working_memory(memory_file.read(MAX_WORKING_MEMORY_BYTES + 1)).strip()
-            except (OSError, UnicodeError):
-                return ""
-        return ""
-
-    def condense_reasoner_history(self, results: list[ToolResult]) -> None:
-        """Persist compaction and remove compactable exchanges from active history."""
-        omitted_call_ids = {
-            str(call.get("id", ""))
-            for message in self.reasoner_message_history
-            if isinstance(message, AIMessage)
-            for call in message.tool_calls or []
-            if (
-                call.get("id")
-                and should_compact_tool(str(call.get("name", "")))
-            )
+    def filter_checkpoint_evidence(self, relevant_ids: list[str]) -> None:
+        """Filter only viewed evidence since this run's last successful checkpoint."""
+        visible_ids = set(relevant_ids)
+        visible_refs = visible_ids | {
+            reference for reference, evidence_id in self.evidence_refs.items()
+            if evidence_id in visible_ids
         }
-        if not omitted_call_ids:
-            return
-
-        if self.result.tool_call_ids:
-            repository = message_repository.MessageToolRepository()
-            repository.mark_compacted([
-                result.tool_call_id
-                for result in results
-                if result.tool_call_id is not None and should_compact_tool(result.tool_name)
-            ])
-
-        condensed_history: list = []
-        for message in self.reasoner_message_history:
-            if isinstance(message, ToolMessage):
-                if str(message.tool_call_id) in omitted_call_ids:
-                    continue
-                condensed_history.append(message)
+        updates = []
+        result_ids = []
+        reviewed_ids = set()
+        owned_ids = {str(identifier) for identifier in self.result.tool_call_ids}
+        for index in range(self.checkpoint_history_index, len(self.reasoner_message_history)):
+            message = self.reasoner_message_history[index]
+            if not isinstance(message, ToolMessage) or not isinstance(message.content, str):
                 continue
-            if isinstance(message, AIMessage) and message.tool_calls:
-                remaining_calls = [
-                    call for call in message.tool_calls
-                    if str(call.get("id", "")) not in omitted_call_ids
-                ]
-                if not remaining_calls:
-                    continue
-                if len(remaining_calls) != len(message.tool_calls):
-                    condensed_history.append(message.model_copy(update={"tool_calls": remaining_calls}))
-                    continue
-            condensed_history.append(message)
-        self.reasoner_message_history[:] = condensed_history
+            try:
+                payload = json.loads(message.content)
+            except (ValueError, TypeError):
+                continue
+            updates.append((index, message.model_copy(update={
+                "content": json.dumps(filter_evidence(payload, visible_refs)),
+            })))
+            reviewed_ids.add(message.id)
+            if message.id in owned_ids:
+                result_ids.append(UUID(message.id))
+        if result_ids:
+            message_repository.MessageToolRepository().set_visible_evidence(result_ids, relevant_ids)
+        for index, message in updates:
+            self.reasoner_message_history[index] = message
+        self.direct_tool_results[:] = [
+            result.model_copy(update={"visible_evidence_ids": list(relevant_ids)})
+            if str(result.tool_call_id or result.plan_step_id) in reviewed_ids else result
+            for result in self.direct_tool_results
+        ]
+        self.checkpoint_history_index = len(self.reasoner_message_history)
+
+    def gather_prompt_tool_results(self) -> list[ToolResult]:
+        """Project reviewed results without changing audit data or lookup access."""
+        return prompt_tool_results(self.gather_tool_results())
 
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)

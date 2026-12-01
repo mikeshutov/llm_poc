@@ -5,9 +5,10 @@ from conversation.models.conversation_models import (
     ConversationMessage,
     ConversationContext,
 )
+from common.config import UTF8_ENCODING
 from conversation.repository.repo_factory import get_conversation_repo
 from common.data import bounded_json_value
-from common.config import UTF8_ENCODING
+from agent_runtime.compaction import filter_evidence
 
 MAX_CONTEXT_MESSAGES = 120
 MAX_CONTEXT_BYTES = 120_000
@@ -22,17 +23,13 @@ def _project_context_message(message: ConversationMessage) -> dict:
         return {}
     if kind in {"tool_call", "tool_result"}:
         payload = dict(message.payload or {})
+        if kind == "tool_result":
+            payload = filter_evidence(
+                payload, None if message.visible_evidence_ids is None else set(message.visible_evidence_ids),
+            )
         output = payload.pop("output_payload", None)
         if kind == "tool_result" and isinstance(output, dict):
             payload["result"] = output.get("result")
-        if isinstance(payload.get("evidence"), list):
-            payload["evidence"] = [
-                bounded_json_value(
-                    item,
-                    max_bytes=8_000,
-                ) if isinstance(item, dict) else item
-                for item in payload["evidence"]
-            ]
     else:
         payload = {
             key: message.payload.get(key)
@@ -71,7 +68,7 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
         after_message_index=after_index,
         newest_first=True,
     )
-    # Keep the non-compacted ordered message stream for model callers.  The
+    # Keep the ordered message stream for model callers. The
     # visible subset is derived separately for summaries and chat history.
     messages: list[dict] = []
     # list_roundtrips returns only completed roundtrips. ConversationRepository
@@ -83,7 +80,6 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             roundtrip.id,
             include_internal=True,
             exclude_subagents=True,
-            exclude_compacted=True,
         )
         for message in roundtrip_messages:
             if not message.content.strip() and not message.payload:
@@ -92,7 +88,7 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             if projected:
                 messages.append(projected)
 
-    # Trim complete exchanges so the prompt never needs synthetic orphan calls.
+    # Remove the oldest exchange as a unit, never just one half of a pair.
     while messages and (
         len(messages) > MAX_CONTEXT_MESSAGES
         or len(json.dumps(messages, default=str).encode(UTF8_ENCODING)) > MAX_CONTEXT_BYTES

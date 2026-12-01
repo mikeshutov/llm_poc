@@ -27,9 +27,8 @@ from capabilities.registry.constants import (
     TOOL_NAME_WEB_FETCH,
 )
 from capabilities.registry.tools import MEMORY_TOOLS
-from capabilities.registry.tools import WORKING_MEMORY_TOOLS, WORKSPACE_TOOLS
-from agent_runtime.strategies.working_memory import load_strategy_working_memory_template
-from agent_runtime.planning.prompts.planner_rules import WORKING_MEMORY_LIFECYCLE_RULE
+from capabilities.registry.tools import CHECKPOINT_TOOLS, WORKSPACE_TOOLS
+from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from agents.coding.prompts import build_coding_prompt
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -67,7 +66,9 @@ def build_coding_profile() -> AgentProfile:
         version=9,
         description=(
             "An agent capable of generating, executing, and validating code to solve "
-            "computational tasks."
+            "computational tasks. Use for CSV, structured data files, charts, and source-code artifacts. "
+            "Writes raw content with the correct extension, validates it, and promotes completed artifacts. "
+            "Do not wrap source code in Markdown."
         ),
         allowed_categories={
             TOOL_CATEGORY_MATH,
@@ -75,12 +76,12 @@ def build_coding_profile() -> AgentProfile:
             TOOL_CATEGORY_FINANCE_CRYPTO,
             TOOL_CATEGORY_CODE_EXECUTION,
         },
-        static_tools=[*static_tools, *WORKING_MEMORY_TOOLS],
-        execution_strategy=AgentExecutionStrategy.REACT,
+        static_tools=[*static_tools, *CHECKPOINT_TOOLS],
+        execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
+        can_delegate_agents=True,
+        default_available_agent_names={AgentName.DELEGATE},
         delegatable=True,
-        max_turns=10,
-        planner_instruction=f"{WORKING_MEMORY_LIFECYCLE_RULE}\n\n{build_coding_prompt()}",
-        working_memory_template=load_strategy_working_memory_template(AgentExecutionStrategy.REACT),
+        planner_instruction=f"{CHECKPOINT_LIFECYCLE_RULE}\n\n{build_coding_prompt()}",
         delegation_args_schema=AgentDelegationArgs,
     )
 

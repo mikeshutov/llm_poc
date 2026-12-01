@@ -83,8 +83,8 @@ from capabilities.adapters.workspace import (
     workspace_file_read,
     workspace_file_write,
 )
-from capabilities.adapters.workspace.working_memory import (
-    update_memory_state,
+from capabilities.adapters.workspace.checkpoint import (
+    add_checkpoint,
 )
 from capabilities.registry.constants import TOOL_RESULT_TYPE_BOOK_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CALCULATION
@@ -138,7 +138,7 @@ BRAVE_RETRY_POLICY = RetryPolicy(
 )
 
 # Tool Definitions
-PRODUCT_TOOLS = [Tool(search_products, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_RESULTS, cache_policy=ToolCachePolicy(900)), Tool(list_product_categories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_CATEGORIES, cache_policy=ToolCachePolicy(3600))]
+PRODUCT_TOOLS = [Tool(search_products, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_PRODUCT_RESULTS, cache_policy=ToolCachePolicy(900)), Tool(list_product_categories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_CATEGORIES, cache_policy=ToolCachePolicy(3600))]
 WEATHER_TOOLS = [
     Tool(get_weather, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEATHER, cache_policy=ToolCachePolicy(300)),
 ]
@@ -151,10 +151,10 @@ CRYPTO_TOOLS = [
     Tool(get_crypto_historical_prices, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CRYPTO_MARKET, cache_policy=ToolCachePolicy(3600)),
 ]
 WEB_SEARCH_TOOLS = [
-    Tool(generic_web_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
+    Tool(generic_web_search, can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(news_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(hn_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300)),
-    Tool(web_fetch, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
+    Tool(web_fetch, can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
 ]
 KNOWLEDGE_TOOLS = [
     Tool(wikipedia_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_KNOWLEDGE, cache_policy=ToolCachePolicy(3600)),
@@ -174,7 +174,7 @@ FOOD_TOOLS = [
     ),
     Tool(search_cocktails, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_COCKTAIL_RESULTS, cache_policy=ToolCachePolicy(3600)),
 ]
-MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
+MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
 CODE_EXECUTION_TOOLS = [Tool(code_execute, result_type=TOOL_RESULT_TYPE_CODE_EXECUTION, version=2)]
 GAMES_TOOLS = [
     Tool(get_commander_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_DECKS, cache_policy=ToolCachePolicy(3600)),
@@ -219,13 +219,8 @@ WORKSPACE_COMMON_TOOLS = [
     Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=4),
     Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
 ]
-# Promotion publishes managed artifacts; keep it separate from workspace edits.
-WORKSPACE_PROMOTION_TOOLS = [
-    Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
-]
-WORKSPACE_TOOLS = [*WORKSPACE_COMMON_TOOLS, *WORKSPACE_PROMOTION_TOOLS]
-WORKSPACE_MUTATION_TOOLS = [
-    tool for tool in WORKSPACE_COMMON_TOOLS if tool.name not in {item.name for item in WORKSPACE_READ_TOOLS}
+CHECKPOINT_TOOLS = [
+    Tool(add_checkpoint, version=3),
 ]
 WORKSPACE_PROMOTION_TOOLS = [
     Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
@@ -259,9 +254,6 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     TOOL_CATEGORY_PRODUCTS: ToolCategory(
         tools=PRODUCT_TOOLS,
         description="Search and browse products and product categories from the internal catalog.",
-        rules=[
-            "Make sure that previous context is taken into account when providing filters unless explicitly told not to.",
-        ]
     ),
     TOOL_CATEGORY_WEATHER: ToolCategory(
         tools=WEATHER_TOOLS,

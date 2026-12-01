@@ -31,7 +31,7 @@ def registered_tool_registry(monkeypatch):
 class RecordingToolRepository:
     def __init__(self, *, records=None):
         self.records = dict(records or {})
-        self.compacted_ids = set()
+        self.visible_evidence = {}
 
     def count_request_hash(self, roundtrip_id, signature):
         return sum(
@@ -51,8 +51,13 @@ class RecordingToolRepository:
             for call_id in ids
         ]
 
-    def mark_compacted(self, ids):
-        self.compacted_ids.update(ids)
+    def set_visible_evidence(self, ids, evidence_ids):
+        for identifier in ids:
+            self.visible_evidence.setdefault(identifier, list(evidence_ids))
+            output = self.records[identifier]["output_payload"]
+            self.records[identifier]["output_payload"] = output.model_copy(update={
+                "visible_evidence_ids": self.visible_evidence[identifier],
+            })
 
 
 @pytest.fixture

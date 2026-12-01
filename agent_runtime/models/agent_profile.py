@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from llm.conversation_model_config import EVALUATOR_STAGE, ModelSelection, PLANNER_STAGE
 from capabilities.registry.tools import TOOL_CATEGORIES
+from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 from agent_runtime.planning.prompts.planner_rules import DEFAULT_PLANNER_PROMPT_INSTRUCTION
 
 class AgentName(StrEnum):
@@ -79,7 +80,6 @@ class AgentProfile:
     max_turns: int = DEFAULT_MAX_TURNS
     can_run_concurrently: bool = True
     include_user_profile: bool = False
-    required_completion_tools: set[str] = field(default_factory=set)
     planner_instruction: str = DEFAULT_PLANNER_PROMPT_INSTRUCTION
     synthesis_instruction: str = DEFAULT_SYNTHESIS_INSTRUCTION
     delegation_args_schema: type[BaseModel] = AgentDelegationArgs
@@ -122,3 +122,7 @@ class AgentProfile:
     @property
     def tool_names(self) -> set[str]:
         return set(self.tools_by_name.keys())
+
+    @property
+    def uses_checkpoints(self) -> bool:
+        return self.execution_strategy != AgentExecutionStrategy.DIRECT_RETURN and TOOL_NAME_ADD_CHECKPOINT in self.tools_by_name

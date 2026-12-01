@@ -5,6 +5,7 @@ from rendering.debug import EXECUTION_RESULT_KIND
 from agent_runtime.constants import EVALUATE_EDGE, PLAN_EDGE, SYNTHESIZE_EDGE, NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
+from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 
 
 def run_execution_result_validator(state: AgentState) -> AgentState:
@@ -30,7 +31,11 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
         execution_status = ExecutionStatus.NO_NEW_WORK
     else:
         has_evidence = any(tool_result.evidence for tool_result in tool_results)
-        answer_status = AnswerStatus.PARTIAL_SUCCESS if has_evidence else AnswerStatus.FAILED
+        checkpoint_saved = any(
+            result.tool_name == TOOL_NAME_ADD_CHECKPOINT and result.status == "completed"
+            for result in tool_results
+        )
+        answer_status = AnswerStatus.PARTIAL_SUCCESS if has_evidence or checkpoint_saved else AnswerStatus.FAILED
         completed_count = sum(call_status == "completed" for call_status in statuses)
         if completed_count == len(statuses) and statuses:
             execution_status = ExecutionStatus.SUCCESS

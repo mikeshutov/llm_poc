@@ -104,9 +104,9 @@ def test_react_stops_when_executor_reports_saved_completion(
     state = react_agent_state_factory()
     step = plan_step_factory(
         id="E1",
-        plan="Save final memory",
-        tool="update_memory_state",
-        args={"append": "done", "task_completed": True},
+        plan="Record final checkpoint",
+        tool="add_checkpoint",
+        args={"note": "Done.", "task_completed": True},
     )
     state.node_states.planner.plan = plan_factory(steps=[step])
     state.node_states.planner.decision_status = DecisionStatus.SATISFIED
@@ -114,8 +114,8 @@ def test_react_stops_when_executor_reports_saved_completion(
     state.direct_tool_results.append(
         ToolResult(
             plan_step_id=step.db_id,
-            tool_name="update_memory_state",
-            result={"operation": "working_memory_appended", "task_completed": True},
+            tool_name="add_checkpoint",
+            result={"operation": "checkpoint_appended", "task_completed": True},
         )
     )
 

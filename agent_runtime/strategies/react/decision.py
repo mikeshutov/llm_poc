@@ -66,14 +66,14 @@ def build_decision_prompt(
     state: AgentState,
     *,
     instruction: str,
-    rules: str,
+    rules: str = "",
     schema: str = "",
     include_evidence: bool = True,
 ) -> tuple[AgentPrompt, list[BaseTool]]:
     context = _compile_tools_rules_from_state(state)
     evidence = []
     if include_evidence:
-        tool_results = state.gather_tool_results()
+        tool_results = state.gather_prompt_tool_results()
         evidence = build_evidence_steps_from_tool_results(
             tool_results,
             build_evidence_bundle_from_tool_results(tool_results).evidence_views_by_tool_call_id,
@@ -86,15 +86,15 @@ def build_decision_prompt(
     prompt = AgentPrompt(
         instruction=instruction,
         schema=schema,
-        user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
+        user_profile=(state.execution_context.user_profile if state.agent_profile.include_user_profile else None),
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
-        evidence_refs=state.evidence_refs,
         available_tools=available_capabilities,
         rules=f"{build_planner_rules(context.rules)}\n\n{rules}",
         evidence=evidence,
         missing_information=state.node_states.evaluator.missing_information,
+        evidence_refs=state.evidence_refs,
     )
     sections = (
         *((PromptSectionKeys.USER_PROFILE,) if state.agent_profile.include_user_profile else ()),

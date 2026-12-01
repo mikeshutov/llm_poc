@@ -195,6 +195,21 @@ def test_execution_result_router_evaluates_after_second_empty_execution(
     assert execution_result_router(state) == EVALUATE_EDGE
 
 
+def test_successful_memory_acknowledgment_is_progress_not_empty_execution(agent_state_factory, plan_factory, plan_step_factory):
+    state = agent_state_factory(plan=plan_factory(steps=[plan_step_factory(tool="add_checkpoint")]))
+    step = state.node_states.planner.plan.steps[0]
+    state.node_states.planner.no_result_attempts = 1
+    state.gather_tool_calls = lambda: [SimpleNamespace(plan_step_id=step.db_id, status="completed")]
+    state.gather_tool_results = lambda: [ToolResult(
+        plan_step_id=step.db_id, tool_name="add_checkpoint", result={"operation": "checkpoint_appended"},
+    )]
+
+    run_execution_result_validator(state)
+
+    assert state.node_states.planner.no_result_attempts == 0
+    assert execution_result_router(state) == PLAN_EDGE
+
+
 def test_execution_result_router_replans_before_evaluation_when_results_exist(
     set_plan_results,
     agent_state_factory,

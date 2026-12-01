@@ -25,8 +25,8 @@ search this directory for the topic or fixture name.
 | `products.py` | `product_factory`, `product_search_results_factory` |
 | `personalization.py` | `user_attribute_factory` |
 | `attribute_classifier.py` | `attribute_classifier_factory` |
-| `assets.py` | `file_asset_factory`, `writing_catalog_factory` |
-| `workspace.py` | `runtime_workspace`, `working_memory_state_factory` |
+| `assets.py` | `file_asset_factory`, `writing_catalog_factory`, `pdf_bytes_factory` |
+| `workspace.py` | `runtime_workspace`, `checkpoint_state_factory` |
 | `http.py` | `http_response_factory` |
 | `jobs.py` | `job_planner_factory` |
 | `games.py` | `commander_page_factory` |
@@ -68,14 +68,16 @@ unset; user profiles and conversation contexts are fresh on every call.
 `db_agent_factory` supplies an ID, name, and instruction; specify ownership fields
 explicitly, such as `user_id="alice"` or `agent_type=AgentType.SYSTEM`.
 
-`working_memory_state_factory(task=..., content=..., file_name=..., history=..., **kwargs)`
-initializes memory for a minimal memory-enabled profile by default and accepts the state factory's
+`checkpoint_state_factory(task=..., entries=..., history=..., **kwargs)`
+creates fresh structured checkpoint state without filesystem access. Pass checkpoint dictionaries
+in `entries` to seed history, using `relevant_evidence` entries with `id` and `relevance`.
+The shared `selected_evidence(*ids, relevance=...)` builder supplies these selections. It accepts the state factory's
 overrides. `llm_factory` accepts response content, tool calls, and token counts, and
 records received prompts in `prompts`.
 
 `tool_exchange_factory(tool=..., call_id=..., args=..., content=...)` builds a linked
 LangChain call/result pair. `conversation_tool_exchange_factory` builds persisted
-messages, accepts roundtrip, sequence, compaction and subagent fields, and supports
+messages, accepts roundtrip, sequence, evidence visibility and subagent fields, and supports
 `call_overrides`/`result_overrides`. Both copy mutable inputs.
 
 `delegated_agent_state_factory(child=..., child_profile=..., task=..., evidence_ids=...)`

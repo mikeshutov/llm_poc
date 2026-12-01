@@ -82,6 +82,48 @@ def test_agent_registration_is_idempotent_and_preserves_other_users(
         ], user_id="alice")
 
 
+def test_agent_availability_initializes_a_fresh_registry(
+    agent_state_factory, agent_profile_factory, monkeypatch,
+):
+    registry = ToolRegistry()
+    monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", registry)
+    monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
+    parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
+    parent.available_agent_states = {
+        profile.name: agent_state_factory(profile=profile)
+        for profile in global_registry.REGISTERED_AGENTS
+    }
+
+    tools = global_registry.available_agent_tools(parent)
+
+    assert "document_writing" in {tool.name for tool in tools}
+    assert {tool.name for tool in tools} == {
+        profile.name for profile in global_registry.REGISTERED_AGENTS if profile.delegatable
+    }
+    assert registry.get("document_writing") in tools
+
+
+def test_existing_agent_facade_works_after_registry_reinitialization(
+    agent_state_factory, agent_profile_factory, monkeypatch,
+):
+    facade = global_registry.GLOBAL_TOOL_REGISTRY.get("delegate")
+    parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
+    parent.available_agent_states = {
+        profile.name: agent_state_factory(profile=profile)
+        for profile in global_registry.REGISTERED_AGENTS
+    }
+    monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", ToolRegistry())
+    monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
+    monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: lambda state: state)
+
+    with bind_agent_context(parent):
+        result = facade.invoke({"task": "Research the question"})
+
+    assert result.tool_name == "delegate"
+    assert "error" not in result.result
+    assert global_registry.GLOBAL_TOOL_REGISTRY.get("document_writing") is not None
+
+
 @pytest.mark.parametrize("iteration", range(2))
 def test_registered_tools_do_not_leak_between_tests(tool_factory, registered_tool_registry, iteration):
     with pytest.raises(UnknownToolError):
@@ -406,12 +448,12 @@ def test_cache_policy_controls_cacheability() -> None:
         ToolCachePolicy(0)
 
 
-def test_global_registry_registers_runtime_update_memory_state() -> None:
+def test_global_registry_registers_runtime_add_checkpoint() -> None:
     register_default_tools()
 
-    registered = GLOBAL_TOOL_REGISTRY.get("update_memory_state")
-    assert registered.name == "update_memory_state"
-    assert registered.version == 7
-    for old_name in ("memory_state", "working_memory_update"):
+    registered = GLOBAL_TOOL_REGISTRY.get("add_checkpoint")
+    assert registered.name == "add_checkpoint"
+    assert registered.version == 3
+    for old_name in ("memory_state", "checkpoint_update"):
         with pytest.raises(UnknownToolError):
             GLOBAL_TOOL_REGISTRY.get(old_name)
