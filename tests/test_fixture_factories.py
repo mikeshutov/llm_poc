@@ -6,6 +6,7 @@ from requests import HTTPError
 from agent_runtime.models.plan import Plan, PlanStep
 from agent_runtime.models.agent_profile import AgentKind
 from capabilities.adapters.writing.templates import load_writing_template_content, load_writing_templates
+from tests.fixtures.evidence import selected_evidence
 
 
 def test_state_factory_supports_minimal_and_configured_states(agent_profile_factory, agent_state_factory):
@@ -74,14 +75,16 @@ def test_execution_context_factory_supports_ids_and_fresh_defaults(execution_con
     assert first.user_profile.user_id == "alice"
 
 
-def test_memory_factory_builds_independent_small_and_large_states(working_memory_state_factory):
-    small = working_memory_state_factory(task="Small")
-    large_content = "Checked finding\n" * 1000
-    large = working_memory_state_factory(content=large_content, file_name="memory/custom.md")
+def test_checkpoint_factory_builds_independent_small_and_large_states(checkpoint_state_factory):
+    small = checkpoint_state_factory(task="Small")
+    entries = [{"note": "Checked finding", "relevant_evidence": selected_evidence()}] * 1000
+    large = checkpoint_state_factory(entries=entries)
 
-    assert "Small" in small.read_working_memory()
-    assert large.read_working_memory() == large_content.strip()
-    assert small.working_memory_file_name != large.working_memory_file_name
+    assert small.checkpoints.render() == ""
+    assert small.inputs.task == "Small"
+    assert len(large.checkpoints.entries) == 1000
+    assert "Checked finding" in large.checkpoints.render()
+    assert small.checkpoints is not large.checkpoints
 
 
 def test_tool_exchange_factories_pair_ids_and_copy_overrides(
@@ -94,21 +97,21 @@ def test_tool_exchange_factories_pair_ids_and_copy_overrides(
     assert args == {"queries": ["test"]}
 
     stored_call, stored_result = conversation_tool_exchange_factory(
-        tool="lookup", sequence=4, args=args, compacted=True, is_subagent=True, subagent_name="helper",
+        tool="lookup", sequence=4, args=args, visible_evidence_ids=[], is_subagent=True, subagent_name="helper",
     )
     assert stored_result.parent_message_id == stored_call.id
     assert stored_result.roundtrip_id == stored_call.roundtrip_id
     assert (stored_call.sequence, stored_result.sequence) == (4, 5)
-    assert stored_call.compacted and stored_result.compacted
+    assert stored_call.visible_evidence_ids is None and stored_result.visible_evidence_ids == []
     assert stored_call.is_subagent and stored_result.is_subagent
     assert stored_call.subagent_name == stored_result.subagent_name == "helper"
     stored_call.payload["input_payload"]["queries"].append("changed")
     assert args == {"queries": ["test"]}
 
 
-def test_memory_state_factory_copies_seeded_history(working_memory_state_factory, tool_exchange_factory):
+def test_memory_state_factory_copies_seeded_history(checkpoint_state_factory, tool_exchange_factory):
     history = list(tool_exchange_factory(content="Viewed results"))
-    state = working_memory_state_factory(history=history)
+    state = checkpoint_state_factory(history=history)
     state.reasoner_message_history[1].content = "Changed"
     assert history[1].content == "Viewed results"
 
@@ -138,7 +141,7 @@ def test_repository_factory_copies_seed_records(tool_repository_factory):
 
     assert record_id in records
     assert empty.records == {}
-    assert seeded.compacted_ids is not empty.compacted_ids
+    assert seeded.visible_evidence is not empty.visible_evidence
 
 
 def test_plans_have_fresh_defaults_and_composable_overrides(default_plan, plan_factory, plan_step_factory):

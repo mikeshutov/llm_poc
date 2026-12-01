@@ -346,7 +346,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
                 iteration_number=planner_state.plan_count,
                 execution_result=result,
             )
-    append_execution_messages(agent_state)
+        append_execution_messages(agent_state)
     if agent_state.checkpoints.task_completed:
         agent_state.node_states.planner.decision_status = DecisionStatus.SATISFIED
         agent_state.result = agent_state.result.copy(

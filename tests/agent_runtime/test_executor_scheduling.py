@@ -110,8 +110,9 @@ def test_registry_concurrency_policy_respects_user_scope(agent_state_factory):
 
 @pytest.mark.parametrize("name, concurrent", [
     ("web_search", True), ("workspace_file_read", True), ("file_list", True),
-    ("update_memory_state", False), ("workspace_file_write", False), ("file_edit", False),
-    ("code_execute", False), ("discover_capabilities", False), ("document_writing", False),
+    ("add_checkpoint", False), ("workspace_file_write", False), ("file_edit", False),
+    ("code_execute", False), ("discover_capabilities", False), ("document_writing", True),
+    ("delegate", True), ("research", False), ("coding", True), ("profile_management", False),
     ("unknown_tool", False),
 ])
 def test_builtin_concurrency_declarations(name, concurrent):
@@ -122,12 +123,14 @@ def test_builtin_concurrency_declarations(name, concurrent):
 def test_agent_profiles_can_override_parallel_execution(agent_profile_factory, concurrent):
     profile = agent_profile_factory(name="custom_agent", can_run_concurrently=concurrent)
     GLOBAL_TOOL_REGISTRY.register(build_agent_tool(profile))
+
     assert GLOBAL_TOOL_REGISTRY.can_run_concurrently(profile.name) is concurrent
 
 
 def test_database_agents_default_to_parallel_execution(db_agent_factory, agent_state_factory):
     profile = db_agent_factory(name="custom_agent", user_id="alice").to_agent_profile()
     register_agent_tools([profile], user_id="alice")
+
     with bind_agent_context(agent_state_factory(user_id="alice")):
         assert profile.can_run_concurrently
         assert GLOBAL_TOOL_REGISTRY.can_run_concurrently(profile.name)

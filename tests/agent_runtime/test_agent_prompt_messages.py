@@ -9,6 +9,14 @@ from conversation.models.conversation_models import ConversationContext
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 
 
+def test_checkpoint_file_is_not_duplicated_in_system_context():
+    prompt = AgentPrompt(instruction="Complete the task.")
+    messages = prompt.build_messages()
+    assert isinstance(messages[0], SystemMessage)
+    assert "CHECKPOINTS" not in messages[0].content
+    assert "checkpoint" not in prompt.sections_raw
+
+
 def test_agent_prompt_builds_native_chat_messages(conversation_message_factory) -> None:
     prompt = AgentPrompt(
         instruction="Answer helpfully.",

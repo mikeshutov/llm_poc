@@ -1,5 +1,4 @@
 import pytest
-from agent_runtime.working_memory import task_completion_requested
 from retrieval.evidence import ToolOutcome, ToolOutcomeStatus, ToolResult
 
 
@@ -13,8 +12,6 @@ from retrieval.evidence import ToolOutcome, ToolOutcomeStatus, ToolResult
     ({"task_completed": True}, ToolOutcome(status=ToolOutcomeStatus.FAILED), "error"),
 ])
 def test_memory_completion_uses_common_result_status(payload, outcome, status):
-    result = ToolResult(tool_name="update_memory_state", result=payload, state=outcome)
+    result = ToolResult(tool_name="add_checkpoint", result=payload, state=outcome)
 
     assert result.status == status
-    assert task_completion_requested(result) is (status == "completed")
-

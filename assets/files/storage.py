@@ -11,6 +11,7 @@ from common.config import (
     WORKSPACES_DIR,
 )
 
+
 def _owner_segment(user_id: str | None) -> str:
     owner = user_id.strip() if isinstance(user_id, str) else ""
     if not owner:

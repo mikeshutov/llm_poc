@@ -13,7 +13,7 @@ from capabilities.registry.constants import (
     TOOL_CATEGORY_FILE_MANAGEMENT,
     TOOL_CATEGORY_MATH,
 )
-from capabilities.registry.tools import WORKING_MEMORY_TOOLS
+from capabilities.registry.tools import CHECKPOINT_TOOLS
 from agent_runtime.models.agent_prompt import PromptSectionKeys
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from retrieval.evidence import EvidenceView, ToolResult
@@ -21,6 +21,21 @@ from agent_runtime.models.plan import Plan
 from agent_runtime.planning.prompts.planner_prompt import build_planner_prompt
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
 from personalization.profile.models import UserProfile
+from tests.fixtures.evidence import selected_evidence
+
+
+@pytest.mark.parametrize("profile", [RESEARCH_PROFILE, DELEGATE_PROFILE])
+def test_planner_sends_supplied_evidence_ids_in_actual_messages(agent_state_factory, profile):
+    state = agent_state_factory(profile=profile)
+    state.inputs.evidence_ids = [str(uuid4()), str(uuid4())]
+
+    prompt, _ = build_planner_prompt(state)
+
+    assert prompt.evidence_ids == state.inputs.evidence_ids
+    messages = str(prompt.build_messages())
+    assert "ev_1" in messages and "ev_2" in messages
+    assert all(value not in messages for value in state.inputs.evidence_ids)
+    assert list(state.evidence_refs.values()) == state.inputs.evidence_ids
 
 
 def test_planner_prompt_exposes_top_level_evidence_views_not_tool_results(agent_state_factory) -> None:
@@ -136,7 +151,7 @@ def test_delegate_leaf_prompt_keeps_the_assigned_scope(agent_state_factory) -> N
 
     assert not DELEGATE_PROFILE.can_delegate_agents
     assert "Stay within its scope" in prompt.build()
-    assert "Record the handoff for the parent in working memory" in prompt.build()
+    assert "Record meaningful progress and reviewed evidence with add_checkpoint" in prompt.build()
 
 
 @pytest.mark.parametrize("profile", [RESEARCH_PROFILE, DELEGATE_PROFILE])
@@ -187,52 +202,50 @@ def test_react_subagent_prompt_excludes_user_profile(agent_state_factory) -> Non
     assert "Should not be sent" not in prompt.build()
 
 
-def test_delegate_prompt_requires_periodic_concise_update_memory_states(agent_state_factory) -> None:
+def test_delegate_prompt_keeps_only_brief_checkpoint_lifecycle_guidance(agent_state_factory) -> None:
     from agents.delegate.profile import DELEGATE_PROFILE
 
     state = agent_state_factory(task="Research one subquestion", llm=object(), profile=DELEGATE_PROFILE)
 
-    planner_text = build_planner_prompt(state)[0].build()
+    prompt, _ = build_planner_prompt(state)
+    planner_text = prompt.instruction
 
-    assert "At the start of every reasoning cycle" in planner_text
-    assert "current understanding" in planner_text
-    assert "update_memory_state" in planner_text
-    assert "current roundtrip" in planner_text
-    assert "At the start of every reasoning cycle" in planner_text
-    assert "final available tool-result batch" in planner_text
+    assert "add_checkpoint" in planner_text
+    assert "Record meaningful progress and reviewed evidence" in planner_text
+    assert "previously viewed compactable exchanges" not in planner_text
     assert "task_completed=true" in planner_text
     assert "must not be passed" not in planner_text
     assert "Pass the evidence IDs summarized" not in planner_text
 
 
-def test_delegate_prompt_injects_runtime_working_memory_contents(working_memory_state_factory) -> None:
-    state = working_memory_state_factory(
+def test_delegate_prompt_does_not_duplicate_checkpoint_file(checkpoint_state_factory) -> None:
+    state = checkpoint_state_factory(
         task="Research one subquestion",
-        content="# Working Memory\n\n## Current State\nThe first source is validated.",
+        entries=[{"note": "The first source is validated.", "relevant_evidence": selected_evidence()}],
     )
 
     prompt, _ = build_planner_prompt(state)
     system_message = prompt.build_messages()[0].content
 
-    assert "WORKING MEMORY" in system_message
-    assert "The first source is validated." in system_message
+    assert "CHECKPOINTS" not in system_message
+    assert "The first source is validated." not in system_message
 
 
-def test_delegate_react_prompt_injects_working_memory_into_system_message(
-    working_memory_state_factory,
+def test_delegate_react_prompt_does_not_duplicate_checkpoint_file(
+    checkpoint_state_factory,
 ) -> None:
     from agent_runtime.strategies.react.subagent_prompt import build_subagent_decision_prompt
 
-    state = working_memory_state_factory(
+    state = checkpoint_state_factory(
         task="Research one subquestion",
-        content="# Working Memory\n\n## Decisions\nUse the primary source.",
+        entries=[{"note": "Use the primary source.", "relevant_evidence": selected_evidence()}],
     )
 
     prompt, _ = build_subagent_decision_prompt(state)
     system_message = prompt.build_messages()[0].content
 
-    assert "WORKING MEMORY" in system_message
-    assert "Use the primary source." in system_message
+    assert "CHECKPOINTS" not in system_message
+    assert "Use the primary source." not in system_message
 
 
 def test_delegate_prompt_retains_discovered_tools_for_execution(agent_state_factory) -> None:
@@ -257,7 +270,7 @@ def test_discovery_only_exposes_tools_permitted_by_the_profile(agent_profile_fac
         scope="main_agent",
         allowed_categories={TOOL_CATEGORY_MATH, TOOL_CATEGORY_FILE_MANAGEMENT},
         excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT},
-        static_tools=list(WORKING_MEMORY_TOOLS),
+        static_tools=list(CHECKPOINT_TOOLS),
     ))
     state.inputs.discovered_capabilities = CapabilityDiscoveryResult(tools=[
         AvailableTool(name="math_calculate", category="math"),
@@ -267,6 +280,6 @@ def test_discovery_only_exposes_tools_permitted_by_the_profile(agent_profile_fac
 
     _, tools = build_planner_prompt(state)
 
-    assert {tool.name for tool in tools} == {"math_calculate", "update_memory_state"}
+    assert {tool.name for tool in tools} == {"math_calculate", "add_checkpoint"}
 
 

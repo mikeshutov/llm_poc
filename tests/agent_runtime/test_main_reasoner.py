@@ -13,6 +13,7 @@ from agents.main.agent import MainReasonerStrategy
 from agent_runtime.execution.message_history import append_execution_messages
 from agents.main import agent as main_reasoner
 from agent_runtime.models.decision import DecisionStatus
+from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.strategies.react.decision import DecisionResult
 from agent_runtime.models.agent_prompt import EvidenceStep
 from agent_runtime.models.synthesized_result import SynthesisResultBlock
@@ -126,6 +127,46 @@ def test_main_reasoner_loops_until_final_structured_answer(
     assert result.node_states.planner.plan_count == 2
 
 
+@pytest.mark.parametrize("successful, max_turns", [(True, 1), (True, 20), (False, 20)])
+def test_final_checkpoint_exits_main_tool_loop_and_only_generates_response(
+    checkpoint_state_factory, main_state_factory, plan_factory, plan_step_factory, monkeypatch, successful, max_turns,
+):
+    state = checkpoint_state_factory(profile=TOP_LEVEL_PROFILE, profile_overrides={"max_turns": max_turns})
+    calls = []
+
+    def decide(active, **kwargs):
+        calls.append(kwargs.get("tool_choice"))
+        assert len(calls) <= 2, "Completion must not re-enter the tool-enabled reasoner"
+        if len(calls) == 1:
+            args = {"task_completed": True}
+            if not successful:
+                args["note"] = ""
+            return DecisionResult(
+                plan=plan_factory(steps=[plan_step_factory(tool="add_checkpoint", args=args)]),
+                status=DecisionStatus.CONTINUE,
+            )
+        assert active.checkpoints.task_completed is successful
+        return DecisionResult(
+            plan=plan_factory(steps=[]), status=DecisionStatus.SATISFIED if successful else DecisionStatus.BLOCKED,
+            raw_content="Task finished." if successful else "Checkpoint failed.",
+        )
+
+    monkeypatch.setattr(main_reasoner, "run_decision", decide)
+    main_state = main_state_factory(execution_context=state.execution_context)
+    main_state.main_agent_state = state
+    run_main_request_strategy(main_state)
+    completed = main_state.main_agent_state
+
+    assert calls == [None, "none" if successful else None]
+    assert len(completed.checkpoints.render().splitlines()) == (1 if successful else 0)
+    assert completed.checkpoints.task_completed is successful
+    assert completed.reasoner_result.result[0].content == ("Task finished." if successful else "Checkpoint failed.")
+    assert completed.result.answer_status == (AnswerStatus.SUCCESS if successful else AnswerStatus.FAILED)
+    assert completed.result.execution_status == (ExecutionStatus.SUCCESS if successful else ExecutionStatus.FAILED)
+    assert main_state.result.agent_result.answer_status == completed.result.answer_status
+    assert main_state.result.agent_result.execution_status == completed.result.execution_status
+
+
 def test_main_reasoner_does_not_force_a_tool_on_the_first_turn(
     plan_factory,
     agent_profile_factory,
@@ -204,17 +245,17 @@ def test_main_reasoner_represents_agents_as_tool_shaped_capabilities(
     assert all(isinstance(item, AvailableTool) for item in prompt.available_tools)
     capabilities = prompt.sections_raw["available_tools"]
     assert all(isinstance(item, dict) for item in capabilities)
-    research_capability = next(item for item in capabilities if item["name"] == "delegate")
-    assert research_capability["category"] == "agents"
-    assert "agent" not in research_capability
+    delegate_capability = next(item for item in capabilities if item["name"] == "delegate")
+    assert delegate_capability["category"] == "agents"
+    assert "agent" not in delegate_capability
     assert "delegate" in {tool.name for tool in tools}
 
 
-def test_top_level_reasoner_has_direct_math_and_prefers_it_over_coding() -> None:
+def test_top_level_reasoner_exposes_math_guidance_on_the_tool_only() -> None:
     assert "math_calculate" in TOP_LEVEL_PROFILE.tool_names
-    calculate = next(tool for tool in TOP_LEVEL_PROFILE.tools if tool.name == "math_calculate")
-    assert "without delegating to an agent" in calculate.description
+    assert "arithmetic and percentages" in TOP_LEVEL_PROFILE.tools_by_name["math_calculate"].description
     assert "math_calculate" not in TOP_LEVEL_PROFILE.planner_instruction
+    assert "coding agent" not in TOP_LEVEL_PROFILE.planner_instruction
 
 
 def test_top_level_reasoner_does_not_receive_subagent_decision_contract(agent_state_factory) -> None:
@@ -267,57 +308,20 @@ def test_top_level_reasoner_exposes_memory_detail_with_search_guidance(agent_sta
     assert "memory_detail" in {tool.name for tool in tools}
 
 
-def test_main_reasoner_does_not_route_research_to_a_disabled_agent(agent_state_factory) -> None:
-    state = agent_state_factory(
-        profile=TOP_LEVEL_PROFILE,
-        task="Compare LangGraph and CrewAI for multi-agent orchestration.",
-        execution_context=AgentExecutionContext.new(),
-        llm=object(),
-    )
-
-    prompt, _ = main_reasoner.build_reasoner_prompt(state)
-
-    assert "prefer the research agent" not in prompt.rules
-
-
-def test_main_reasoner_routes_structured_data_files_to_coding(agent_state_factory) -> None:
-    state = agent_state_factory(
-        profile=TOP_LEVEL_PROFILE,
-        task="Create a CSV with ten sample sales records.",
-        execution_context=AgentExecutionContext.new(),
-        llm=object(),
-    )
-
-    prompt, _ = main_reasoner.build_reasoner_prompt(state)
-
-    assert "CSV or other structured data-file generation" not in prompt.rules
-
-
-def test_main_reasoner_routes_source_code_artifacts_to_coding(agent_state_factory) -> None:
-    state = agent_state_factory(
-        profile=TOP_LEVEL_PROFILE,
-        task="Create a Python script that calculates compound interest.",
-        execution_context=AgentExecutionContext.new(),
-        llm=object(),
-    )
-
-    prompt, _ = main_reasoner.build_reasoner_prompt(state)
-
-    assert "Python scripts or other source-code artifacts" not in prompt.rules
-
-
 @pytest.mark.parametrize("task", [
-    "Generate a scatterplot of sample data with a regression line.",
-    "Generate a multiplication table and save it as CSV.",
+    "Compare two agent frameworks.",
+    "Create a CSV with sample sales records.",
+    "Create a Python script.",
+    "Generate a multiplication table.",
 ])
-def test_main_reasoner_does_not_inject_generic_policy_checklists(agent_state_factory, task) -> None:
+def test_main_reasoner_does_not_inject_tool_routing_checklists(agent_state_factory, task) -> None:
     state = agent_state_factory(profile=TOP_LEVEL_PROFILE, task=task)
     prompt, _ = main_reasoner.build_reasoner_prompt(state)
-
     for removed in (
-        "underspecified", "safe, conventional, reversible default",
-        "generate a small clearly labeled dataset", "use 1 through 10",
-        "Ask a clarifying question only when",
+        "For straightforward arithmetic", "CSV or other structured data-file generation",
+        "Python scripts or other source-code artifacts", "prefer the research agent",
+        "use 1 through 10", "safe, conventional, reversible default", "products Rules:",
+        "For prior-conversation questions", "For generated files, do not invent",
     ):
         assert removed not in prompt.rules
 

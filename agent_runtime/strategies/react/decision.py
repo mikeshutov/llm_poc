@@ -88,15 +88,15 @@ def build_decision_prompt(
     prompt = AgentPrompt(
         instruction=instruction,
         schema=schema,
-        user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
+        user_profile=(state.execution_context.user_profile if state.agent_profile.include_user_profile else None),
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
-        evidence_refs=state.evidence_refs,
         available_tools=available_capabilities,
         rules=f"{build_planner_rules(context.rules)}\n\n{rules}",
         evidence=evidence,
         missing_information=state.node_states.evaluator.missing_information,
+        evidence_refs=state.evidence_refs,
     )
     sections = (
         *((PromptSectionKeys.USER_PROFILE,) if state.agent_profile.include_user_profile else ()),

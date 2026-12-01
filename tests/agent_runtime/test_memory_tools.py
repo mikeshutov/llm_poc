@@ -7,18 +7,14 @@ from agent_runtime.context import bind_agent_context
 from capabilities.adapters.memories.get_memory_detail import get_memory_detail
 
 
-def test_working_memory_tool_automatically_condenses_current_roundtrip() -> None:
-    module = importlib.import_module("capabilities.adapters.workspace.working_memory")
-    tool_description = module.update_memory_state.description
+def test_checkpoint_tool_automatically_condenses_current_roundtrip() -> None:
+    module = importlib.import_module("capabilities.adapters.workspace.checkpoint")
+    tool_description = module.add_checkpoint.description
 
-    assert "task state and working memory" in tool_description
-    assert "objective, progress, findings" in tool_description
-    assert "remaining work" in tool_description
-    assert "automatically condenses previously viewed compactable tool exchanges" in tool_description
-    assert "current roundtrip" in tool_description
-    assert "source_tool_call_ids" not in module.UpdateMemoryStateArgs.model_fields
-    assert "discard_tool_call_ids" not in module.UpdateMemoryStateArgs.model_fields
-    assert "task_completed" in module.UpdateMemoryStateArgs.model_fields
+    assert "checkpoint" in tool_description
+    assert "generates the summary and count" in tool_description
+    assert "source_tool_call_ids" not in module.Checkpoint.model_fields
+    assert "task_completed" in module.Checkpoint.model_fields
 
 
 def test_workspace_write_and_edit_only_update_files(runtime_workspace) -> None:

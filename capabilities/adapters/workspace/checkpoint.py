@@ -9,11 +9,11 @@ from retrieval.evidence import ToolResult
 
 
 @tool(TOOL_NAME_ADD_CHECKPOINT, args_schema=Checkpoint, description=(
-    "Record a checkpoint in your agent state. Provide relevant_evidence for the findings you want to record. "
+    "Record a checkpoint in your agent state. Provide relevant_evidence across all results reviewed since the last checkpoint. "
     "Each entry has id and relevance: a short source-grounded finding, useful figures with units, or a remaining gap. "
     "Use evidence references as shown in context; the runtime resolves them to canonical IDs and generates the summary and count. "
     "Use note for a progress update or decision without evidence. "
-    "Checkpoint calls and results remain in history. Recording a checkpoint does not hide evidence. "
+    "Checkpoint calls and results remain in history. A successful checkpoint hides unselected evidence from previously viewed results since the last checkpoint; an empty selection hides all evidence in that interval. "
     "Checkpoint acknowledgments do not require another checkpoint. "
     "Set task_completed=true on your final checkpoint, as the only tool call in its batch."
 ))
@@ -49,6 +49,7 @@ def add_checkpoint(
     unknown_ids = set(selected_ids) - available_ids
     if unknown_ids:
         raise ValueError(f"Unknown evidence IDs for this agent: {', '.join(sorted(unknown_ids))}")
+    state.filter_checkpoint_evidence(selected_ids)
     state.checkpoints.entries.append(entry)
     return ToolResult(result={
         "checkpoint": entry.checkpoint,

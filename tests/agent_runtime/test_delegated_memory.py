@@ -7,18 +7,18 @@ from agent_runtime.strategies.react.decision import DecisionResult
 from agents.delegate.profile import DELEGATE_PROFILE
 from agents.research.profile import RESEARCH_PROFILE
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
-from capabilities.registry.global_registry import available_agent_tools
+from capabilities.registry.global_registry import available_agent_tools, register_agent_tools
 
 
 @pytest.fixture
-def delegated_update_memory_state(runtime_workspace, delegated_agent_state_factory):
+def delegated_add_checkpoint(runtime_workspace, delegated_agent_state_factory):
     return delegated_agent_state_factory(task="Research one subquestion", evidence_ids=["ev-1"])
 
 
 def test_delegation_discovers_then_runs_with_memory_and_signals_completion(
     plan_factory,
     plan_step_factory,
-    delegated_update_memory_state,
+    delegated_add_checkpoint,
     tmp_path,
     monkeypatch,
 ):
@@ -40,31 +40,30 @@ def test_delegation_discovers_then_runs_with_memory_and_signals_completion(
         assert state.inputs.discovered_capabilities.tools[0].name == "math_calculate"
         assert not state.inputs.discovered_attribute_types
         assert state.inputs.evidence_ids == ["ev-1"]
-        assert (tmp_path / state.working_memory_file_name).is_file()
-        assert "Research one subquestion" in state.read_working_memory()
+        assert state.checkpoints.entries == []
+        assert state.checkpoints.render() == ""
         return DecisionResult(status=DecisionStatus.CONTINUE, plan=plan_factory(steps=[plan_step_factory(
-            id="M1", tool="update_memory_state", plan="Save the completed task",
-            args={"content": "# Working Memory\nFinished. Supporting evidence: ev-1", "task_completed": True},
+            id="M1", tool="add_checkpoint", plan="Save the completed task",
+            args={"note": "Finished. Supporting evidence: ev-1", "task_completed": True},
         )]))
 
     monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery", discover)
     monkeypatch.setattr("agent_runtime.strategies.react.graph.run_decision", decide)
 
-    run_executor(delegated_update_memory_state)
+    run_executor(delegated_add_checkpoint)
 
-    result = delegated_update_memory_state.direct_tool_results[0]
+    result = delegated_add_checkpoint.direct_tool_results[0]
     assert events == ["discovery", "llm"], result.model_dump(mode="json")
-    assert result.result["status"] == "success"
-    assert result.result["contents"] == "# Working Memory\nFinished. Supporting evidence: ev-1"
-    assert result.result["filename"].startswith("memory/")
-    assert result.result["error"] is None
-    assert len(result.evidence) == 1
-    assert result.evidence[0].data["title"] == result.result["filename"]
-    assert result.plan_step_id == delegated_update_memory_state.node_states.planner.plan.steps[0].db_id
-    assert delegated_update_memory_state.available_agent_states["delegate"].inputs.task == ""
+    assert result.state.status == "completed"
+    assert "Finished. Supporting evidence: ev-1" in result.result["checkpoints"]
+    assert "checkpoint_path" not in result.result
+    assert result.state.reason is None
+    assert result.evidence == []
+    assert result.plan_step_id == delegated_add_checkpoint.node_states.planner.plan.steps[0].db_id
+    assert delegated_add_checkpoint.available_agent_states["delegate"].inputs.task == ""
 
 
-def test_research_retains_its_default_delegate(
+def test_explicitly_registered_research_retains_its_default_delegate(
     plan_factory,
     plan_step_factory,
     agent_profile_factory,
@@ -73,6 +72,7 @@ def test_research_retains_its_default_delegate(
 ):
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator", scope="main_agent"))
     research = agent_state_factory(profile=RESEARCH_PROFILE)
+    register_agent_tools([RESEARCH_PROFILE])
     delegate = agent_state_factory(profile=DELEGATE_PROFILE)
     parent.available_agent_states = {"research": research, "delegate": delegate}
     parent.node_states.planner.plan = plan_factory(steps=[plan_step_factory(

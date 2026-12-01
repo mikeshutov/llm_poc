@@ -1,0 +1,48 @@
+from agent_runtime.context import bind_agent_context
+from agent_runtime.execution.tool_executor import _agent_completion_result
+from agent_runtime.models.agent_checkpoint import AgentToolResult
+from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from retrieval.evidence import ToolResult
+from tests.fixtures.evidence import selected_evidence
+
+
+def test_handoff_tracks_file_ids_and_child_ids_without_copying_sources(checkpoint_state_factory, evidence_factory):
+    state = checkpoint_state_factory()
+    state.direct_tool_results = [ToolResult(tool_name="web_search", evidence=[
+        evidence_factory(id="source-1"), evidence_factory(id="source-2"),
+    ])]
+    with bind_agent_context(state):
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence("source-1", "source-2")})
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence("source-1")})
+    state.direct_tool_results = [ToolResult(tool_name="delegate", result=AgentToolResult(
+        checkpoints="", relevant_evidence=selected_evidence("child-source", "source-1", "discarded-child-source"),
+    ).model_dump())]
+    with bind_agent_context(state):
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence("child-source")})
+    result = _agent_completion_result(agent_name="research", state=state)
+    assert {item["id"] for item in result.result["relevant_evidence"]} == {"source-1", "source-2", "child-source"}
+    assert result.result["checkpoints"] == state.checkpoints.render()
+    assert "checkpoint_path" not in result.result
+    assert result.evidence == []
+    assert "discarded-child-source" not in {item["id"] for item in result.result["relevant_evidence"]}
+
+
+def test_agent_tool_result_has_only_checkpoint_handoff_fields():
+    result = AgentToolResult(checkpoints="", relevant_evidence=selected_evidence())
+    assert result.model_dump() == {
+        "checkpoints": "", "relevant_evidence": selected_evidence(), "artifact_paths": [],
+    }
+
+
+def test_handoff_preserves_latest_finding_for_each_selected_record(checkpoint_state_factory, evidence_factory):
+    state = checkpoint_state_factory()
+    state.direct_tool_results = [ToolResult(evidence=[evidence_factory(id="silver-deficit")])]
+    with bind_agent_context(state):
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence("silver-deficit", relevance="Initial estimate")})
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence("silver-deficit", relevance="Silver 2024 deficit: 148.9 Moz")})
+    result = _agent_completion_result(agent_name="delegate", state=state)
+    assert result.result["relevant_evidence"] == selected_evidence("silver-deficit", relevance="Silver 2024 deficit: 148.9 Moz")
+    assert "Initial estimate" not in result.result["checkpoints"]
+    assert state.checkpoints.entries[0].relevant_evidence[0].relevance == "Initial estimate"
+    assert "Silver 2024 deficit: 148.9 Moz" in result.result["checkpoints"]
+    assert "relevant_evidence_ids" not in result.result

@@ -133,7 +133,7 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
     return CompiledPlannerContext(tools=list(deduped_tools.values()), compiled_tools=compiled_tools, rules=rules)
 def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]]:
     context = _compile_tools_rules_from_state(state)
-    tool_results = state.gather_tool_results()
+    tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
         tool_results,
@@ -164,12 +164,11 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
-        evidence_refs=state.evidence_refs,
         available_tools=[*_prompt_tools(context.tools), *delegated_capabilities],
         rules=compiled_rules,
         evidence=evidence_steps,
         missing_information=state.node_states.evaluator.missing_information,
-        working_memory=state.render_working_memory(),
+        evidence_refs=state.evidence_refs,
     )
     if state.agent_profile.include_user_profile:
         prompt.include_section(
@@ -185,6 +184,5 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
     prompt.include_section(PromptSectionKeys.EVIDENCE)
     prompt.include_section(PromptSectionKeys.MISSING_INFORMATION)
     prompt.include_section(PromptSectionKeys.TASK)
-    if state.agent_profile.working_memory_template:
-        prompt.include_section(PromptSectionKeys.WORKING_MEMORY)
+    prompt.include_section(PromptSectionKeys.EVIDENCE_IDS)
     return prompt, [*context.tools, *delegation_tools]
