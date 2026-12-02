@@ -25,8 +25,6 @@ def _tool_result(result: str) -> ToolResult:
     )
 
 
-
-
 class CalculateArgs(BaseModel):
     expression: str = Field(
         description="A mathematical expression to evaluate. Supports standard arithmetic, and math functions like sqrt, sin, cos, log, pi, e etc."

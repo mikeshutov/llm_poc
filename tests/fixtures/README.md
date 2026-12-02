@@ -25,7 +25,7 @@ search this directory for the topic or fixture name.
 | `products.py` | `product_factory`, `product_search_results_factory` |
 | `personalization.py` | `user_attribute_factory` |
 | `attribute_classifier.py` | `attribute_classifier_factory` |
-| `assets.py` | `file_asset_factory`, `writing_catalog_factory` |
+| `assets.py` | `file_asset_factory`, `writing_catalog_factory`, `pdf_bytes_factory` |
 | `workspace.py` | `runtime_workspace`, `working_memory_state_factory` |
 | `http.py` | `http_response_factory` |
 | `jobs.py` | `job_planner_factory` |
@@ -71,14 +71,27 @@ explicitly, such as `user_id="alice"` or `agent_type=AgentType.SYSTEM`.
 `llm_factory` accepts response content, tool calls, and token counts, and
 records received prompts in `prompts`.
 
+`tool_exchange_factory(tool=..., call_id=..., args=..., content=...)` builds a linked
+LangChain call/result pair. `conversation_tool_exchange_factory` builds persisted
+messages, accepts roundtrip, sequence, compaction and subagent fields, and supports
+`call_overrides`/`result_overrides`. Both copy mutable inputs.
+
+`delegated_agent_state_factory(child=..., child_profile=..., task=..., evidence_ids=...)`
+builds a coordinator plan with a child sharing its execution context.
+`context_repository_factory(roundtrips=[...], messages=[...])` supports multi-turn
+history. `message_tool_repository_factory(repository=...)` injects a conversation
+repository into the real tool-message repository without bypassing its constructor.
+
 ## Scope and isolation
 
-All fixtures are function-scoped. Tool-registry isolation is automatic; repository, HTTP, and provider substitution is opt-in. Repository factories that
+All fixtures are function-scoped. Tool-registry isolation is automatic; workspace,
+repository, HTTP, and provider substitution is opt-in. Repository factories that
 install executor/state replacements make the latest created instance active.
 
 Keep constructor/default/validation tests explicit when that constructor is the
 behavior under test. Keep scenario-specific setup and assertions local; do not turn
-fixtures into a second implementation of production behavior. Path/security tests should exercise real path resolution.
+fixtures into a second implementation of production behavior. Path/security tests
+should exercise real path resolution instead of using the runtime workspace patch.
 
 `working_memory_state_factory(task=..., content=..., file_name=..., history=...)` creates
 an isolated file-backed test state. Its default profile exposes only the memory tool
