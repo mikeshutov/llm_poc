@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import mimetypes
+from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from markdown_it import MarkdownIt
 
 from common.config import FILES_DIR
 
@@ -20,7 +22,7 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/files/{file_path:path}")
-def serve_file(file_path: str) -> FileResponse:
+def serve_file(file_path: str) -> Response:
     """Serve a managed file with a browser-appropriate content type."""
     candidate = (FILES_ROOT / file_path).resolve()
     try:
@@ -30,6 +32,25 @@ def serve_file(file_path: str) -> FileResponse:
 
     if not candidate.is_file():
         raise HTTPException(status_code=404, detail="File not found")
+
+    if candidate.suffix.casefold() == ".md":
+        content = candidate.read_text(encoding="utf-8-sig")
+        rendered = MarkdownIt("commonmark", {"html": False}).enable("table").render(content)
+        return HTMLResponse(
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<title>{escape(candidate.name)}</title>"
+            "<style>body{max-width:900px;margin:3rem auto;padding:0 1.5rem;"
+            "font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}"
+            "pre{overflow:auto;padding:1rem;background:#f4f4f4}"
+            "img{max-width:100%}table{border-collapse:collapse}"
+            "th,td{border:1px solid #ccc;padding:.4rem .7rem}</style>"
+            f"</head><body><main>{rendered}</main></body></html>",
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            },
+        )
 
     media_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
     return FileResponse(

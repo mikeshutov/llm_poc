@@ -1,6 +1,7 @@
 streamlit
 fastapi
 uvicorn
+markdown-it-py
 python-dotenv
 openai
 langchain-openai
@@ -21,3 +22,4 @@ pycountry
 python-docx
 reportlab
 PyYAML
+pdfplumber

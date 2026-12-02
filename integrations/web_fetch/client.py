@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from io import BytesIO
 from html.parser import HTMLParser
 import re
 
 import requests
+import pdfplumber
 
 
 class WebFetchError(RuntimeError):
@@ -75,6 +77,8 @@ def _normalize_text(value: str) -> str:
 class WebFetchClient:
     timeout_s: float = 20.0
     max_text_chars: int = 30_000
+    max_pdf_bytes: int = 10_000_000
+    max_pdf_pages: int = 20
     user_agent: str = "POCProductSearch/1.0"
 
     def fetch(self, url: str) -> FetchedPage:
@@ -94,7 +98,29 @@ class WebFetchClient:
             raise WebFetchError(f"Unable to fetch {normalized_url}: {exc}") from exc
 
         content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if content_type == "application/pdf" or response.content.startswith(b"%PDF-"):
+            if len(response.content) > self.max_pdf_bytes:
+                raise WebFetchError("PDF exceeds the supported download size.")
+            try:
+                parts = []
+                remaining = self.max_text_chars
+                with pdfplumber.open(BytesIO(response.content)) as pdf:
+                    for page in pdf.pages[:self.max_pdf_pages]:
+                        text = _normalize_text(page.extract_text() or "")[:remaining]
+                        if text:
+                            parts.append(text)
+                            remaining -= len(text) + 2
+                        if remaining <= 0:
+                            break
+            except Exception as exc:
+                raise WebFetchError(f"Unable to extract PDF text from {normalized_url}.") from exc
+            text = "\n\n".join(parts)[:self.max_text_chars]
+            if not text:
+                raise WebFetchError("PDF has no extractable text; scanned documents require OCR.")
+            return FetchedPage(response.url or normalized_url, "", "", text, response.status_code, "application/pdf")
         if content_type and content_type not in {"text/html", "application/xhtml+xml"}:
+            if not content_type.startswith("text/"):
+                raise WebFetchError(f"Unsupported document content type: {content_type}.")
             text = response.text[: self.max_text_chars].strip()
             return FetchedPage(response.url or normalized_url, "", "", text, response.status_code, content_type)
 

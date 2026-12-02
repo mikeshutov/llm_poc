@@ -3,8 +3,44 @@ from __future__ import annotations
 import importlib
 from types import SimpleNamespace
 
-from integrations.web_fetch.client import WebFetchClient
+import pytest
+
+from integrations.web_fetch.client import WebFetchClient, WebFetchError
 from capabilities.adapters.web.web_fetch import web_fetch
+
+
+@pytest.mark.parametrize("content_type", ["application/pdf", "application/octet-stream"])
+def test_pdf_fetch_returns_extracted_bounded_text(http_response_factory, pdf_bytes_factory, monkeypatch, content_type):
+    response = http_response_factory(
+        headers={"content-type": content_type}, raw_bytes=pdf_bytes_factory("Gold production report", "Silver report"),
+    )
+    monkeypatch.setattr("integrations.web_fetch.client.requests.get", lambda *args, **kwargs: response)
+
+    page = WebFetchClient(max_text_chars=15, max_pdf_pages=1).fetch("https://example.com/report.pdf")
+
+    assert page.text == "Gold production"
+    assert page.content_type == "application/pdf"
+    assert "%PDF" not in page.text
+
+
+@pytest.mark.parametrize("raw, content_type, error", [
+    (b"broken", "application/pdf", "Unable to extract"),
+    (b"binary", "application/zip", "Unsupported document"),
+])
+def test_fetch_rejects_unreadable_binary_content(http_response_factory, monkeypatch, raw, content_type, error):
+    response = http_response_factory(headers={"content-type": content_type}, raw_bytes=raw)
+    monkeypatch.setattr("integrations.web_fetch.client.requests.get", lambda *args, **kwargs: response)
+    with pytest.raises(WebFetchError, match=error):
+        WebFetchClient().fetch("https://example.com/document")
+
+
+def test_pdf_fetch_checks_size_and_empty_text(http_response_factory, pdf_bytes_factory, monkeypatch):
+    response = http_response_factory(headers={"content-type": "application/pdf"}, raw_bytes=pdf_bytes_factory(""))
+    monkeypatch.setattr("integrations.web_fetch.client.requests.get", lambda *args, **kwargs: response)
+    with pytest.raises(WebFetchError, match="download size"):
+        WebFetchClient(max_pdf_bytes=1).fetch("https://example.com/report.pdf")
+    with pytest.raises(WebFetchError, match="no extractable text"):
+        WebFetchClient().fetch("https://example.com/report.pdf")
 
 
 def test_web_fetch_client_extracts_page_details(http_response_factory, monkeypatch) -> None:

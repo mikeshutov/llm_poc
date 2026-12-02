@@ -17,6 +17,7 @@ from capabilities.discovery.models import (
 )
 from capabilities.registry.repository.repo_factory import get_tool_registry_repo
 from capabilities.registry.tools import TOOL_CATEGORIES
+from capabilities.registry.discovery_metadata import DISCOVERY_METADATA
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
 from agents.discovery.agent_selection_query import build_agent_selection_query
@@ -126,9 +127,13 @@ def _rerank_candidates(
     semantic_rank: list[tuple[float, int, str]],
 ) -> list[tuple[float, Any]]:
     lexical_rank = _bm25_rank(query, candidates)
+    scope_rank = _bm25_rank(query, [
+        (candidate_id, " ".join(DISCOVERY_METADATA[candidate_id].scope_terms), value)
+        for candidate_id, _, value in candidates if candidate_id in DISCOVERY_METADATA
+    ])
     ranked_ids = _rrf_rank(
         [candidate_id for candidate_id, _, _ in candidates],
-        [(SEMANTIC_WEIGHT, semantic_rank), (BM25_WEIGHT, lexical_rank)],
+        [(SEMANTIC_WEIGHT, semantic_rank), (BM25_WEIGHT, lexical_rank), (BM25_WEIGHT, scope_rank)],
     )
     values = {candidate_id: value for candidate_id, _, value in candidates}
     return [(0.0, values[candidate_id]) for candidate_id in ranked_ids[:TOP_K]]
@@ -158,7 +163,7 @@ def _build_tool_candidates() -> list[tuple[str, str, AvailableTool]]:
             candidates.append(
                 (
                     tool.name,
-                    f"{tool.name}: {tool.description}",
+                    tool.discovery_metadata.embedding_text(tool.name),
                     available_tool,
                 )
             )
@@ -193,6 +198,9 @@ def _discover_persisted_tools(
             for part in (tool.name, title, category, tool.description, *scope_terms)
             if isinstance(part, str) and part
         )
+        if tool.name in DISCOVERY_METADATA:
+            # Rank capabilities, not the execution schema boilerplate shared by tools.
+            searchable_text = DISCOVERY_METADATA[tool.name].embedding_text(tool.name)
         candidates.append(
             (
                 tool.name,
@@ -331,7 +339,7 @@ def capability_discovery(
     # Preserve a useful discovery result for a query with no lexical or
     # semantic hit, while applying TOP_K to the fallback.
     if not tool_matches:
-        tool_matches = [(0.0, value) for _, _, value in tool_candidates[:TOP_K]]
+        tool_matches = _rank_candidates(query, None, tool_candidates)
     if not agent_matches:
         agent_matches = [(0.0, value) for _, _, value in agent_candidates[:TOP_K]]
 
