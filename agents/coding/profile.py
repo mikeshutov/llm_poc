@@ -65,7 +65,7 @@ def build_coding_profile() -> AgentProfile:
     return AgentProfile(
         name=AgentName.CODING,
         scope=MAIN_AGENT_MODEL_SCOPE,
-        version=8,
+        version=9,
         description=(
             "An agent capable of generating, executing, and validating code to solve "
             "computational tasks. Use for CSV, structured data files, charts, and source-code artifacts. "

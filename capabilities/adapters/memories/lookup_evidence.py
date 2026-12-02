@@ -13,7 +13,7 @@ class LookupEvidenceArgs(BaseModel):
     evidence_ids: list[str] = Field(
         ...,
         min_length=1,
-        description="Evidence IDs from prior roundtrip context to retrieve. Provide all needed IDs in one array.",
+        description="Evidence references shown in context to retrieve. Provide all needed references in one array.",
     )
 
 
