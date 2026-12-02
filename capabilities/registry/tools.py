@@ -83,7 +83,6 @@ from capabilities.adapters.workspace import (
     workspace_file_read,
     workspace_file_write,
 )
-from capabilities.adapters.workspace.working_memory import update_memory_state
 from capabilities.registry.constants import TOOL_RESULT_TYPE_BOOK_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CALCULATION
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CODE_EXECUTION
@@ -201,23 +200,23 @@ WRITING_TOOLS = [
         cache_policy=ToolCachePolicy(3600),
     ),
 ]
-WORKSPACE_TOOLS = [
-    Tool(workspace_file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
-    Tool(workspace_file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
-    Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
-    Tool(workspace_file_list, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
-    Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
-    Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
-]
 WORKSPACE_READ_TOOLS = [
     Tool(workspace_file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
     Tool(workspace_file_list, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
 ]
-WORKSPACE_MUTATION_TOOLS = [
-    tool for tool in WORKSPACE_TOOLS if tool.name not in {item.name for item in WORKSPACE_READ_TOOLS}
+WORKSPACE_COMMON_TOOLS = [
+    Tool(workspace_file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
+    *WORKSPACE_READ_TOOLS,
+    Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
+    Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
 ]
-WORKING_MEMORY_TOOLS = [
-    Tool(update_memory_state, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=7),
+# Promotion publishes managed artifacts; keep it separate from workspace edits.
+WORKSPACE_PROMOTION_TOOLS = [
+    Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
+]
+WORKSPACE_TOOLS = [*WORKSPACE_COMMON_TOOLS, *WORKSPACE_PROMOTION_TOOLS]
+WORKSPACE_MUTATION_TOOLS = [
+    tool for tool in WORKSPACE_COMMON_TOOLS if tool.name not in {item.name for item in WORKSPACE_READ_TOOLS}
 ]
 PROFILE_TOOLS = [
     Tool(
