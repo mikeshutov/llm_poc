@@ -7,21 +7,24 @@ from conversation.models.conversation_models import (
 )
 from conversation.repository.repo_factory import get_conversation_repo
 from common.data import bounded_json_value
+from common.config import UTF8_ENCODING
 
 MAX_CONTEXT_MESSAGES = 120
 MAX_CONTEXT_BYTES = 120_000
 
 
 def _project_context_message(message: ConversationMessage) -> dict:
-    kind = str(message.kind)
-    visibility = str(message.visibility)
+    kind = message.kind
+    visibility = message.visibility
     if message.is_subagent:
         return {}
     if visibility != "visible" and kind not in {"tool_call", "tool_result"}:
         return {}
     if kind in {"tool_call", "tool_result"}:
         payload = dict(message.payload or {})
-        payload.pop("output_payload", None)
+        output = payload.pop("output_payload", None)
+        if kind == "tool_result" and isinstance(output, dict):
+            payload["result"] = output.get("result")
         if isinstance(payload.get("evidence"), list):
             payload["evidence"] = [
                 bounded_json_value(
@@ -89,13 +92,14 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             if projected:
                 messages.append(projected)
 
-    while len(messages) > MAX_CONTEXT_MESSAGES:
-        messages.pop(0)
-    while messages:
-        rendered_size = len(json.dumps(messages, default=str).encode("utf-8"))
-        if rendered_size <= MAX_CONTEXT_BYTES:
-            break
-        messages.pop(0)
+    # Trim complete exchanges so the prompt never needs synthetic orphan calls.
+    while messages and (
+        len(messages) > MAX_CONTEXT_MESSAGES
+        or len(json.dumps(messages, default=str).encode(UTF8_ENCODING)) > MAX_CONTEXT_BYTES
+    ):
+        omitted = messages.pop(0)
+        if omitted["kind"] == "tool_call":
+            messages = [message for message in messages if message["parent_message_id"] != omitted["id"]]
 
     return ConversationContext(
         conversation_summary=conversation.summary if conversation else "",

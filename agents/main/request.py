@@ -79,6 +79,7 @@ TOP_LEVEL_PROFILE = AgentProfile(
     description="Top-level request reasoner, coordinator, and executor.",
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
     static_tools=[CAPABILITY_DISCOVERY_TOOL, USER_MANAGEMENT_TOOL, calculate],
+    include_user_profile=True,
 )
 TOP_LEVEL_STRATEGY = MainReasonerStrategy()
 
