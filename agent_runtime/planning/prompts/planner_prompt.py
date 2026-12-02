@@ -146,19 +146,20 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         compiled_rules = f"{compiled_rules}\n\nExecution Feedback:\n- {EMPTY_EXECUTION_REPLAN_RULE}"
     if state.node_states.evaluator.missing_information:
         compiled_rules = f"{compiled_rules}\n\nReplanning Guidance:\n- {MISSING_INFORMATION_REPLAN_RULE}"
-    discovered_attribute_types = sorted({
-        attribute.attribute_type
-        for attribute in state.execution_context.user_profile.user_attributes.attributes
-    })
-    if discovered_attribute_types:
-        compiled_rules = (
-            f"{compiled_rules}\n\nRelevant user attribute types for this iteration:\n"
-            f"- {', '.join(discovered_attribute_types)}"
-        )
+    if state.agent_profile.include_user_profile:
+        discovered_attribute_types = sorted({
+            attribute.attribute_type
+            for attribute in state.execution_context.user_profile.user_attributes.attributes
+        })
+        if discovered_attribute_types:
+            compiled_rules = (
+                f"{compiled_rules}\n\nRelevant user attribute types for this iteration:\n"
+                f"- {', '.join(discovered_attribute_types)}"
+            )
 
     prompt = AgentPrompt(
         instruction=state.agent_profile.planner_instruction,
-        user_profile=state.execution_context.user_profile,
+        user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
@@ -168,13 +169,14 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         evidence=evidence_steps,
         missing_information=state.node_states.evaluator.missing_information,
     )
-    prompt.include_section(
-        PromptSectionKeys.USER_PROFILE,
-        metadata={
-            "include_management_fields": _is_profile_management_agent(state),
-            "include_tone": True,
-        },
-    )
+    if state.agent_profile.include_user_profile:
+        prompt.include_section(
+            PromptSectionKeys.USER_PROFILE,
+            metadata={
+                "include_management_fields": _is_profile_management_agent(state),
+                "include_tone": True,
+            },
+        )
     prompt.include_section(PromptSectionKeys.CONVERSATION_CONTEXT)
     prompt.include_section(PromptSectionKeys.AVAILABLE_TOOLS)
     prompt.include_section(PromptSectionKeys.RULES)

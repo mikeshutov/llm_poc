@@ -1,5 +1,4 @@
 from uuid import uuid4
-from types import SimpleNamespace
 
 
 from agent_runtime.models.agent_prompt import (
@@ -94,15 +93,12 @@ def test_agent_prompt_serializes_evaluator_evidence_view(evidence_factory) -> No
     ]
 
 
-def test_evaluator_evidence_is_not_duplicated_into_prompt_messages(evidence_factory) -> None:
+def test_evaluator_evidence_is_not_duplicated_into_prompt_messages(evidence_factory, agent_state_factory) -> None:
     evidence = evidence_factory( summary="Useful evidence.",
         data={
             "title": "Current result",
         })
-    state = SimpleNamespace(
-        execution_context=SimpleNamespace(user_profile=None),
-        task="Evaluate the current result.",
-    )
+    state = agent_state_factory(task="Evaluate the current result.")
     prompt = build_evaluator_prompt(
         state,
         [EvidenceStep(type="web_search_results", evidence=[evidence])],

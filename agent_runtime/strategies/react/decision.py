@@ -80,7 +80,7 @@ def build_decision_prompt(
     prompt = AgentPrompt(
         instruction=instruction,
         schema=schema,
-        user_profile=state.execution_context.user_profile,
+        user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
@@ -91,7 +91,7 @@ def build_decision_prompt(
         missing_information=state.node_states.evaluator.missing_information,
     )
     sections = (
-        PromptSectionKeys.USER_PROFILE,
+        *((PromptSectionKeys.USER_PROFILE,) if state.agent_profile.include_user_profile else ()),
         PromptSectionKeys.CONVERSATION_CONTEXT,
         PromptSectionKeys.AVAILABLE_TOOLS,
         PromptSectionKeys.RULES,

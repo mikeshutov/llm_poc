@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from conversation.context_builder import build_roundtrip_context
+from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 
 
 def test_context_uses_ordered_visible_messages(context_repository_factory):
@@ -132,3 +133,45 @@ def test_context_excludes_subagent_tool_entries(conversation_message_factory, co
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
     assert [message.kind for message in context.messages] == ["user", "assistant"]
+
+
+@pytest.mark.parametrize("limit_name, limit", [("MAX_CONTEXT_MESSAGES", 3), ("MAX_CONTEXT_BYTES", 2000)])
+def test_context_limits_trim_complete_exchanges(
+    limit_name, limit, monkeypatch, context_repository_factory, conversation_tool_exchange_factory,
+):
+    repository = context_repository_factory()
+    old_pair = conversation_tool_exchange_factory(
+        roundtrip_id=repository.roundtrip.id, sequence=2,
+        result_overrides={"payload": {"tool_name": "web_search", "output_payload": {"result": {"text": "x" * 5000}}}},
+    )
+    new_pair = conversation_tool_exchange_factory(roundtrip_id=repository.roundtrip.id, sequence=4)
+    repository.messages.extend([*old_pair, *new_pair])
+    monkeypatch.setattr("conversation.context_builder.get_conversation_repo", lambda: repository)
+    monkeypatch.setattr(f"conversation.context_builder.{limit_name}", limit)
+    context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
+    ids = {message.id for message in context.messages}
+    assert all(message.id not in ids for message in old_pair)
+    assert all(message.id in ids for message in new_pair)
+
+
+def test_context_replays_bounded_results_without_raw_provider_output(
+    monkeypatch, context_repository_factory, conversation_tool_exchange_factory,
+):
+    repository = context_repository_factory()
+    pair = conversation_tool_exchange_factory(
+        roundtrip_id=repository.roundtrip.id, sequence=2,
+        result_overrides={"payload": {
+            "tool_name": "web_search", "status": "error", "error_message": "Provider unavailable",
+            "output_payload": {"result": {"text": "x" * 10000}, "raw_payload": "private provider response"},
+        }},
+    )
+    repository.messages.extend(pair)
+    monkeypatch.setattr("conversation.context_builder.get_conversation_repo", lambda: repository)
+    context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
+    assert len(context.messages[-1].payload["result"]["text"]) < 10000
+    prompt = AgentPrompt(instruction="", conversation_context=context)
+    prompt.include_section(PromptSectionKeys.CONVERSATION_CONTEXT)
+    messages = prompt.build_messages()
+    assert "Provider unavailable" in messages[-1].content
+    assert "private provider response" not in messages[-1].content
+    assert pair[1].payload["output_payload"]["raw_payload"] == "private provider response"
