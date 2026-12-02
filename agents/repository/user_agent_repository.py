@@ -9,7 +9,7 @@ from psycopg.types.json import Jsonb
 
 from db.connection import get_connection
 from llm.clients.embeddings import embed_text
-from agent_runtime.models.agent_profile import AgentExecutionStrategy
+from agent_runtime.models.agent_profile import DEFAULT_MAX_TURNS, AgentExecutionStrategy
 from agents.models.agent import Agent, AgentModelConfig, AgentType
 
 MIN_AGENT_SIMILARITY = 0.35
@@ -403,7 +403,7 @@ class AgentRepository:
         allowed_categories: list[str] | None = None,
         planner_instruction: str = "",
         planner_rules: str = "",
-        max_turns: int = 10,
+        max_turns: int = DEFAULT_MAX_TURNS,
         is_active: bool = True,
         model_configs: list[AgentModelConfig] | None = None,
         metadata: dict[str, Any] | None = None,

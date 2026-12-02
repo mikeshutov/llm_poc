@@ -8,7 +8,9 @@ def test_coding_agent_is_general_purpose_and_seeded() -> None:
     assert CODING_PROFILE.description == (
         "An agent capable of generating, executing, and validating code to solve computational tasks."
     )
-    assert CODING_PROFILE.execution_strategy == AgentExecutionStrategy.REACT
+    assert CODING_PROFILE.execution_strategy == AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR
+    assert CODING_PROFILE.can_delegate_agents
+    assert CODING_PROFILE.default_available_agent_names == {AgentName.DELEGATE}
     assert CODING_PROFILE in REGISTERED_AGENTS
 
 

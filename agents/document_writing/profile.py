@@ -71,7 +71,6 @@ def build_document_writing_profile() -> AgentProfile:
         static_tools=static_tools,
         execution_strategy=AgentExecutionStrategy.REACT,
         delegatable=True,
-        max_turns=10,
         planner_instruction=(
             "Manage the user's explicit document-writing request using the available "
             "workspace and managed-file tools. Do not answer the user directly.\n\n"

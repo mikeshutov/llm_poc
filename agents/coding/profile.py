@@ -65,16 +65,17 @@ def build_coding_profile() -> AgentProfile:
     return AgentProfile(
         name=AgentName.CODING,
         scope=MAIN_AGENT_MODEL_SCOPE,
-        version=6,
+        version=7,
         description=(
             "An agent capable of generating, executing, and validating code to solve "
             "computational tasks."
         ),
         allowed_categories={TOOL_CATEGORY_MATH, TOOL_CATEGORY_FINANCE, TOOL_CATEGORY_FINANCE_CRYPTO, TOOL_CATEGORY_CODE_EXECUTION},
         static_tools=static_tools,
-        execution_strategy=AgentExecutionStrategy.REACT,
+        execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
+        can_delegate_agents=True,
+        default_available_agent_names={AgentName.DELEGATE},
         delegatable=True,
-        max_turns=10,
         planner_instruction=build_coding_prompt(),
         delegation_args_schema=AgentDelegationArgs,
     )

@@ -23,7 +23,7 @@ def test_research_agent_can_research_and_write_a_workspace_report() -> None:
 
 def test_research_agent_is_planner_executor_evaluator() -> None:
     assert RESEARCH_PROFILE.execution_strategy.value == "planner_executor_evaluator"
-    assert RESEARCH_PROFILE.max_turns == 8
+    assert RESEARCH_PROFILE.max_turns == 20
 
 
 def test_research_rules_use_web_search_query_text_argument() -> None:

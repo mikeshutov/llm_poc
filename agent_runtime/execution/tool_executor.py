@@ -97,7 +97,7 @@ def execute_step(
     args = resolved_args if resolved_args is not None else _substitute_refs(step.args, tool_results_by_step_id)
     started_at = perf_counter()
     if rejection_reason:
-        is_duplicate = "already made in this roundtrip" in rejection_reason
+        is_duplicate = "already made in this agent run" in rejection_reason
         output = ToolResult.error(
             rejection_reason,
             status="duplicate" if is_duplicate else "rejected",
@@ -292,15 +292,12 @@ def run_executor(agent_state: AgentState) -> AgentState:
             rejection = f"Tool '{step.tool}' is not allowed for this agent."
         else:
             signature = build_signature({"tool_name": step.tool, "input": args})
-            count = (
-                tool_repo.count_request_hash(context.roundtrip_id, signature)
-                if tool_repo is not None
-                else agent_state.executed_request_signatures.count(signature)
-            )
+            # Sibling and nested agents share a roundtrip, but not a run.
+            count = agent_state.executed_request_signatures.count(signature)
             # Reserve in-flight calls as well as previously completed calls.
             in_batch = batch_counts.get(signature, 0)
             if count + in_batch >= MAX_IDENTICAL_TOOL_CALLS:
-                rejection = f"Tool request for '{step.tool}' was already made in this roundtrip."
+                rejection = f"Tool request for '{step.tool}' was already made in this agent run."
             else:
                 batch_counts[signature] = in_batch + 1
         pending.append((step, args, rejection))

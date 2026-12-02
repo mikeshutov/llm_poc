@@ -257,17 +257,22 @@ def test_executor_runs_explicitly_concurrent_tools_and_agents_together(
     assert len(parent.reasoner_message_history) == 4
 
 
+@pytest.mark.parametrize("persisted", [False, True])
 def test_executor_preserves_failures_and_duplicate_results(
     monkeypatch,
     agent_state_factory,
     plan_factory,
     plan_step_factory,
+    recording_tool_repository,
+    persisted,
 ) -> None:
     plan = plan_factory(steps=[
         plan_step_factory(id=f"E{i}", plan="Run a tool", tool="broken", args={})
         for i in range(1, 4)
     ])
     state = agent_state_factory(plan=plan)
+    if persisted:
+        state.execution_context.roundtrip_id = uuid4()
     state.available_agent_states = {}
     calls = []
 
@@ -279,9 +284,10 @@ def test_executor_preserves_failures_and_duplicate_results(
     run_executor(state)
 
     assert len(calls) == 2
-    assert "Provider unavailable" in state.direct_tool_results[0].result["error"]
-    assert state.direct_tool_results[2].result["status"] == "duplicate"
-    assert [result.plan_step_id for result in state.direct_tool_results] == [step.db_id for step in plan.steps]
+    results = state.gather_tool_results()
+    assert "Provider unavailable" in results[0].result["error"]
+    assert results[2].result["status"] == "duplicate"
+    assert [result.plan_step_id for result in results] == [step.db_id for step in plan.steps]
     assert "Provider unavailable" in state.reasoner_message_history[1].content
 
 
