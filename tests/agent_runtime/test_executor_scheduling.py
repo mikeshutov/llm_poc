@@ -112,7 +112,7 @@ def test_registry_concurrency_policy_respects_user_scope(agent_state_factory):
     ("web_search", True), ("workspace_file_read", True), ("file_list", True),
     ("workspace_file_promote", False), ("workspace_file_write", False), ("file_edit", False),
     ("code_execute", False), ("discover_capabilities", False), ("document_writing", True),
-    ("delegate", True), ("coding", True), ("research", True), ("profile_management", False),
+    ("delegate", True), ("coding", True), ("research", False), ("profile_management", False),
     ("unknown_tool", False),
 ])
 def test_builtin_concurrency_declarations(name, concurrent):

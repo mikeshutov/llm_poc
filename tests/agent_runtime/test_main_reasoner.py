@@ -185,16 +185,16 @@ def test_main_reasoner_represents_agents_as_tool_shaped_capabilities(
     )
     delegated = agent_state_factory(
         profile=agent_profile_factory(
-            name="research",
+            name="delegate",
             scope="main_agent",
             description="Research a topic using multiple sources.",
         ),
         execution_context=state.execution_context,
         llm=object(),
     )
-    state.available_agent_states = {"research": delegated}
+    state.available_agent_states = {"delegate": delegated}
     state.inputs.discovered_capabilities = CapabilityDiscoveryResult(
-        agents=[AvailableAgent(agent="research", description=delegated.agent_profile.description)]
+        agents=[AvailableAgent(agent="delegate", description=delegated.agent_profile.description)]
     )
 
     prompt, tools = main_reasoner.build_reasoner_prompt(state)
@@ -202,10 +202,10 @@ def test_main_reasoner_represents_agents_as_tool_shaped_capabilities(
     assert all(isinstance(item, AvailableTool) for item in prompt.available_tools)
     capabilities = prompt.sections_raw["available_tools"]
     assert all(isinstance(item, dict) for item in capabilities)
-    research_capability = next(item for item in capabilities if item["name"] == "research")
+    research_capability = next(item for item in capabilities if item["name"] == "delegate")
     assert research_capability["category"] == "agents"
     assert "agent" not in research_capability
-    assert "research" in {tool.name for tool in tools}
+    assert "delegate" in {tool.name for tool in tools}
 
 
 def test_top_level_reasoner_has_direct_math_and_prefers_it_over_coding() -> None:
@@ -265,7 +265,7 @@ def test_top_level_reasoner_exposes_memory_detail_with_search_guidance(agent_sta
     assert "memory_detail" in {tool.name for tool in tools}
 
 
-def test_main_reasoner_prompt_prefers_research_agent_for_multi_source_comparisons(agent_state_factory) -> None:
+def test_main_reasoner_does_not_route_research_to_a_disabled_agent(agent_state_factory) -> None:
     state = agent_state_factory(
         profile=TOP_LEVEL_PROFILE,
         task="Compare LangGraph and CrewAI for multi-agent orchestration.",
@@ -275,8 +275,7 @@ def test_main_reasoner_prompt_prefers_research_agent_for_multi_source_comparison
 
     prompt, _ = main_reasoner.build_reasoner_prompt(state)
 
-    assert "prefer the research agent" in prompt.rules
-    assert "do not duplicate" in prompt.rules
+    assert "prefer the research agent" not in prompt.rules
 
 
 def test_main_reasoner_routes_structured_data_files_to_coding(agent_state_factory) -> None:

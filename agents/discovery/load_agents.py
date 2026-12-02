@@ -9,6 +9,7 @@ from llm.clients.embeddings import embed_text
 from agents.repository.repo_factory import get_agent_repo
 from capabilities.registry.global_registry import REGISTERED_AGENTS
 from agent_runtime.models.main_state import MainState
+from agent_runtime.models.agent_profile import AgentKind, AgentName
 from agents.discovery.agent_selection_query import build_agent_selection_query
 from agent_runtime.constants import NodeName
 
@@ -99,6 +100,8 @@ def load_agents(main_state: MainState) -> MainState:
         return main_state
 
     for profile in loaded_profiles:
+        if profile.name == AgentName.RESEARCH and profile.kind != AgentKind.USER_AGENT:
+            continue
         if profile.name in existing_names:
             continue
         main_state.agent_profiles.append(profile)

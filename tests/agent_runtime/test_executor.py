@@ -188,13 +188,13 @@ def test_run_executor_exposes_only_final_subagent_evaluation(
     plan_step_factory,
 ) -> None:
     parent = agent_state_factory(plan=plan_factory(steps=[
-        plan_step_factory(id="E1", plan="Research the data.", tool="research", args={"task": "Research the data."}),
+        plan_step_factory(id="E1", plan="Research the data.", tool="delegate", args={"task": "Research the data."}),
     ]))
     delegated = agent_state_factory(
-        profile=agent_profile_factory(name="research", scope=MAIN_AGENT_MODEL_SCOPE),
+        profile=agent_profile_factory(name="delegate", scope=MAIN_AGENT_MODEL_SCOPE),
         execution_context=parent.execution_context,
     )
-    parent.available_agent_states = {"research": delegated}
+    parent.available_agent_states = {"delegate": delegated}
 
     completed = agent_state_factory(
         profile=delegated.agent_profile,
