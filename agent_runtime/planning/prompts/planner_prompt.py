@@ -134,7 +134,7 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
     context = _compile_tools_rules_from_state(state)
     delegation_tools = available_agent_tools(state)
     delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
-    tool_results = state.gather_tool_results()
+    tool_results = state.gather_prompt_tool_results()
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
         tool_results,

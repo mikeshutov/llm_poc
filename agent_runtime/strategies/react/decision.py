@@ -67,7 +67,7 @@ def build_decision_prompt(
     context = _compile_tools_rules_from_state(state)
     evidence = []
     if include_evidence:
-        tool_results = state.gather_tool_results()
+        tool_results = state.gather_prompt_tool_results()
         evidence = build_evidence_steps_from_tool_results(
             tool_results,
             build_evidence_bundle_from_tool_results(tool_results).evidence_views_by_tool_call_id,

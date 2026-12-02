@@ -74,11 +74,11 @@ def conversation_message_factory():
 
 @pytest.fixture
 def conversation_tool_exchange_factory(conversation_message_factory):
-    def create(*, tool="web_search", roundtrip_id=None, sequence=0, args=None, compacted=False,
+    def create(*, tool="web_search", roundtrip_id=None, sequence=0, args=None, visible_evidence_ids=None,
                is_subagent=False, subagent_name=None, call_overrides=None, result_overrides=None):
         common = {
             "roundtrip_id": uuid4() if roundtrip_id is None else roundtrip_id,
-            "visibility": "internal", "compacted": compacted,
+            "visibility": "internal",
             "is_subagent": is_subagent, "subagent_name": subagent_name,
         }
         call = conversation_message_factory(**{
@@ -90,6 +90,7 @@ def conversation_tool_exchange_factory(conversation_message_factory):
             **common, "roundtrip_id": call.roundtrip_id,
             "kind": "tool_result", "role": "tool", "sequence": call.sequence + 1,
             "payload": {"tool_name": tool}, "parent_message_id": call.id,
+            "visible_evidence_ids": deepcopy(visible_evidence_ids),
             **deepcopy(result_overrides or {}),
         })
         return call, result
@@ -137,14 +138,13 @@ class ContextConversationRepository:
     def list_roundtrips(self, *args, **kwargs):
         return list(self.roundtrips)
 
-    def list_messages(self, roundtrip_id, *, include_internal=True, exclude_subagents=False, exclude_compacted=False):
-        self.message_queries.append((roundtrip_id, exclude_subagents, exclude_compacted))
+    def list_messages(self, roundtrip_id, *, include_internal=True, exclude_subagents=False):
+        self.message_queries.append((roundtrip_id, exclude_subagents))
         return [
             message for message in self.messages
             if message.roundtrip_id == roundtrip_id
             and (include_internal or message.visibility == "visible")
             and (not exclude_subagents or not message.is_subagent)
-            and (not exclude_compacted or not message.compacted)
         ]
 
 

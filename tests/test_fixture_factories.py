@@ -84,11 +84,12 @@ def test_tool_exchange_factories_pair_ids_and_copy_overrides(
     assert args == {"queries": ["test"]}
 
     stored_call, stored_result = conversation_tool_exchange_factory(
-        tool="lookup", sequence=4, args=args, is_subagent=True, subagent_name="helper",
+        tool="lookup", sequence=4, args=args, visible_evidence_ids=[], is_subagent=True, subagent_name="helper",
     )
     assert stored_result.parent_message_id == stored_call.id
     assert stored_result.roundtrip_id == stored_call.roundtrip_id
     assert (stored_call.sequence, stored_result.sequence) == (4, 5)
+    assert stored_call.visible_evidence_ids is None and stored_result.visible_evidence_ids == []
     assert stored_call.is_subagent and stored_result.is_subagent
     assert stored_call.subagent_name == stored_result.subagent_name == "helper"
     stored_call.payload["input_payload"]["queries"].append("changed")
@@ -120,6 +121,7 @@ def test_repository_factory_copies_seed_records(tool_repository_factory):
 
     assert record_id in records
     assert empty.records == {}
+    assert seeded.visible_evidence is not empty.visible_evidence
 
 
 def test_plans_have_fresh_defaults_and_composable_overrides(default_plan, plan_factory, plan_step_factory):

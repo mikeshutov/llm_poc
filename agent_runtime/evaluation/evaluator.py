@@ -81,7 +81,7 @@ def _apply_evaluation(
 @traceable(name="Evaluator Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
 def run_evaluator(state: AgentState) -> AgentState:
     execution_context = state.execution_context
-    tool_results = state.gather_tool_results()
+    tool_results = state.gather_prompt_tool_results()
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
         tool_results,

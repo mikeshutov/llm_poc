@@ -5,6 +5,7 @@ import json
 from langchain_core.messages import AIMessage, ToolMessage
 
 from common.data import bounded_json_value
+from agent_runtime.compaction import prompt_tool_results
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.evidence_refs import project_evidence_refs, render_evidence_refs
@@ -18,6 +19,7 @@ def _model_facing_tool_result(result: ToolResult) -> dict:
     Tool-call and plan-step IDs are transport/debugging identifiers and are
     deliberately kept out of the model-facing tool message.
     """
+    result = prompt_tool_results([result])[0]
     payload = {
         "tool_name": result.tool_name,
         "iteration": result.iteration,
@@ -74,6 +76,7 @@ def append_execution_messages(state: AgentState) -> None:
         )
         state.reasoner_message_history.append(
             ToolMessage(
+                id=str(result.tool_call_id or result.plan_step_id) if result is not None else None,
                 content=json.dumps(project_evidence_refs(payload, state.evidence_refs), default=str),
                 tool_call_id=step.id,
                 name=capability_name,

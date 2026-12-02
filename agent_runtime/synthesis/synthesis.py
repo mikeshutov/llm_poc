@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from time import perf_counter
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from common.data import repair_common_json_issues, strip_code_fences
 from common.logging import compact_trace_inputs, compact_trace_outputs, record_node_log
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE, SYNTHESIS_STAGE
 from llm.usage import record_llm_call
+from agent_runtime.compaction import prompt_tool_results
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.agent_profile import AgentName
 from agent_runtime.constants import NodeName
@@ -163,7 +165,7 @@ def _should_refuse_synthesis(state: MainState, tool_results) -> bool:
 @traceable(name="Synthesis Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
 def run_synthesis(state: MainState) -> MainState:
     execution_context = state.execution_context
-    tool_results = state.gather_tool_results()
+    tool_results = prompt_tool_results(state.gather_tool_results())
     if _should_refuse_synthesis(state, tool_results):
         return _build_failure_result(
             state,
