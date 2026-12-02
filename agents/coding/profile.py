@@ -65,10 +65,12 @@ def build_coding_profile() -> AgentProfile:
     return AgentProfile(
         name=AgentName.CODING,
         scope=MAIN_AGENT_MODEL_SCOPE,
-        version=7,
+        version=8,
         description=(
             "An agent capable of generating, executing, and validating code to solve "
-            "computational tasks."
+            "computational tasks. Use for CSV, structured data files, charts, and source-code artifacts. "
+            "Writes raw content with the correct extension, validates it, and promotes completed artifacts. "
+            "Do not wrap source code in Markdown."
         ),
         allowed_categories={TOOL_CATEGORY_MATH, TOOL_CATEGORY_FINANCE, TOOL_CATEGORY_FINANCE_CRYPTO, TOOL_CATEGORY_CODE_EXECUTION},
         static_tools=static_tools,

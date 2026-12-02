@@ -21,16 +21,6 @@ def build_reasoner_prompt(state: AgentState):
             "code fences."
         ),
         rules=(
-            "For straightforward arithmetic or percentage questions, use math_calculate "
-            "directly and do not delegate to the coding agent or use code execution. "
-            "For CSV or other structured data-file generation, delegate to the coding agent; "
-            "write the file with the correct extension in the workspace, validate it, and "
-            "promote the completed artifact. Do not route data files through document_writing "
-            "or writing_templates. "
-            "For Python scripts or other source-code artifacts, delegate to the coding agent; "
-            "write the raw source with the correct extension in the workspace, execute or "
-            "syntax-check it when applicable, and promote the validated artifact. Do not wrap "
-            "source code in Markdown or route it through document_writing. "
             "When a request is underspecified, use a safe, conventional, reversible default and "
             "state the assumption. Ask a clarifying question only when the missing detail materially "
             "changes the outcome, requires user-provided data or authorization, creates a safety or "

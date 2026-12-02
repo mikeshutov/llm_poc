@@ -252,7 +252,7 @@ def test_evaluator_router_returns_plan_when_status_is_retryable(agent_state_fact
 
 
 def test_evaluator_router_requires_profile_completion_tools_before_synthesis(agent_state_factory) -> None:
-    profile = replace(TOP_LEVEL_PROFILE, required_completion_tools={"workspace_file_complete"})
+    profile = replace(TOP_LEVEL_PROFILE, required_completion_tools={"workspace_file_promote"})
     state = agent_state_factory(task="Find something", llm=object(), profile=profile)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
     state.gather_tool_results = lambda: [
@@ -263,11 +263,11 @@ def test_evaluator_router_requires_profile_completion_tools_before_synthesis(age
 
 
 def test_evaluator_router_synthesizes_after_profile_completion_tool(agent_state_factory) -> None:
-    profile = replace(TOP_LEVEL_PROFILE, required_completion_tools={"workspace_file_complete"})
+    profile = replace(TOP_LEVEL_PROFILE, required_completion_tools={"workspace_file_promote"})
     state = agent_state_factory(task="Find something", llm=object(), profile=profile)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
     state.gather_tool_results = lambda: [
-        ToolResult(tool_name="workspace_file_complete", result={"operation": "completed"})
+        ToolResult(tool_name="workspace_file_promote", result={"files": []})
     ]
 
     assert evaluator_router(state) == SYNTHESIZE_EDGE

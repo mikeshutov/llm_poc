@@ -31,8 +31,8 @@ def build_research_rules() -> str:
         "- After the report is successfully written, do not continue searching unless writing or "
         "validation failed.\n"
         "- Use workspace_file_read or workspace_file_list to validate or revise the report, then "
-        "call workspace_file_complete with the final filename as the last tool call. Do not "
-        "promote it to managed artifacts.\n"
+        "call workspace_file_promote with file_names containing the final filename as the last tool call. "
+        "Use the returned artifact evidence for the handoff.\n"
         "- Do not answer the user directly; gather evidence for the parent agent.\n"
         "- Keep each plan step explicit, focused, and independently executable."
     )

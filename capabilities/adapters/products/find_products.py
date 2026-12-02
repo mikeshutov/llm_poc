@@ -107,6 +107,7 @@ def _tool_result(result: ProductSearchResults) -> ToolResult:
     args_schema=FindProductsArgs,
     description="""
 Search for products using the requested product source.
+Apply relevant constraints from previous conversation context when setting filters unless the user explicitly overrides them.
 
 Use source='internal' for the internal catalog, source='web' for external shopping results, or source='both' to combine both result sets.
 

@@ -43,7 +43,7 @@ class ToolDiscoveryMetadata:
 
 
 DISCOVERY_METADATA: dict[str, ToolDiscoveryMetadata] = {
-    "products_search": ToolDiscoveryMetadata("Product search", TOOL_CATEGORY_PRODUCTS, "Search internal catalog products, external shopping results, or both using an explicit source.", ("catalog", "inventory", "web shopping", "price")),
+    "products_search": ToolDiscoveryMetadata("Product search", TOOL_CATEGORY_PRODUCTS, "Search internal catalog products, external shopping results, or both using an explicit source.", ("catalog", "inventory", "web shopping", "price"), version=4),
     "products_list_categories": ToolDiscoveryMetadata("Internal product category lookup", TOOL_DISCOVERY_CATEGORY_INTERNAL_PRODUCTS, "List categories available in the internal product catalog.", ("catalog", "categories")),
     "weather_lookup": ToolDiscoveryMetadata("Weather lookup", TOOL_CATEGORY_WEATHER, "Retrieve current, forecast, or historical monthly weather conditions for a city or location.", ("temperature", "wind", "conditions", "forecast", "historical weather")),
     "finance_exchange_rates": ToolDiscoveryMetadata("Currency exchange rates", TOOL_CATEGORY_FINANCE, "Retrieve latest, historical-date, or date-range exchange rates between currencies."),
@@ -64,7 +64,7 @@ DISCOVERY_METADATA: dict[str, ToolDiscoveryMetadata] = {
     "language_define": ToolDiscoveryMetadata("Word definition lookup", TOOL_CATEGORY_LANGUAGE, "Retrieve definitions, parts of speech, examples, synonyms, and antonyms for an English word."),
     "food_recipes": ToolDiscoveryMetadata("Recipe search", TOOL_DISCOVERY_CATEGORY_RECIPES, "Search recipes by name or keyword, including ingredients, categories, cuisine areas, and cooking instructions."),
     "food_cocktails": ToolDiscoveryMetadata("Cocktail recipe search", TOOL_DISCOVERY_CATEGORY_RECIPES, "Search cocktail recipes by name or keyword, including ingredients, classifications, glass types, and instructions."),
-    "math_calculate": ToolDiscoveryMetadata("Mathematical calculation", TOOL_CATEGORY_MATH, "Evaluate arithmetic expressions and mathematical functions."),
+    "math_calculate": ToolDiscoveryMetadata("Mathematical calculation", TOOL_CATEGORY_MATH, "Evaluate arithmetic expressions and mathematical functions.", version=4),
     "code_execute": ToolDiscoveryMetadata("Sandboxed code execution", TOOL_DISCOVERY_CATEGORY_CODE_EXECUTION, "Execute Python code in an isolated Docker sandbox with no network access and resource limits. The conversation workspace is mounted at /workspace and persists for the current conversation.", version=2),
     "games_commander_details": ToolDiscoveryMetadata("Commander deck details", TOOL_DISCOVERY_CATEGORY_MAGIC, "Retrieve EDHREC commander themes, deck details, and combo information."),
     "games_commander_cards": ToolDiscoveryMetadata("Commander card recommendations", TOOL_DISCOVERY_CATEGORY_MAGIC, "Retrieve reranked card recommendations for a Magic: The Gathering commander."),
@@ -85,7 +85,6 @@ DISCOVERY_METADATA: dict[str, ToolDiscoveryMetadata] = {
     "writing_templates": ToolDiscoveryMetadata("Writing templates", TOOL_CATEGORY_WRITING, "Discover reusable writing template metadata and supported output formats. Returns metadata only, not template content.", ("document template", "essay template", "report template", "meeting notes"), version=1),
     "workspace_file_read": ToolDiscoveryMetadata("Read workspace file", TOOL_CATEGORY_WORKSPACE, "Read text or source content from a file in the current conversation workspace without modifying it.", ("workspace", "file contents", "source code"), version=2),
     "workspace_file_list": ToolDiscoveryMetadata("Search workspace files", TOOL_CATEGORY_WORKSPACE, "List or search files in the current conversation workspace by name, regular expression, or text content without modifying them.", ("workspace", "find files", "search file contents"), version=3),
-    "workspace_file_complete": ToolDiscoveryMetadata("Complete workspace file", TOOL_CATEGORY_WORKSPACE, "Validate and mark a completed workspace file as the final artifact produced by the current agent.", (TOOL_CATEGORY_WORKSPACE, "final report", "completed artifact")),
     "user_update_names": ToolDiscoveryMetadata("Update user names", TOOL_DISCOVERY_CATEGORY_USER_PROFILE, "Update any explicitly provided display, first, or last name fields; empty fields remain unchanged."),
     "user_update_tone": ToolDiscoveryMetadata("Update user tone preferences", TOOL_DISCOVERY_CATEGORY_USER_PROFILE, "Store durable preferences for response tone, directness, humor, and technical depth."),
 }

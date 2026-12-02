@@ -78,7 +78,6 @@ from capabilities.adapters.writing import writing_templates
 from capabilities.adapters.workspace import (
     workspace_file_delete,
     workspace_file_edit,
-    workspace_file_complete,
     workspace_file_list,
     workspace_file_promote,
     workspace_file_read,
@@ -137,7 +136,7 @@ BRAVE_RETRY_POLICY = RetryPolicy(
 )
 
 # Tool Definitions
-PRODUCT_TOOLS = [Tool(search_products, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_RESULTS, cache_policy=ToolCachePolicy(900)), Tool(list_product_categories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_CATEGORIES, cache_policy=ToolCachePolicy(3600))]
+PRODUCT_TOOLS = [Tool(search_products, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_PRODUCT_RESULTS, cache_policy=ToolCachePolicy(900)), Tool(list_product_categories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_PRODUCT_CATEGORIES, cache_policy=ToolCachePolicy(3600))]
 WEATHER_TOOLS = [
     Tool(get_weather, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WEATHER, cache_policy=ToolCachePolicy(300)),
 ]
@@ -172,7 +171,7 @@ FOOD_TOOLS = [
     ),
     Tool(search_cocktails, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_COCKTAIL_RESULTS, cache_policy=ToolCachePolicy(3600)),
 ]
-MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
+MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
 CODE_EXECUTION_TOOLS = [Tool(code_execute, result_type=TOOL_RESULT_TYPE_CODE_EXECUTION, version=2)]
 GAMES_TOOLS = [
     Tool(get_commander_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_DECKS, cache_policy=ToolCachePolicy(3600)),
@@ -208,7 +207,6 @@ WORKSPACE_TOOLS = [
     Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
     Tool(workspace_file_list, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
     Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
-    Tool(workspace_file_complete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
     Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),
 ]
 WORKSPACE_READ_TOOLS = [
@@ -246,9 +244,6 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     TOOL_CATEGORY_PRODUCTS: ToolCategory(
         tools=PRODUCT_TOOLS,
         description="Search and browse products and product categories from the internal catalog.",
-        rules=[
-            "Make sure that previous context is taken into account when providing filters unless explicitly told not to.",
-        ]
     ),
     TOOL_CATEGORY_WEATHER: ToolCategory(
         tools=WEATHER_TOOLS,

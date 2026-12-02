@@ -210,8 +210,9 @@ def test_main_reasoner_represents_agents_as_tool_shaped_capabilities(
 
 def test_top_level_reasoner_has_direct_math_and_prefers_it_over_coding() -> None:
     assert "math_calculate" in TOP_LEVEL_PROFILE.tool_names
-    assert "math_calculate" in TOP_LEVEL_PROFILE.planner_instruction
-    assert "coding agent" in TOP_LEVEL_PROFILE.planner_instruction
+    calculate = next(tool for tool in TOP_LEVEL_PROFILE.tools if tool.name == "math_calculate")
+    assert "without delegating to an agent" in calculate.description
+    assert "math_calculate" not in TOP_LEVEL_PROFILE.planner_instruction
 
 
 def test_top_level_reasoner_does_not_receive_subagent_decision_contract(agent_state_factory) -> None:
@@ -288,8 +289,7 @@ def test_main_reasoner_routes_structured_data_files_to_coding(agent_state_factor
 
     prompt, _ = main_reasoner.build_reasoner_prompt(state)
 
-    assert "CSV or other structured data-file generation" in prompt.rules
-    assert "Do not route data files through document_writing" in prompt.rules
+    assert "CSV or other structured data-file generation" not in prompt.rules
 
 
 def test_main_reasoner_routes_source_code_artifacts_to_coding(agent_state_factory) -> None:
@@ -302,8 +302,7 @@ def test_main_reasoner_routes_source_code_artifacts_to_coding(agent_state_factor
 
     prompt, _ = main_reasoner.build_reasoner_prompt(state)
 
-    assert "Python scripts or other source-code artifacts" in prompt.rules
-    assert "Do not wrap source code in Markdown" in prompt.rules
+    assert "Python scripts or other source-code artifacts" not in prompt.rules
 
 
 def test_main_reasoner_allows_generated_data_for_explicit_sample_charts(agent_state_factory) -> None:
