@@ -26,7 +26,6 @@ from agents.coding.profile import CODING_PROFILE
 from agents.delegate.profile import DELEGATE_PROFILE
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
 from agents.profile_management.profile import PROFILE_MANAGEMENT_PROFILE
-from agents.research.profile import RESEARCH_PROFILE
 from requests.exceptions import Timeout
 
 
@@ -259,7 +258,6 @@ GLOBAL_TOOL_REGISTRY = ToolRegistry(enable_cache=True)
 REGISTERED_AGENTS: list[AgentProfile] = [
     PROFILE_MANAGEMENT_PROFILE,
     DOCUMENT_WRITING_PROFILE,
-    RESEARCH_PROFILE,
     CODING_PROFILE,
     DELEGATE_PROFILE,
 ]

@@ -10,6 +10,7 @@ from typing import Any
 from llm.clients.embeddings import embed_text
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_inputs import AgentInputs
+from agent_runtime.models.agent_profile import AgentKind, AgentName
 from capabilities.discovery.models import (
     AvailableAgent,
     AvailableTool,
@@ -254,7 +255,10 @@ def _discover_agent_profiles(
             roundtrip_id=state.execution_context.roundtrip_id,
             payload={"error": str(exc), "fallback": True},
         )
-    return list(profiles_by_name.values())
+    return [
+        profile for profile in profiles_by_name.values()
+        if profile.name != AgentName.RESEARCH or profile.kind == AgentKind.USER_AGENT
+    ]
 
 
 def _build_agent_candidates(agent_profiles: list[Any]) -> list[tuple[str, str, AvailableAgent]]:
