@@ -3,7 +3,6 @@ from uuid import uuid4
 import pytest
 
 from capabilities.registry import global_registry
-from common.signatures import build_signature
 from capabilities.registry.repository.message_repository import MessageToolRepository
 
 
@@ -32,13 +31,6 @@ class RecordingToolRepository:
     def __init__(self, *, records=None):
         self.records = dict(records or {})
         self.compacted_ids = set()
-
-    def count_request_hash(self, roundtrip_id, signature):
-        return sum(
-            record["roundtrip_id"] == roundtrip_id
-            and build_signature({"tool_name": record["step"].tool, "input": record["input_payload"]}) == signature
-            for record in self.records.values()
-        )
 
     def append_tool_call(self, roundtrip_id, plan, step, **kwargs):
         call_id = uuid4()

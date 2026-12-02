@@ -21,26 +21,13 @@ def test_tool_message_lookup_queries_requested_results_in_input_order(
     sql, params = cursor.execute.call_args.args
     assert "id = ANY(%s)" in sql
     assert "kind = 'tool_result'" in sql
+    assert "AND NOT compacted" not in sql  # Audit lookup must include all requested results.
     assert params == (ids,)
 
 
 def test_empty_tool_message_lookup_does_not_query():
     repository = object.__new__(MessageToolRepository)
     assert repository._tool_messages_for_ids([]) == []
-
-
-def test_request_hash_count_is_filtered_in_database(database_connection_factory):
-    connection, cursor = database_connection_factory(row={"count": 3})
-    repository = object.__new__(MessageToolRepository)
-    repository._repo = type("Repository", (), {"_conn": connection})()
-    roundtrip_id = uuid4()
-
-    assert repository.count_request_hash(roundtrip_id, "request-hash") == 3
-
-    sql, params = cursor.execute.call_args.args
-    assert "COUNT(*)" in sql
-    assert "kind = 'tool_result'" in sql
-    assert params == (roundtrip_id, "request-hash")
 
 
 def test_tool_messages_record_the_executing_agent_name(

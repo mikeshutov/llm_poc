@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 from agent_runtime.context import current_agent_state
@@ -57,3 +59,54 @@ def test_file_backed_memory_is_not_exposed_by_runtime_profiles(agent_state_facto
     assert not hasattr(state, "read_working_memory")
     with pytest.raises(UnknownToolError):
         GLOBAL_TOOL_REGISTRY.get("update_memory_state")
+
+
+def test_parallel_delegations_isolate_mutable_run_state(
+    delegated_agent_state_factory, evidence_factory, plan_factory, plan_step_factory, monkeypatch,
+):
+    parent = delegated_agent_state_factory()
+    template = parent.available_agent_states["delegate"]
+    sources = [evidence_factory(summary=f"Finding {index}") for index in range(2)]
+    tasks = [f"Investigate question {index}" for index in range(2)]
+    parent.begin_plan(plan_factory(steps=[
+        plan_step_factory(id=f"E{index}", tool="delegate", args={
+            "task": task, "evidence_ids": [source.id],
+        })
+        for index, (task, source) in enumerate(zip(tasks, sources))
+    ]))
+    running = threading.Barrier(2)
+    children = {}
+
+    def run_child(state):
+        assert current_agent_state.get() is state
+        children[state.inputs.task] = state
+        source = sources[tasks.index(state.inputs.task)]
+        state.direct_tool_results.append(ToolResult(evidence=[source]))
+        state.evidence_refs["ev_1"] = source.id
+        running.wait(timeout=5)
+        assert current_agent_state.get() is state
+        assert state.inputs.evidence_ids == [source.id]
+        assert state.evidence_refs == {"ev_1": source.id}
+        state.result = state.result.copy(
+            answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS,
+        )
+        return state
+
+    monkeypatch.setattr(
+        "agent_runtime.execution.tool_executor.capability_discovery",
+        lambda state, **kwargs: CapabilityDiscoveryResult(),
+    )
+    monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: run_child)
+
+    run_executor(parent)
+
+    first, second = (children[task] for task in tasks)
+    assert first is not second and first is not template and second is not template
+    for attribute in ("inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs"):
+        assert getattr(first, attribute) is not getattr(second, attribute)
+    assert template.inputs.task == ""
+    assert template.direct_tool_results == []
+    assert template.evidence_refs == {}
+    assert all(result.state.status == "completed" for result in parent.direct_tool_results)
+    assert [result.evidence for result in parent.direct_tool_results] == [[source] for source in sources]
+    assert current_agent_state.get() is None
