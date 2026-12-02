@@ -38,30 +38,30 @@ def test_context_omits_marked_pairs_but_audit_reads_keep_them(
     assert result.payload["evidence"] == [{"id": "ev-1"}]
 
 
-@pytest.mark.parametrize("memory_payload", [
-    {"operation": "working_memory_replaced"},
+@pytest.mark.parametrize("result_payload", [
+    {"saved": True},
     {"error": "write failed"},
 ])
-def test_context_does_not_reconstruct_compaction_from_memory_results(
+def test_context_does_not_infer_compaction_from_tool_result_payloads(
     conversation_message_factory,
     conversation_tool_exchange_factory,
     context_repository_factory,
-    memory_payload,
+    result_payload,
 ):
     repository = context_repository_factory()
     call, result = conversation_tool_exchange_factory(
         roundtrip_id=repository.roundtrip.id, sequence=2, call_overrides={"content": "search"},
     )
-    memory = conversation_message_factory(
+    saved_result = conversation_message_factory(
         roundtrip_id=repository.roundtrip.id,
         sequence=4,
         kind="tool_result",
         visibility="internal",
         role="tool",
         content="",
-        payload={"tool_name": "update_memory_state", "output_payload": {"result": memory_payload}},
+        payload={"tool_name": "test_save", "output_payload": {"result": result_payload}},
     )
-    repository.messages.extend([call, result, memory])
+    repository.messages.extend([call, result, saved_result])
     with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 

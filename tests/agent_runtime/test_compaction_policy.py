@@ -18,5 +18,5 @@ def test_registered_runtime_tool_compaction_respects_user_scope(agent_state_fact
     with bind_agent_context(state):
         assert should_compact_tool(tool.name) is False
         assert should_compact_tool("discover_capabilities") is False
-        assert should_compact_tool("update_memory_state") is False
+        assert should_compact_tool("web_search") is True
         assert should_compact_tool("unregistered_tool") is False

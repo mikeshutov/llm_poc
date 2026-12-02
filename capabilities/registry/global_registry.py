@@ -15,7 +15,6 @@ from capabilities.registry.tools import (
     tools,
     WORKSPACE_MUTATION_TOOLS,
     WORKSPACE_PROMOTION_TOOLS,
-    WORKING_MEMORY_TOOLS,
 )
 from capabilities.discovery.discover_capabilities_tool import CAPABILITY_DISCOVERY_TOOL
 from capabilities.adapters.profile import (
@@ -273,7 +272,7 @@ PROFILE_RUNTIME_TOOLS = (
     update_user_tone,
     upsert_user_attribute,
 )
-AGENT_ONLY_TOOLS = (*WORKSPACE_MUTATION_TOOLS, *WORKSPACE_PROMOTION_TOOLS, *WORKING_MEMORY_TOOLS)
+AGENT_ONLY_TOOLS = (*WORKSPACE_MUTATION_TOOLS, *WORKSPACE_PROMOTION_TOOLS)
 AGENT_ONLY_TOOL_NAMES = {tool.name for tool in AGENT_ONLY_TOOLS}
 
 

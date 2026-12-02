@@ -8,15 +8,13 @@ from capabilities.discovery.models import CapabilityDiscoveryResult
 from retrieval.evidence import ToolOutcomeStatus
 
 
-@pytest.mark.parametrize("with_memory", [False, True])
-@pytest.mark.parametrize("phase", ["initialize", "discover", "run"])
-def test_agent_errors_are_normalized_without_depending_on_memory_files(
-    phase, with_memory, monkeypatch, runtime_workspace,
+@pytest.mark.parametrize("phase", ["discover", "run"])
+def test_agent_errors_return_failed_outcomes(
+    phase, monkeypatch,
     delegated_agent_state_factory, agent_profile_factory,
 ):
     profile = agent_profile_factory(
         name="delegate", execution_strategy=AgentExecutionStrategy.REACT,
-        working_memory_template="# Working memory\n{{ objective }}" if with_memory else "",
     )
     parent = delegated_agent_state_factory(child_profile=profile)
     template = parent.available_agent_states["delegate"]
@@ -28,9 +26,7 @@ def test_agent_errors_are_normalized_without_depending_on_memory_files(
 
     monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery", lambda *args, **kwargs: CapabilityDiscoveryResult())
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: lambda child: child)
-    if phase == "initialize":
-        monkeypatch.setattr("agent_runtime.execution.tool_executor.initialize_working_memory_file", fail)
-    elif phase == "discover":
+    if phase == "discover":
         monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery", fail)
     else:
         monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: fail)
