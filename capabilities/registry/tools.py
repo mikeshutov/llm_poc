@@ -181,7 +181,7 @@ GAMES_TOOLS = [
 ]
 MEMORY_TOOLS = [
     Tool(get_memory_detail, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_MEMORY_DETAIL, version=4, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
-    Tool(lookup_evidence, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
+    Tool(lookup_evidence, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
     Tool(search_memories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
 ]
 FILE_TOOLS = [Tool(search_assets, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]

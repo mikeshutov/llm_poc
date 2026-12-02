@@ -35,7 +35,7 @@ class AgentDelegationArgs(BaseModel):
     )
     evidence_ids: list[str] = Field(
         default_factory=list,
-        description="Evidence IDs the delegated agent must use as source material. Include available supporting IDs when delegating evidence-dependent work.",
+        description="Evidence references shown in context that the delegated agent must use as source material. Include available supporting IDs when delegating evidence-dependent work.",
     )
 
 

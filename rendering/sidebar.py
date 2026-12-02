@@ -19,7 +19,7 @@ from jobs.repository.repo_factory import get_job_repo
 from jobs.service import generate_job_plan
 from personalization.profile.repository.repo_factory import get_user_profile_repo
 from personalization.user_attributes.repository.repo_factory import get_user_attribute_repo
-from agent_runtime.models.agent_profile import AgentExecutionStrategy
+from agent_runtime.models.agent_profile import DEFAULT_MAX_TURNS, AgentExecutionStrategy
 from agents.models.agent import AgentModelConfig
 from agents.repository.repo_factory import get_agent_repo
 from rendering.feedback import clear_feedback_state
@@ -685,7 +685,7 @@ def render_user_agents_dialog(user_id: str) -> None:
             "Max turns",
             min_value=1,
             max_value=20,
-            value=10,
+            value=DEFAULT_MAX_TURNS,
             step=1,
             key=f"{widget_prefix}::max_turns",
         )

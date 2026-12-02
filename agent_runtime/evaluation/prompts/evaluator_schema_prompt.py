@@ -8,7 +8,7 @@ from agent_runtime.models.evaluation_result import (
 EVALUATOR_SCHEMA = f"""Return a single JSON object with this shape:
 {{
   "status": "{EVALUATION_STATUS_RETRYABLE}",
-  "relevant_evidence": ["evidence reference shown in context supporting the decision"],
+  "relevant_evidence": ["evidence reference supporting the decision, e.g. ev_1"],
   "missing_information": [
     "the missing information to reach the goal"
   ]
