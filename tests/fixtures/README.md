@@ -73,7 +73,7 @@ records received prompts in `prompts`.
 
 `tool_exchange_factory(tool=..., call_id=..., args=..., content=...)` builds a linked
 LangChain call/result pair. `conversation_tool_exchange_factory` builds persisted
-messages, accepts roundtrip, sequence, compaction and subagent fields, and supports
+messages, accepts roundtrip, sequence, evidence visibility and subagent fields, and supports
 `call_overrides`/`result_overrides`. Both copy mutable inputs.
 
 `delegated_agent_state_factory(child=..., child_profile=..., task=..., evidence_ids=...)`

@@ -117,14 +117,18 @@ def test_unknown_local_reference_is_rejected_before_execution(
     assert state.evidence_refs == {}
 
 
-def test_refs_survive_history_compaction(agent_state_factory, plan_factory, plan_step_factory, evidence_factory):
+def test_refs_survive_evidence_filtering(agent_state_factory, plan_factory, plan_step_factory, evidence_factory):
     canonical_id = str(uuid4())
     step = plan_step_factory(tool="web_search")
     state = agent_state_factory(plan=plan_factory(steps=[step]))
     state.direct_tool_results = [ToolResult(tool_name="web_search", plan_step_id=step.db_id, evidence=[evidence_factory(id=canonical_id)])]
     append_execution_messages(state)
-    state.condense_reasoner_history(state.gather_tool_results())
-    assert not state.reasoner_message_history
+    state.direct_tool_results[0] = state.direct_tool_results[0].model_copy(update={"visible_evidence_ids": []})
+    state.reasoner_message_history.clear()
+    append_execution_messages(state)
+    assert len(state.reasoner_message_history) == 2
+    assert json.loads(state.reasoner_message_history[-1].content)["evidence"] == []
+    assert state.gather_tool_results()[0].evidence[0].id == canonical_id
     assert resolve_evidence_refs({"evidence_ids": ["ev_1"]}, state.evidence_refs) == {"evidence_ids": [canonical_id]}
 
 

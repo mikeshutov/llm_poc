@@ -7,6 +7,8 @@ from typing import Any
 
 from langchain_core.tools import BaseTool
 
+from agent_runtime.compaction import tool_result_for_prompt
+
 from common.data import sanitize_for_json_storage
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
@@ -67,7 +69,7 @@ def build_decision_prompt(
     context = _compile_tools_rules_from_state(state)
     evidence = []
     if include_evidence:
-        tool_results = state.gather_tool_results()
+        tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]
         evidence = build_evidence_steps_from_tool_results(
             tool_results,
             build_evidence_bundle_from_tool_results(tool_results).evidence_views_by_tool_call_id,
