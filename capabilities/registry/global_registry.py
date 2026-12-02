@@ -317,16 +317,21 @@ def available_agent_tools(state) -> list:
     """Select registered agent tools available to this caller."""
     if not state.agent_profile.can_delegate_agents:
         return []
+    register_default_tools()
     capabilities = state.inputs.discovered_capabilities
     discovered = None if capabilities is None else {agent.agent for agent in capabilities.agents}
     defaults = state.agent_profile.default_available_agent_names
-    return [
-        GLOBAL_TOOL_REGISTRY.get(name, user_id=state.execution_context.user_profile.user_id)
-        for name, target in (state.available_agent_states or {}).items()
-        if name != state.agent_profile.name
-        and target.agent_profile.delegatable
-        and (discovered is None or name in discovered or name in defaults)
-    ]
+    tools = []
+    for name, target in (state.available_agent_states or {}).items():
+        if name == state.agent_profile.name or not target.agent_profile.delegatable:
+            continue
+        if discovered is not None and name not in discovered and name not in defaults:
+            continue
+        try:
+            tools.append(GLOBAL_TOOL_REGISTRY.get(name, user_id=state.execution_context.user_profile.user_id))
+        except UnknownToolError:
+            continue
+    return tools
 
 
 def call_tool(name: str, tool_input: Any = None, allowed_tool_names: set[str] | None = None) -> Any:

@@ -58,7 +58,6 @@ def build_research_profile() -> AgentProfile:
         execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
         delegatable=True,
         default_available_agent_names={AgentName.DELEGATE},
-        max_turns=8,
         planner_instruction=(
             "Plan and execute a rigorous research workflow for the provided topic. "
             "Delegate independent research questions when useful. Give each delegate a focused task, "

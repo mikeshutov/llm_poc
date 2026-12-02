@@ -62,7 +62,6 @@ def build_delegate_profile() -> AgentProfile:
         execution_strategy=AgentExecutionStrategy.REACT,
         can_delegate_agents=False,
         delegatable=True,
-        max_turns=10,
         planner_instruction=(
             "Complete the assigned task using available tools. Stay within its scope and "
             "ground findings in supporting evidence."

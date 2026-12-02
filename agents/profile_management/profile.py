@@ -34,7 +34,7 @@ def build_profile_management_profile(user_profile: UserProfile | None = None) ->
         execution_strategy=AgentExecutionStrategy.DIRECT_RETURN,
         delegatable=False,
         can_delegate_agents=False,
-        max_turns=10,
+        can_run_concurrently=False,
         planner_instruction=(
             'Maintain durable user profile fields and durable user attributes. '
             'Do not answer the user. '

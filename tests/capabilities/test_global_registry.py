@@ -356,6 +356,48 @@ def test_user_specific_cache_bypasses_anonymous_requests(cache_repository_factor
     assert cache.put_calls == 0
 
 
+def test_agent_availability_initializes_a_fresh_registry(
+    agent_state_factory, agent_profile_factory, monkeypatch,
+):
+    registry = ToolRegistry()
+    monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", registry)
+    monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
+    parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
+    parent.available_agent_states = {
+        profile.name: agent_state_factory(profile=profile)
+        for profile in global_registry.REGISTERED_AGENTS
+    }
+
+    tools = global_registry.available_agent_tools(parent)
+
+    assert "document_writing" in {tool.name for tool in tools}
+    assert {tool.name for tool in tools} == {
+        profile.name for profile in global_registry.REGISTERED_AGENTS if profile.delegatable
+    }
+    assert registry.get("document_writing") in tools
+
+
+def test_existing_agent_facade_works_after_registry_reinitialization(
+    agent_state_factory, agent_profile_factory, monkeypatch,
+):
+    facade = global_registry.GLOBAL_TOOL_REGISTRY.get("delegate")
+    parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
+    parent.available_agent_states = {
+        profile.name: agent_state_factory(profile=profile)
+        for profile in global_registry.REGISTERED_AGENTS
+    }
+    monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", ToolRegistry())
+    monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
+    monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: lambda state: state)
+
+    with bind_agent_context(parent):
+        result = facade.invoke({"task": "Research the question"})
+
+    assert result.tool_name == "delegate"
+    assert "error" not in result.result
+    assert global_registry.GLOBAL_TOOL_REGISTRY.get("document_writing") is not None
+
+
 def test_cache_policy_controls_cacheability() -> None:
     assert ToolCachePolicy(60).is_cache_allowed_for_user(None) is True
     assert ToolCachePolicy(60, is_user_specific=True).is_cache_allowed_for_user("user-1") is True
