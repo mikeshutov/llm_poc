@@ -38,3 +38,20 @@ def test_main_prompt_keeps_answer_contract_without_extra_policy_block(agent_stat
     assert "When a request is underspecified" not in rules
     assert "For prior-conversation questions" not in rules
     assert "use the trailing period ending today" not in rules
+
+
+@pytest.mark.parametrize("name", [AgentName.REQUEST_ORCHESTRATOR, "custom_coordinator"])
+def test_main_prompt_includes_configured_profile_instruction(
+    agent_profile_factory, agent_state_factory, name,
+):
+    instruction = "Use the supplied product catalog as the authoritative source."
+    profile = agent_profile_factory(name=name, planner_instruction=instruction)
+    state = agent_state_factory(profile=profile, task="Compare the available products")
+
+    prompt, _ = build_reasoner_prompt(state)
+
+    assert prompt.instruction.startswith(instruction + "\n\n")
+    assert prompt.build_messages()[0].content.count(instruction) == 1
+    assert "You are the main request reasoner." in prompt.instruction
+    assert "return the final answer as Markdown" in prompt.instruction
+    assert profile.planner_instruction == instruction
