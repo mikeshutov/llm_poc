@@ -17,7 +17,7 @@ def test_research_agent_can_research_and_write_a_workspace_report() -> None:
         "workspace_file_write",
         "workspace_file_read",
         "workspace_file_list",
-        "workspace_file_complete",
+        "workspace_file_promote",
     }
 
 

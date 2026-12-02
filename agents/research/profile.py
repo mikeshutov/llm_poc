@@ -17,14 +17,14 @@ from agents.research.prompts import build_research_rules
 from agents.research.prompts import load_research_template
 from capabilities.adapters.workspace import (
     workspace_file_edit,
-    workspace_file_complete,
+    workspace_file_promote,
     workspace_file_list,
     workspace_file_read,
     workspace_file_write,
 )
 from capabilities.registry.constants import (
     TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_COMPLETE,
+    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
     TOOL_NAME_WORKSPACE_FILE_LIST,
     TOOL_NAME_WORKSPACE_FILE_READ,
     TOOL_NAME_WORKSPACE_FILE_WRITE,
@@ -36,7 +36,7 @@ _RESEARCH_WORKSPACE_TOOLS = {
     TOOL_NAME_WORKSPACE_FILE_WRITE: workspace_file_write,
     TOOL_NAME_WORKSPACE_FILE_READ: workspace_file_read,
     TOOL_NAME_WORKSPACE_FILE_EDIT: workspace_file_edit,
-    TOOL_NAME_WORKSPACE_FILE_COMPLETE: workspace_file_complete,
+    TOOL_NAME_WORKSPACE_FILE_PROMOTE: workspace_file_promote,
     TOOL_NAME_WORKSPACE_FILE_LIST: workspace_file_list,
 }
 
@@ -45,7 +45,7 @@ def build_research_profile() -> AgentProfile:
     return AgentProfile(
         name=AgentName.RESEARCH,
         scope=MAIN_AGENT_MODEL_SCOPE,
-        version=4,
+        version=5,
         description=(
             "Research a topic by decomposing it into questions, selecting appropriate "
             "sources, gathering and checking evidence, and writing the final findings to a "
@@ -54,7 +54,7 @@ def build_research_profile() -> AgentProfile:
         ),
         allowed_categories={TOOL_CATEGORY_WEB_SEARCH, TOOL_CATEGORY_KNOWLEDGE, TOOL_CATEGORY_BOOKS, TOOL_CATEGORY_LANGUAGE, TOOL_CATEGORY_WORKSPACE},
         static_tools=list(_RESEARCH_WORKSPACE_TOOLS.values()),
-        required_completion_tools={TOOL_NAME_WORKSPACE_FILE_COMPLETE},
+        required_completion_tools={TOOL_NAME_WORKSPACE_FILE_PROMOTE},
         execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
         delegatable=True,
         default_available_agent_names={AgentName.DELEGATE},
