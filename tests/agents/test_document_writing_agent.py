@@ -51,4 +51,5 @@ def test_document_writing_prompt_exposes_parent_evidence_ids(agent_state_factory
 
     prompt, _ = build_subagent_decision_prompt(state)
 
-    assert prompt.sections_raw["evidence_ids"] == ["evidence-1", "evidence-2"]
+    assert prompt.sections_raw["evidence_ids"] == ["ev_1", "ev_2"]
+    assert state.evidence_refs == {"ev_1": "evidence-1", "ev_2": "evidence-2"}

@@ -161,6 +161,8 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         user_profile=state.execution_context.user_profile,
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
+        evidence_ids=state.inputs.evidence_ids,
+        evidence_refs=state.evidence_refs,
         available_tools=[*_prompt_tools(context.tools), *delegated_capabilities],
         rules=compiled_rules,
         evidence=evidence_steps,
@@ -179,4 +181,5 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
     prompt.include_section(PromptSectionKeys.EVIDENCE)
     prompt.include_section(PromptSectionKeys.MISSING_INFORMATION)
     prompt.include_section(PromptSectionKeys.TASK)
+    prompt.include_section(PromptSectionKeys.EVIDENCE_IDS)
     return prompt, [*context.tools, *delegation_tools]

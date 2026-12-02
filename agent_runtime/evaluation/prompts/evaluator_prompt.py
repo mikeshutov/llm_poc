@@ -26,6 +26,7 @@ def build_evaluator_prompt(state: AgentState | MainState, evidence: list[Evidenc
         user_profile=state.execution_context.user_profile,
         task=(state.inputs.task if isinstance(state, AgentState) else state.task).strip(),
         evidence=evidence,
+        evidence_refs=state.evidence_refs if isinstance(state, AgentState) else None,
         schema=EVALUATOR_SCHEMA,
     )
     prompt.include_section(PromptSectionKeys.USER_PROFILE)

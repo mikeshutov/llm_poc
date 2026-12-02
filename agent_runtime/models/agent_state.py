@@ -33,6 +33,7 @@ class AgentState:
     available_agent_states: dict[str, "AgentState"] | None = None
     direct_tool_results: list[ToolResult] = field(default_factory=list)
     executed_request_signatures: list[str] = field(default_factory=list)
+    evidence_refs: dict[str, str] = field(default_factory=dict)
     execution_context: AgentExecutionContext = field(default_factory=AgentExecutionContext)
     node_states: AgentNodeStates = field(default_factory=AgentNodeStates)
     result: AgentResult = field(default_factory=AgentResult)

@@ -15,6 +15,7 @@ from personalization.profile.models import UserProfile
 from conversation.models.conversation_models import ConversationContext
 from retrieval.evidence import EvidenceView
 from capabilities.discovery.models import AvailableTool
+from agent_runtime.evidence_refs import project_evidence_refs
 
 MESSAGE_TYPES_BY_ROLE = {
     ROLE_USER: HumanMessage,
@@ -104,6 +105,7 @@ class AgentPrompt:
     evidence: list[EvidenceStep] | None = None
     missing_information: list[str] = field(default_factory=list)
     evidence_ids: list[str] = field(default_factory=list)
+    evidence_refs: dict[str, str] | None = None
     _enabled_sections: dict[str, dict[str, Any]] = field(default_factory=dict, init=False, repr=False)
 
     def include_section(
@@ -149,7 +151,8 @@ class AgentPrompt:
                 value = self.schema.strip()
             if is_meaningful_prompt_value(value):
                 sections[key] = value
-        return prune_empty_prompt_values(sections)
+        sections = prune_empty_prompt_values(sections)
+        return project_evidence_refs(sections, self.evidence_refs) if self.evidence_refs is not None else sections
 
     def build(self) -> str:
         raw_sections = self.sections_raw
