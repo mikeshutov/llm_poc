@@ -1,10 +1,25 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 from uuid import uuid4
+from io import BytesIO
 
 import pytest
+from reportlab.pdfgen.canvas import Canvas
 
 from assets.models import AssetOrigin, FileAsset
+
+
+@pytest.fixture
+def pdf_bytes_factory():
+    def create(*pages):
+        buffer = BytesIO()
+        canvas = Canvas(buffer)
+        for text in pages:
+            canvas.drawString(40, 700, text)
+            canvas.showPage()
+        canvas.save()
+        return buffer.getvalue()
+    return create
 
 
 @pytest.fixture

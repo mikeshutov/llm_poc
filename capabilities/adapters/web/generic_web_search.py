@@ -119,12 +119,12 @@ def _news_search_tool_result(result: NewsSearchResponse) -> ToolResult:
 @tool(
     TOOL_NAME_GENERIC_WEB_SEARCH,
     args_schema=GenericWebSearchArgs,
-    description=f"""
-Run a general web search. Use search_news for current or recent news.
-
-
-
-""",
+    description=(
+        "Discovery tool for finding available public web pages relevant to a query. "
+        "Returns page titles, URLs, and search snippets, not the full page content. "
+        "Use web_fetch with a discovered URL to retrieve the page's detailed content. "
+        "Use search_news for current or recent news."
+    ),
 )
 def generic_web_search(
     query_text: str,

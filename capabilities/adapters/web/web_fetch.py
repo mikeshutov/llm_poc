@@ -18,7 +18,12 @@ _client = WebFetchClient()
 @tool(
     TOOL_NAME_WEB_FETCH,
     args_schema=WebFetchArgs,
-    description="Fetch a public web page and return its title, description, and readable text. Use this when the user provides a URL or asks for details from a specific page.",
+    description=(
+        "Fetch the detailed content of a specific public web page or PDF from its URL, "
+        "returning its title, description, and readable text. "
+        "Use URLs discovered through web_search or supplied by the user. "
+        "This retrieves page details; use web_search to discover available pages."
+    ),
 )
 def web_fetch(url: str) -> ToolResult:
     try:

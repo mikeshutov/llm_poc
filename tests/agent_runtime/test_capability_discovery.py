@@ -15,6 +15,31 @@ from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY
 discover_module = importlib.import_module("capabilities.discovery.capability_discovery")
 
 
+@pytest.mark.parametrize("subject", ["gold", "silver", "copper"])
+def test_research_scope_keeps_web_search_when_market_tools_dominate_semantic_ranking(monkeypatch, subject):
+    names = [
+        "finance_exchange_rates", "finance_crypto_markets", "finance_crypto_historical_prices",
+        "search_news", "search_country", "finance_stock_price", "web_fetch", "search_wikipedia",
+        "memory_lookup_evidence", "web_search", "search_facts", "calendar_public_holidays",
+        "weather_lookup", "search_hacker_news", "asset_search_details", "asset_search",
+        "products_search", "memory_search", "books_search", "calendar_world_time",
+    ]
+    monkeypatch.setattr(discover_module, "get_tool_registry_repo", lambda: SimpleNamespace(
+        list_relevant=lambda **kwargs: [SimpleNamespace(name=name, description="Returns evidence IDs.") for name in names],
+    ))
+    query = (
+        f"Research recent and historical {subject} market data: mine production, reserves/resources, "
+        "prices, demand, recycling, chart-ready snapshots/time series, and notable mines/projects/initiatives. "
+        "Prefer USGS, company technical reports, and government sources. "
+        "Distinguish actuals, estimates, forecasts. Return URLs, dates, units, and evidence IDs."
+    )
+
+    ranked = discover_module._discover_persisted_tools(query, [1.0])
+
+    assert "web_search" in {tool.name for _, tool in ranked}
+    assert len(ranked) <= discover_module.TOP_K
+
+
 def test_discovery_uses_shared_embedding_client(
     monkeypatch, agent_state_factory,
 ):
