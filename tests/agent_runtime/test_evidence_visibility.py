@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from langchain_core.messages import ToolMessage
 
-from agent_runtime.compaction import filter_evidence, prompt_tool_results
+from agent_runtime.compaction import filter_evidence, tool_result_for_prompt
 from agent_runtime.execution.message_history import append_execution_messages
 from retrieval.evidence import ToolResult
 
@@ -24,7 +24,7 @@ def test_visibility_filters_nested_copies_without_changing_audit_results(evidenc
     )
     original = result.model_dump(mode="json")
 
-    projected = prompt_tool_results([result])[0]
+    projected = tool_result_for_prompt(result)
 
     assert [record.id for record in projected.evidence] == expected
     assert [record["id"] for record in projected.result["items"][0]["evidence"]] == expected
@@ -33,7 +33,7 @@ def test_visibility_filters_nested_copies_without_changing_audit_results(evidenc
     assert "visible_evidence_ids" not in projected.model_dump()
     assert result.model_dump(mode="json") == original
     assert [record.id for record in result.evidence] == ["selected", "hidden"]
-    assert prompt_tool_results([projected])[0].model_dump() == projected.model_dump()
+    assert tool_result_for_prompt(projected).model_dump() == projected.model_dump()
 
 
 def test_filter_preserves_errors_execution_context_and_free_text():
@@ -80,7 +80,7 @@ def test_lookup_resurfaces_a_hidden_record_as_a_new_occurrence(
     assert new_message.id == str(lookup_step.db_id)
     assert json.loads(new_message.content)["evidence"][0]["id"] == "ev_1"
     assert state.evidence_refs == {"ev_1": evidence.id}
-    assert [len(result.evidence) for result in prompt_tool_results(state.gather_tool_results())] == [0, 1]
+    assert [len(tool_result_for_prompt(result).evidence) for result in state.gather_tool_results()] == [0, 1]
     assert [len(result.evidence) for result in state.gather_tool_results()] == [1, 1]
 
 
@@ -88,7 +88,7 @@ def test_result_visibility_is_local_to_each_record(evidence_factory):
     evidence = evidence_factory()
     results = [ToolResult(evidence=[evidence], visible_evidence_ids=[]), ToolResult(evidence=[evidence])]
 
-    projected = prompt_tool_results(results)
+    projected = [tool_result_for_prompt(result) for result in results]
 
     assert projected[0].evidence == []
     assert projected[1].evidence == [evidence]

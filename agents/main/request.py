@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 from urllib.parse import unquote
 from uuid import UUID
 
-from agent_runtime.compaction import prompt_tool_results
+from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName, AgentProfile
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_state import AgentState
@@ -117,7 +117,7 @@ def run_main_request_strategy(main_state: MainState) -> MainState:
             next_question="Would you like me to try a different search or provide more details?",
             roundtrip_summary="The reasoner did not produce a final answer.",
         )
-    tool_results = prompt_tool_results(main_state.gather_tool_results())
+    tool_results = [tool_result_for_prompt(result) for result in main_state.gather_tool_results()]
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
         tool_results,

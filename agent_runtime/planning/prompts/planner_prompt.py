@@ -1,6 +1,6 @@
 from langchain_core.tools import BaseTool
 
-from agent_runtime.compaction import prompt_tool_results
+from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 from agent_runtime.models.agent_state import AgentState
@@ -135,7 +135,7 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
     context = _compile_tools_rules_from_state(state)
     delegation_tools = available_agent_tools(state)
     delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
-    tool_results = prompt_tool_results(state.gather_tool_results())
+    tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
         tool_results,

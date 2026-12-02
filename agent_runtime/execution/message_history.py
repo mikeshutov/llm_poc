@@ -5,7 +5,7 @@ import json
 from langchain_core.messages import AIMessage, ToolMessage
 
 from common.data import bounded_json_value
-from agent_runtime.compaction import prompt_tool_results
+from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.evidence_refs import project_evidence_refs, render_evidence_refs
@@ -19,7 +19,8 @@ def _model_facing_tool_result(result: ToolResult) -> dict:
     Tool-call and plan-step IDs are transport/debugging identifiers and are
     deliberately kept out of the model-facing tool message.
     """
-    result = prompt_tool_results([result])[0]
+    # Project visibility before serialization so hidden evidence cannot re-enter the prompt.
+    result = tool_result_for_prompt(result)
     payload = {
         "tool_name": result.tool_name,
         "iteration": result.iteration,

@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from agent_runtime.compaction import prompt_tool_results
+from agent_runtime.compaction import tool_result_for_prompt
 
 
 @pytest.mark.parametrize("visible_ids", [None, [], ["selected"]])
@@ -57,7 +57,7 @@ def test_restored_results_keep_source_records_but_prompt_reads_filter_them(
     tools = message_tool_repository_factory(repository=repository)
     restored = tools.get_tool_results([message.id])
     assert [item.id for item in restored[0].evidence] == ["selected", "hidden"]
-    projected = prompt_tool_results(restored)[0]
+    projected = tool_result_for_prompt(restored[0])
     assert [item.id for item in projected.evidence] == ["selected"]
     assert [item["id"] for item in projected.result["evidence"]] == ["selected"]
     assert len(restored[0].result["evidence"]) == 2

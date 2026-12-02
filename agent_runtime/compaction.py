@@ -22,12 +22,16 @@ def filter_evidence(value: Any, visible_ids: set[str] | None) -> Any:
     return projected
 
 
-def prompt_tool_results(results: list[ToolResult]) -> list[ToolResult]:
-    """Apply persisted or in-memory visibility without changing audit results."""
-    return [
-        result if result.visible_evidence_ids is None else ToolResult.model_validate({
-            **filter_evidence(result.model_dump(mode="json"), set(result.visible_evidence_ids)),
-            "visible_evidence_ids": result.visible_evidence_ids,
-        })
-        for result in results
-    ]
+def tool_result_for_prompt(result: ToolResult) -> ToolResult:
+    """Hide unselected evidence before prompt serialization, preserving audit data.
+
+    None means the result has not been reviewed, so all evidence remains visible.
+    An empty list hides all evidence; otherwise only the selected IDs remain,
+    including in nested evidence lists. The source result is never modified.
+    """
+    if result.visible_evidence_ids is None:
+        return result
+    return ToolResult.model_validate({
+        **filter_evidence(result.model_dump(mode="json"), set(result.visible_evidence_ids)),
+        "visible_evidence_ids": result.visible_evidence_ids,
+    })
