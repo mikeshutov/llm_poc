@@ -97,7 +97,7 @@ def test_failed_delegation_preserves_memory_handoff(memory_delegation, monkeypat
     assert current_agent_state.get() is None
 
 
-def test_delegation_without_memory_preserves_exception_behavior(
+def test_delegation_without_memory_returns_a_failed_tool_outcome(
     delegated_agent_state_factory, agent_profile_factory, monkeypatch,
 ):
     parent = delegated_agent_state_factory(child_profile=agent_profile_factory(name="delegate"))
@@ -106,6 +106,8 @@ def test_delegation_without_memory_preserves_exception_behavior(
         raise RuntimeError("Provider unavailable")
 
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: fail)
-    with pytest.raises(RuntimeError, match="Provider unavailable"):
-        execute_agent_tool(parent, "delegate", {"task": "Do the work"})
+    result = execute_agent_tool(parent, "delegate", {"task": "Do the work"})
+    assert result.status == "error"
+    assert result.state.status == "failed"
+    assert result.state.reason == "Provider unavailable"
     assert current_agent_state.get() is None

@@ -185,10 +185,10 @@ def execute_agent_tool(
     delegated_run.available_agent_states = (
         agent_state.available_agent_states if delegated_run.agent_profile.can_delegate_agents else None
     )
-    initialize_working_memory_file(delegated_run)
     delegated_run.inputs.discovered_attribute_types.clear()
     with bind_agent_context(delegated_run):
         try:
+            initialize_working_memory_file(delegated_run)
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
                 delegated_run.inputs.discovered_capabilities = capability_discovery(
                     delegated_run, include_agents=False, query=delegated_run.inputs.task,
@@ -196,8 +196,6 @@ def execute_agent_tool(
                 )
             completed = agent_registry.get(delegated.agent_profile)(delegated_run)
         except Exception as exc:
-            if not delegated_run.working_memory_file_name:
-                raise
             delegated_run.result = delegated_run.result.copy(
                 answer_status=AnswerStatus.FAILED, execution_status=ExecutionStatus.FAILED,
             )
