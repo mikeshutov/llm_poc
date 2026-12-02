@@ -149,18 +149,6 @@ class MessageToolRepository:
             summary=payload.get("summary"), created_at=message.created_at,
         )
 
-    def count_request_hash(self, roundtrip_id: UUID, request_hash: str) -> int:
-        with self._repo._conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT COUNT(*) AS count FROM conversation_message
-                WHERE roundtrip_id = %s AND kind = 'tool_result'
-                  AND payload->>'request_hash' = %s
-                """,
-                (roundtrip_id, request_hash),
-            )
-            return cur.fetchone()["count"]
-
     def get_tool_calls(self, tool_call_ids: list[UUID]) -> list[ToolCall]:
         return [self._tool_call_from_message(message) for message in self._tool_messages_for_ids(tool_call_ids)]
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from agent_runtime.context import bind_agent_context
 from capabilities.discovery.models import AvailableAgent, AvailableTool, CapabilityDiscoveryResult
@@ -166,7 +168,7 @@ def test_main_reasoner_does_not_receive_planner_only_tool_constraints(
 
     assert "Do not make one planned tool step depend on another step's output" not in rendered
     assert "Use at most ONE web search tool call in the entire plan" not in rendered
-    assert "Tool calls may be planned across multiple reasoner turns" in rendered
+    assert "Tool calls may be planned across multiple reasoner turns" not in rendered
     assert "Ground factual claims, citations, URLs, and generated document content" in rendered
 
 
@@ -304,33 +306,20 @@ def test_main_reasoner_routes_source_code_artifacts_to_coding(agent_state_factor
     assert "Python scripts or other source-code artifacts" not in prompt.rules
 
 
-def test_main_reasoner_allows_generated_data_for_explicit_sample_charts(agent_state_factory) -> None:
-    state = agent_state_factory(
-        profile=TOP_LEVEL_PROFILE,
-        task="Generate a scatterplot of sample data with a regression line.",
-        execution_context=AgentExecutionContext.new(),
-        llm=object(),
-    )
-
+@pytest.mark.parametrize("task", [
+    "Generate a scatterplot of sample data with a regression line.",
+    "Generate a multiplication table and save it as CSV.",
+])
+def test_main_reasoner_does_not_inject_generic_policy_checklists(agent_state_factory, task) -> None:
+    state = agent_state_factory(profile=TOP_LEVEL_PROFILE, task=task)
     prompt, _ = main_reasoner.build_reasoner_prompt(state)
 
-    assert "underspecified" in prompt.rules
-    assert "safe, conventional, reversible default" in prompt.rules
-    assert "generate a small clearly labeled dataset" in prompt.rules
-
-
-def test_main_reasoner_uses_safe_default_for_unspecified_multiplication_table(agent_state_factory) -> None:
-    state = agent_state_factory(
-        profile=TOP_LEVEL_PROFILE,
-        task="Generate a multiplication table and save it as CSV.",
-        execution_context=AgentExecutionContext.new(),
-        llm=object(),
-    )
-
-    prompt, _ = main_reasoner.build_reasoner_prompt(state)
-
-    assert "use 1 through 10" in prompt.rules
-    assert "Ask a clarifying question only when" in prompt.rules
+    for removed in (
+        "underspecified", "safe, conventional, reversible default",
+        "generate a small clearly labeled dataset", "use 1 through 10",
+        "Ask a clarifying question only when",
+    ):
+        assert removed not in prompt.rules
 
 
 def test_main_reasoner_appends_subagent_result_to_next_llm_message_history(

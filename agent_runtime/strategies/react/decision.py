@@ -60,7 +60,7 @@ def build_decision_prompt(
     state: AgentState,
     *,
     instruction: str,
-    rules: str,
+    rules: str = "",
     schema: str = "",
     include_evidence: bool = True,
 ) -> tuple[AgentPrompt, list[BaseTool]]:
