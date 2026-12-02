@@ -108,13 +108,11 @@ def run_evaluator(state: AgentState) -> AgentState:
             for step in evidence_steps
             for evidence in step.evidence
         ]
-        deduped_relevant_evidence = _dedupe_evidence_ids(all_evidence_ids)
-        state.result = state.result.copy(
-            relevant_evidence_ids=deduped_relevant_evidence,
-            answer_status=AnswerStatus.SUCCESS,
+        deduped_relevant_evidence = _apply_evaluation(
+            state,
+            EvaluationResult(status=EVALUATION_STATUS_SATISFIED, relevant_evidence=all_evidence_ids),
+            evidence_steps,
         )
-        state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
-        state.node_states.evaluator.missing_information = []
         record_node_log(
             conversation_id=execution_context.conversation_id,
             roundtrip_id=execution_context.roundtrip_id,
