@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from agent_runtime.compaction import prompt_tool_results
-
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
 from llm.conversation_model_config import ConversationModelConfig
 from agent_runtime.models.agent_profile import AgentProfile
@@ -88,10 +86,6 @@ class AgentState:
 
     def resolve_agent_scope(self) -> str:
         return self.agent_profile.scope
-
-    def gather_prompt_tool_results(self) -> list[ToolResult]:
-        """Project evidence visibility without changing audit data or lookup access."""
-        return prompt_tool_results(self.gather_tool_results())
 
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)

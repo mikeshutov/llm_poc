@@ -80,7 +80,7 @@ def test_lookup_resurfaces_a_hidden_record_as_a_new_occurrence(
     assert new_message.id == str(lookup_step.db_id)
     assert json.loads(new_message.content)["evidence"][0]["id"] == "ev_1"
     assert state.evidence_refs == {"ev_1": evidence.id}
-    assert [len(result.evidence) for result in state.gather_prompt_tool_results()] == [0, 1]
+    assert [len(result.evidence) for result in prompt_tool_results(state.gather_tool_results())] == [0, 1]
     assert [len(result.evidence) for result in state.gather_tool_results()] == [1, 1]
 
 

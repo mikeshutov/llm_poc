@@ -6,6 +6,8 @@ from uuid import UUID
 
 from langsmith import traceable
 
+from agent_runtime.compaction import prompt_tool_results
+
 from common.data import repair_common_json_issues, strip_code_fences
 from common.logging import compact_trace_inputs, compact_trace_outputs, record_node_log
 from llm.conversation_model_config import EVALUATOR_STAGE, SHARED_MODEL_SCOPE
@@ -81,7 +83,7 @@ def _apply_evaluation(
 @traceable(name="Evaluator Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
 def run_evaluator(state: AgentState) -> AgentState:
     execution_context = state.execution_context
-    tool_results = state.gather_prompt_tool_results()
+    tool_results = prompt_tool_results(state.gather_tool_results())
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
         tool_results,
