@@ -33,6 +33,7 @@ from capabilities.registry.global_registry import (
 from capabilities.registry.repository.message_repository import MessageToolRepository
 from capabilities.registry.constants import TOOL_NAME_UPDATE_MEMORY_STATE
 from agent_runtime.execution.message_history import append_execution_messages
+from agent_runtime.evidence_refs import resolve_evidence_refs
 from capabilities.discovery.capability_discovery import capability_discovery
 
 MAX_IDENTICAL_TOOL_CALLS = 2
@@ -288,9 +289,13 @@ def run_executor(agent_state: AgentState) -> AgentState:
     for step in plan.steps:
         args = _substitute_refs(step.args, prior_results)
         rejection = ""
-        if step.tool not in allowed:
+        try:
+            args = resolve_evidence_refs(args, agent_state.evidence_refs)
+        except ValueError as exc:
+            rejection = str(exc)
+        if not rejection and step.tool not in allowed:
             rejection = f"Tool '{step.tool}' is not allowed for this agent."
-        else:
+        elif not rejection:
             signature = build_signature({"tool_name": step.tool, "input": args})
             # Sibling and nested agents share a roundtrip, but not a run.
             count = agent_state.executed_request_signatures.count(signature)

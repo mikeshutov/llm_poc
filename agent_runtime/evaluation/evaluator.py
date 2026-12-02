@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from time import perf_counter
 from uuid import UUID
 
@@ -27,6 +28,7 @@ from retrieval.evidence_store import (
 )
 from agent_runtime.evaluation.prompts.evaluator_prompt import build_evaluator_prompt
 from agent_runtime.evaluation.completion import try_completion_evaluation
+from agent_runtime.evidence_refs import resolve_evidence_refs
 from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resolve_stage_provider_name
 
 def _dedupe_evidence_ids(values: list[str]) -> list[UUID]:
@@ -55,7 +57,8 @@ def _apply_evaluation(
         for evidence in step.evidence
     ]
     available_evidence_ids = set(_dedupe_evidence_ids(all_evidence_ids))
-    requested_evidence_ids = _dedupe_evidence_ids(evaluation.relevant_evidence)
+    resolved = resolve_evidence_refs({"relevant_evidence": evaluation.relevant_evidence}, state.evidence_refs)
+    requested_evidence_ids = _dedupe_evidence_ids(resolved["relevant_evidence"])
     deduped_relevant_evidence = [
         evidence_id
         for evidence_id in requested_evidence_ids
@@ -174,7 +177,7 @@ def run_evaluator(state: AgentState) -> AgentState:
     raw = repair_common_json_issues(strip_code_fences(response.content))
 
     try:
-        evaluation = EvaluationResult.model_validate_json(raw)
+        evaluation = EvaluationResult.model_validate(resolve_evidence_refs(json.loads(raw), state.evidence_refs))
     except Exception as exc:
         state.result = state.result.copy(relevant_evidence_ids=[], answer_status=AnswerStatus.FAILED)
         state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_TERMINAL

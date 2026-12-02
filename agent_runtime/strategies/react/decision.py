@@ -84,6 +84,7 @@ def build_decision_prompt(
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
+        evidence_refs=state.evidence_refs,
         available_tools=available_capabilities,
         rules=f"{build_planner_rules(context.rules)}\n\n{rules}",
         evidence=evidence,

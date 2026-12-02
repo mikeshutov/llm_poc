@@ -14,6 +14,7 @@ from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisRe
 from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.strategies.react.decision import run_decision
 from agents.main.prompts import build_reasoner_prompt
+from agent_runtime.evidence_refs import resolve_evidence_refs
 
 
 def _parse_answer(raw_content: str) -> SynthesisResult:
@@ -36,6 +37,11 @@ def run_reasoner(state: AgentState) -> AgentState:
             prompt_builder=build_reasoner_prompt,
             message_history=state.reasoner_message_history,
         )
+        answer = None
+        if not decision.plan.steps:
+            answer = SynthesisResult.model_validate(resolve_evidence_refs(
+                _parse_answer(decision.raw_content).model_dump(), state.evidence_refs,
+            ))
     except Exception as exc:
         record_node_log(
             roundtrip_id=state.execution_context.roundtrip_id,
@@ -65,10 +71,10 @@ def run_reasoner(state: AgentState) -> AgentState:
     if decision.plan.steps:
         return state
     if decision.status == DecisionStatus.SATISFIED:
-        state.reasoner_result = _parse_answer(decision.raw_content)
+        state.reasoner_result = answer
         state.result = state.result.copy(answer_status=AnswerStatus.SUCCESS)
     elif decision.status == DecisionStatus.BLOCKED:
-        state.reasoner_result = _parse_answer(decision.raw_content)
+        state.reasoner_result = answer
         state.result = state.result.copy(
             answer_status=AnswerStatus.FAILED,
             execution_status=ExecutionStatus.FAILED,

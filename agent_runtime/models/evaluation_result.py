@@ -27,6 +27,6 @@ class EvaluationResult(BaseModel):
     status: EvaluationStatus = EVALUATION_STATUS_RETRYABLE
     relevant_evidence: list[str] = Field(
         ...,
-        description="Evidence UUIDs that directly support the evaluation. Use an empty list when none are relevant.",
+        description="Evidence references shown in context that directly support the evaluation. Use an empty list when none are relevant.",
     )
     missing_information: list[str] = Field(default_factory=list)
