@@ -4,7 +4,7 @@ import json
 
 from langchain_core.messages import AIMessage, ToolMessage
 
-from common.data import bounded_json_value
+from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
@@ -25,7 +25,7 @@ def _model_facing_tool_result(result: ToolResult) -> dict:
         "tool_name": result.tool_name,
         "iteration": result.iteration,
         "hypothesis": result.hypothesis,
-        "result": bounded_json_value(result.result, max_bytes=12_000),
+        "result": serialize_tool_payload(result.result, max_bytes=12_000),
         "tool_metadata": result.tool_metadata.model_dump(mode="json", exclude_none=True),
         "evidence": [evidence.model_dump(mode="json") for evidence in result.evidence],
     }

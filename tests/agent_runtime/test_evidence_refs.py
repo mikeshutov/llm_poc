@@ -21,6 +21,8 @@ from agents.main.request import TOP_LEVEL_PROFILE
 from capabilities.discovery.models import CapabilityDiscoveryResult
 from conversation.models.conversation_models import ConversationContext
 from retrieval.evidence import ToolResult
+from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from tests.fixtures.evidence import selected_evidence
 
 
 def test_projection_reuses_refs_without_mutating_sources(evidence_factory):
@@ -151,6 +153,7 @@ def test_delegation_uses_independent_parent_and_child_maps(
         assert prompt.sections_raw["evidence_ids"] == ["ev_1"]
         assert child.evidence_refs == {"ev_1": selected_id}
         child.direct_tool_results = [ToolResult(evidence=[evidence_factory(id=selected_id)])]
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence(selected_id)})
         return child
 
     monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery", lambda *args, **kwargs: CapabilityDiscoveryResult())
@@ -159,8 +162,9 @@ def test_delegation_uses_independent_parent_and_child_maps(
         "task": "Review ev_2", "evidence_ids": ["ev_2"],
     })]))
     run_executor(parent)
-    assert parent.direct_tool_results[-1].evidence[0].id == selected_id
-    assert json.loads(parent.reasoner_message_history[-1].content)["evidence"][0]["id"] == "ev_2"
+    assert parent.direct_tool_results[-1].result["relevant_evidence"] == selected_evidence(selected_id)
+    assert parent.direct_tool_results[-1].evidence == []
+    assert json.loads(parent.reasoner_message_history[-1].content)["result"]["relevant_evidence"] == selected_evidence("ev_2")
     assert children[0].evidence_refs is not parent.evidence_refs
     assert template.evidence_refs == {}
 

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from common.config import ROLE_ASSISTANT, ROLE_TOOL
 from common.data import bounded_json_value
+from agent_runtime.tool_payload import serialize_tool_payload
 from common.signatures import build_signature
 from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.models.plan import Plan, PlanStep
@@ -51,7 +52,7 @@ class MessageToolRepository:
                          output_payload=None, evidence=None, status=None, error_message=None, duration_ms=None,
                          is_subagent: bool = False, subagent_name: str | None = None) -> UUID:
         sanitized_input = self._sanitize_for_storage(step.args if input_payload is None else input_payload)
-        output = self._sanitize_for_storage(output_payload) if output_payload is not None else None
+        output = serialize_tool_payload(output_payload, max_bytes=16_000) if output_payload is not None else None
         if isinstance(output, dict):
             output.pop("evidence", None)
         request_hash = build_signature({"tool_name": step.tool, "input": sanitized_input})
