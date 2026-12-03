@@ -10,6 +10,7 @@ from common.data import bounded_json_value
 from agent_runtime.tool_payload import serialize_tool_payload
 from common.signatures import build_signature
 from retrieval.evidence import EvidenceView, ToolResult
+from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.models.plan import Plan, PlanStep
 from capabilities.registry.repository.models import ToolCall
 from conversation.models.conversation_models import ConversationMessage

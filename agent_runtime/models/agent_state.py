@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 from typing import Any
+from uuid import UUID
+
+from langchain_core.messages import ToolMessage
+
+from agent_runtime.compaction import filter_evidence
+from agent_runtime.models.agent_checkpoint import CheckpointState
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
 from llm.conversation_model_config import ConversationModelConfig
-from agent_runtime.models.agent_checkpoint import CheckpointState
 from agent_runtime.models.agent_profile import AgentProfile
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
@@ -30,6 +36,7 @@ class AgentState:
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
     checkpoints: CheckpointState = field(default_factory=CheckpointState)
+    checkpoint_history_index: int = 0
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().main_agent.planner.provider,
@@ -92,6 +99,42 @@ class AgentState:
     @property
     def can_complete(self) -> bool:
         return not self.agent_profile.uses_checkpoints or self.checkpoints.task_completed
+
+    def filter_checkpoint_evidence(self, relevant_ids: list[str]) -> None:
+        """Filter only viewed evidence since this run's last successful checkpoint."""
+        visible_ids = set(relevant_ids)
+        visible_refs = visible_ids | {
+            reference for reference, evidence_id in self.evidence_refs.items()
+            if evidence_id in visible_ids
+        }
+        updates = []
+        result_ids = []
+        reviewed_ids = set()
+        owned_ids = {str(identifier) for identifier in self.result.tool_call_ids}
+        for index in range(self.checkpoint_history_index, len(self.reasoner_message_history)):
+            message = self.reasoner_message_history[index]
+            if not isinstance(message, ToolMessage) or not isinstance(message.content, str):
+                continue
+            try:
+                payload = json.loads(message.content)
+            except (ValueError, TypeError):
+                continue
+            updates.append((index, message.model_copy(update={
+                "content": json.dumps(filter_evidence(payload, visible_refs)),
+            })))
+            reviewed_ids.add(message.id)
+            if message.id in owned_ids:
+                result_ids.append(UUID(message.id))
+        if result_ids:
+            message_repository.MessageToolRepository().set_visible_evidence(result_ids, relevant_ids)
+        for index, message in updates:
+            self.reasoner_message_history[index] = message
+        self.direct_tool_results[:] = [
+            result.model_copy(update={"visible_evidence_ids": list(relevant_ids)})
+            if str(result.tool_call_id or result.plan_step_id) in reviewed_ids else result
+            for result in self.direct_tool_results
+        ]
+        self.checkpoint_history_index = len(self.reasoner_message_history)
 
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)

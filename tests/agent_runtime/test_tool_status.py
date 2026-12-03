@@ -1,5 +1,4 @@
 import pytest
-
 from retrieval.evidence import ToolOutcome, ToolOutcomeStatus, ToolResult
 
 
@@ -12,6 +11,7 @@ from retrieval.evidence import ToolOutcome, ToolOutcomeStatus, ToolResult
     ({"status": "duplicate", "task_completed": True}, None, "rejected"),
     ({"task_completed": True}, ToolOutcome(status=ToolOutcomeStatus.FAILED), "error"),
 ])
-def test_tool_errors_take_precedence_over_completion_payloads(payload, outcome, status):
-    result = ToolResult(tool_name="test_tool", result=payload, state=outcome)
+def test_memory_completion_uses_common_result_status(payload, outcome, status):
+    result = ToolResult(tool_name="add_checkpoint", result=payload, state=outcome)
+
     assert result.status == status

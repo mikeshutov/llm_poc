@@ -10,8 +10,8 @@ def test_delegate_domain_permissions_come_from_its_profile():
     assert not DELEGATE_PROFILE.excluded_categories
     assert DELEGATE_PROFILE.allowed_categories <= TOOL_CATEGORIES.keys()
     assert {
-        "web_search", "web_fetch", "search_facts", "math_calculate", "discover_capabilities",
-        "memory_lookup_evidence", "workspace_file_write", "workspace_file_edit",
+        "web_search", "web_fetch", "search_facts", "math_calculate", "add_checkpoint",
+        "discover_capabilities", "memory_lookup_evidence", "workspace_file_write",
         "workspace_file_read", "workspace_file_promote",
     } <= DELEGATE_PROFILE.tool_names
     assert "file_delete" not in DELEGATE_PROFILE.tool_names

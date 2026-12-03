@@ -1,19 +1,8 @@
 from __future__ import annotations
 
-from pathlib import Path
-
-
-RESEARCH_TEMPLATE_PATH = Path(__file__).with_name("research-template.md")
-
-
-def load_research_template() -> str:
-    return RESEARCH_TEMPLATE_PATH.read_text(encoding="utf-8").strip()
-
-
 def build_research_rules() -> str:
     return (
-        "Research planning rules:\n"
-        "- Break the topic into the smallest useful research questions before choosing tools.\n"
+        "Research-specific rules:\n"
         "- Prefer authoritative or primary sources when available, then corroborate important claims.\n"
         "- Use web search for fresh or broad information, web fetch for details from a promising page, "
         "and knowledge tools for stable facts.\n"
@@ -23,22 +12,20 @@ def build_research_rules() -> str:
         "- Use news search when the request concerns recent events and books search for published works.\n"
         "- Avoid duplicate searches; refine or broaden a query only when the evidence is insufficient.\n"
         "- Track uncertainty, source quality, publication dates, and disagreements between sources.\n"
-        "- Use the supplied research template to structure the final report.\n"
-        "- After gathering and checking the evidence, write the completed report to the conversation "
-        "workspace as `research-{topic}.md`, using a concise kebab-case topic slug.\n"
-        "- Treat the completed `research-{topic}.md` workspace file as the definitive research output. "
-        "Do not finish with only a collection of search results.\n"
-        "- After the report is successfully written, do not continue searching unless writing or "
-        "validation failed.\n"
-        "- Use workspace_file_read or workspace_file_list to validate or revise the report, then "
-        "call workspace_file_promote with file_names containing the final filename as the last tool call. "
-        "Use the returned artifact evidence for the handoff.\n"
-        "- Do not answer the user directly; gather evidence for the parent agent.\n"
-        "- Keep each plan step explicit, focused, and independently executable."
+        "- Keep checkpoint notes concise and mark relevant evidence as research proceeds.\n"
+        "- Before completing, write a concise Markdown research brief that distills all evidence "
+        "selected as relevant in your checkpoints. Consolidate overlapping findings and omit "
+        "discarded results and raw tool output. Use memory_lookup_evidence only for selected "
+        "sources whose details are no longer available; do not repeat the research.\n"
+        "- Include the research scope, key findings and sourced figures, source titles, URLs and dates, "
+        "source quality, disagreements, uncertainty, and remaining gaps. Use source links for durable "
+        "citations; canonical evidence IDs are carried separately in the handoff.\n"
+        "- Use a task-specific .md filename in the workspace. Read the file back to verify the brief, "
+        "then promote it with workspace_file_promote. Record the brief filename in a checkpoint "
+        "before completing. A downstream document-writing agent can turn this brief into the requested format."
     )
 
 
 __all__ = [
     "build_research_rules",
-    "load_research_template",
 ]

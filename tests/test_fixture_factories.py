@@ -6,6 +6,7 @@ from requests import HTTPError
 from agent_runtime.models.plan import Plan, PlanStep
 from agent_runtime.models.agent_profile import AgentKind
 from capabilities.adapters.writing.templates import load_writing_template_content, load_writing_templates
+from tests.fixtures.evidence import selected_evidence
 
 
 def test_state_factory_supports_minimal_and_configured_states(agent_profile_factory, agent_state_factory):
@@ -74,6 +75,18 @@ def test_execution_context_factory_supports_ids_and_fresh_defaults(execution_con
     assert first.user_profile.user_id == "alice"
 
 
+def test_checkpoint_factory_builds_independent_small_and_large_states(checkpoint_state_factory):
+    small = checkpoint_state_factory(task="Small")
+    entries = [{"note": "Checked finding", "relevant_evidence": selected_evidence()}] * 1000
+    large = checkpoint_state_factory(entries=entries)
+
+    assert small.checkpoints.render() == ""
+    assert small.inputs.task == "Small"
+    assert len(large.checkpoints.entries) == 1000
+    assert "Checked finding" in large.checkpoints.render()
+    assert small.checkpoints is not large.checkpoints
+
+
 def test_tool_exchange_factories_pair_ids_and_copy_overrides(
     tool_exchange_factory, conversation_tool_exchange_factory,
 ):
@@ -94,6 +107,13 @@ def test_tool_exchange_factories_pair_ids_and_copy_overrides(
     assert stored_call.subagent_name == stored_result.subagent_name == "helper"
     stored_call.payload["input_payload"]["queries"].append("changed")
     assert args == {"queries": ["test"]}
+
+
+def test_memory_state_factory_copies_seeded_history(checkpoint_state_factory, tool_exchange_factory):
+    history = list(tool_exchange_factory(content="Viewed results"))
+    state = checkpoint_state_factory(history=history)
+    state.reasoner_message_history[1].content = "Changed"
+    assert history[1].content == "Viewed results"
 
 
 def test_context_factory_supports_multiple_roundtrips(context_repository_factory, conversation_roundtrip_factory):

@@ -133,8 +133,6 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
     return CompiledPlannerContext(tools=list(deduped_tools.values()), compiled_tools=compiled_tools, rules=rules)
 def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]]:
     context = _compile_tools_rules_from_state(state)
-    delegation_tools = available_agent_tools(state)
-    delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
     tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]
     evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
     evidence_steps = build_evidence_steps_from_tool_results(
@@ -158,17 +156,19 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
                 f"- {', '.join(discovered_attribute_types)}"
             )
 
+    delegation_tools = available_agent_tools(state)
+    delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
     prompt = AgentPrompt(
         instruction=state.agent_profile.planner_instruction,
         user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,
         evidence_ids=state.inputs.evidence_ids,
-        evidence_refs=state.evidence_refs,
         available_tools=[*_prompt_tools(context.tools), *delegated_capabilities],
         rules=compiled_rules,
         evidence=evidence_steps,
         missing_information=state.node_states.evaluator.missing_information,
+        evidence_refs=state.evidence_refs,
     )
     if state.agent_profile.include_user_profile:
         prompt.include_section(

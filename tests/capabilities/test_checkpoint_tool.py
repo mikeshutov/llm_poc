@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from agent_runtime.context import bind_agent_context
 from agent_runtime.execution.tool_executor import run_executor
-from agent_runtime.models.agent_checkpoint import Checkpoint, CheckpointState
+from agent_runtime.models.agent_checkpoint import AgentToolResult, Checkpoint, CheckpointState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.planning.prompts.planner_prompt import build_planner_prompt
 from capabilities.adapters.workspace.checkpoint import add_checkpoint
@@ -65,11 +65,14 @@ def test_checkpoints_append_with_deterministic_evidence_metadata(checkpoint_stat
     {"relevant_evidence": [{"id": "ev-1", "relevance": "   "}]},
     {"relevant_evidence": [{"id": "", "relevance": "Useful figure"}]},
 ])
-def test_invalid_checkpoints_do_not_change_state(checkpoint_state_factory, args):
+def test_invalid_checkpoints_do_not_write_or_compact(checkpoint_state_factory, monkeypatch, args):
     state = checkpoint_state_factory()
+    filtered = []
+    monkeypatch.setattr(state, "filter_checkpoint_evidence", lambda ids: filtered.append(ids))
     with bind_agent_context(state), pytest.raises(ValidationError):
         add_checkpoint.invoke(args)
     assert state.checkpoints.render() == ""
+    assert filtered == []
 
 
 def test_checkpoint_cannot_claim_unobserved_evidence(checkpoint_state_factory, evidence_factory):
@@ -100,13 +103,29 @@ def test_checkpoint_records_zero_relevant_evidence(checkpoint_state_factory):
     assert result.result["checkpoint"] == "Nothing relevant."
 
 
+def test_checkpoint_can_review_child_handoff_ids_without_loading_sources(checkpoint_state_factory):
+    state = checkpoint_state_factory()
+    state.direct_tool_results = [ToolResult(tool_name="research", result=AgentToolResult(
+        checkpoints="", relevant_evidence=selected_evidence("child-source"),
+    ).model_dump())]
+    with bind_agent_context(state):
+        result = add_checkpoint.invoke({
+            "relevant_evidence": selected_evidence("child-source"),
+        })
+    assert result.result["relevant_evidence_count"] == 1
+    assert result.evidence == []
+    assert all(not item.evidence for item in state.direct_tool_results)
+
+
 def test_checkpoint_accepts_known_ids_across_tools_and_delegation(checkpoint_state_factory, evidence_factory):
     state = checkpoint_state_factory()
     state.inputs.evidence_ids = ["inherited-source"]
     state.direct_tool_results = [
         ToolResult(tool_name="web_search", evidence=[evidence_factory(id="discarded-source")]),
         ToolResult(tool_name="web_fetch", evidence=[evidence_factory(id="selected-source")]),
-        ToolResult(tool_name="delegate", evidence=[evidence_factory(id="child-source")]),
+        ToolResult(tool_name="research", result=AgentToolResult(
+            checkpoints="", relevant_evidence=selected_evidence("child-source"),
+        ).model_dump()),
     ]
     with bind_agent_context(state):
         result = add_checkpoint.invoke({
@@ -153,6 +172,19 @@ def test_completion_checkpoint_cannot_run_with_other_tools(checkpoint_state_fact
     with bind_agent_context(state), pytest.raises(ValueError, match="must run alone"):
         add_checkpoint.invoke({"note": "Done.", "task_completed": True})
     assert state.checkpoints.render() == ""
+
+
+def test_failed_visibility_write_does_not_save_a_checkpoint(checkpoint_state_factory, monkeypatch):
+    state = checkpoint_state_factory()
+
+    def fail(ids):
+        raise RuntimeError("Database unavailable")
+
+    monkeypatch.setattr(state, "filter_checkpoint_evidence", fail)
+    with bind_agent_context(state), pytest.raises(RuntimeError, match="Database unavailable"):
+        add_checkpoint.invoke({"note": "Do not persist a failed checkpoint"})
+    assert state.checkpoints.render() == ""
+    assert state.checkpoint_history_index == 0
 
 
 def test_checkpoint_retains_factual_findings_and_renders_short_references(

@@ -204,7 +204,10 @@ def workspace_file_write(
             # language; unknown extensions such as .go remain UTF-8 text.
             file_format = FileType.TXT
     write_file(target, content, file_format)
-    return _result(target, "written")
+    return _result(
+        target,
+        "written",
+    )
 
 
 @tool(TOOL_NAME_WORKSPACE_FILE_READ, args_schema=WorkspaceReadArgs, description="Read UTF-8 text from a file in the current conversation workspace.")
@@ -246,7 +249,10 @@ def workspace_file_edit(
     if occurrences > 1 and not replace_all:
         raise ValueError("The requested text occurs multiple times; set replace_all=true to edit all matches.")
     target.write_text(original.replace(find, replace, -1 if replace_all else 1), encoding=UTF8_ENCODING)
-    return _result(target, "edited")
+    return _result(
+        target,
+        "edited",
+    )
 
 
 @tool(TOOL_NAME_WORKSPACE_FILE_LIST, args_schema=WorkspaceListArgs, description="Search and list files in the current conversation workspace using a name query or regular expression, with optional text-content search.")

@@ -7,6 +7,36 @@ from agent_runtime.context import bind_agent_context
 from capabilities.adapters.memories.get_memory_detail import get_memory_detail
 
 
+def test_checkpoint_tool_automatically_condenses_current_roundtrip() -> None:
+    module = importlib.import_module("capabilities.adapters.workspace.checkpoint")
+    tool_description = module.add_checkpoint.description
+
+    assert "checkpoint" in tool_description
+    assert "generates the summary and count" in tool_description
+    assert "source_tool_call_ids" not in module.Checkpoint.model_fields
+    assert "task_completed" in module.Checkpoint.model_fields
+
+
+def test_workspace_write_and_edit_only_update_files(runtime_workspace) -> None:
+    module = importlib.import_module("capabilities.adapters.workspace.files")
+
+    write_result = module.workspace_file_write.invoke({
+        "file_name": "notes.md",
+        "content": "before",
+    })
+    assert "source_tool_call_ids" not in write_result.result
+    assert "condensed_tool_call_ids" not in write_result.result
+
+    edit_result = module.workspace_file_edit.invoke({
+        "file_name": "notes.md",
+        "find": "before",
+        "replace": "after",
+    })
+    assert "source_tool_call_ids" not in edit_result.result
+    assert "condensed_tool_call_ids" not in edit_result.result
+    assert (runtime_workspace / "notes.md").read_text(encoding="utf-8") == "after"
+
+
 def test_get_memory_detail_returns_typed_result(
     conversation_roundtrip_factory,
     conversation_message_factory,
@@ -76,5 +106,3 @@ def test_get_memory_detail_rejects_invalid_roundtrip_id() -> None:
         "roundtrip UUID returned in its evidence."
     )
     assert result.evidence == []
-    assert result.evidence == []
-
