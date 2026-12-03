@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from common.logging import record_node_log
 from rendering.debug import EXECUTION_RESULT_KIND
-from agent_runtime.constants import EVALUATE_EDGE, PLAN_EDGE, NodeName
+from agent_runtime.constants import EVALUATE_EDGE, PLAN_EDGE, SYNTHESIZE_EDGE, NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
+from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 
 
 def run_execution_result_validator(state: AgentState) -> AgentState:
@@ -14,6 +15,8 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
             answer_status=AnswerStatus.FAILED,
             execution_status=ExecutionStatus.FAILED,
         )
+        return state
+    if state.result.answer_status == AnswerStatus.SUCCESS and state.result.execution_status == ExecutionStatus.SUCCESS:
         return state
     step_ids = {step.db_id for step in plan.steps}
     calls = [call for call in state.gather_tool_calls() if call.plan_step_id in step_ids]
@@ -28,7 +31,11 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
         execution_status = ExecutionStatus.NO_NEW_WORK
     else:
         has_evidence = any(tool_result.evidence for tool_result in tool_results)
-        answer_status = AnswerStatus.PARTIAL_SUCCESS if has_evidence else AnswerStatus.FAILED
+        checkpoint_saved = any(
+            result.tool_name == TOOL_NAME_ADD_CHECKPOINT and result.status == "completed"
+            for result in tool_results
+        )
+        answer_status = AnswerStatus.PARTIAL_SUCCESS if has_evidence or checkpoint_saved else AnswerStatus.FAILED
         completed_count = sum(call_status == "completed" for call_status in statuses)
         if completed_count == len(statuses) and statuses:
             execution_status = ExecutionStatus.SUCCESS
@@ -48,6 +55,8 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
 
 
 def execution_result_router(state: AgentState) -> str:
+    if state.result.execution_status is ExecutionStatus.SUCCESS and state.result.answer_status is AnswerStatus.SUCCESS:
+        return SYNTHESIZE_EDGE
     if state.result.execution_status is ExecutionStatus.NO_NEW_WORK:
         plan = state.node_states.planner.plan
         rejected_call_count = len(plan.steps) if plan else 0

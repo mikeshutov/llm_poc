@@ -222,18 +222,18 @@ def test_execution_result_router_replans_before_evaluation_when_results_exist(se
     assert execution_result_router(state) == PLAN_EDGE
 
 
-def test_evaluator_router_returns_synthesis_when_status_is_satisfied(agent_state_factory) -> None:
+def test_evaluator_router_requires_checkpoint_when_status_is_satisfied(agent_state_factory) -> None:
     state = agent_state_factory(task="Find something", llm=object(), profile=TOP_LEVEL_PROFILE)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
 
-    assert evaluator_router(state) == SYNTHESIZE_EDGE
+    assert evaluator_router(state) == PLAN_EDGE
 
 
-def test_evaluator_router_returns_synthesis_when_status_is_partial_but_sufficient(agent_state_factory) -> None:
+def test_evaluator_router_requires_checkpoint_when_status_is_partial_but_sufficient(agent_state_factory) -> None:
     state = agent_state_factory(task="Find something", llm=object(), profile=TOP_LEVEL_PROFILE)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_PARTIAL_BUT_SUFFICIENT
 
-    assert evaluator_router(state) == SYNTHESIZE_EDGE
+    assert evaluator_router(state) == PLAN_EDGE
 
 
 def test_evaluator_router_returns_synthesis_when_status_is_terminal(agent_state_factory) -> None:
@@ -252,7 +252,7 @@ def test_evaluator_router_returns_plan_when_status_is_retryable(agent_state_fact
 
 
 def test_evaluator_router_requires_profile_completion_tools_before_synthesis(agent_state_factory) -> None:
-    profile = replace(TOP_LEVEL_PROFILE, required_completion_tools={"workspace_file_promote"})
+    profile = replace(TOP_LEVEL_PROFILE, static_tools=[], required_completion_tools={"workspace_file_promote"})
     state = agent_state_factory(task="Find something", llm=object(), profile=profile)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
     state.gather_tool_results = lambda: [
@@ -263,7 +263,7 @@ def test_evaluator_router_requires_profile_completion_tools_before_synthesis(age
 
 
 def test_evaluator_router_synthesizes_after_profile_completion_tool(agent_state_factory) -> None:
-    profile = replace(TOP_LEVEL_PROFILE, required_completion_tools={"workspace_file_promote"})
+    profile = replace(TOP_LEVEL_PROFILE, static_tools=[], required_completion_tools={"workspace_file_promote"})
     state = agent_state_factory(task="Find something", llm=object(), profile=profile)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
     state.gather_tool_results = lambda: [

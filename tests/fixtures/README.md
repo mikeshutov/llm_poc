@@ -26,7 +26,7 @@ search this directory for the topic or fixture name.
 | `personalization.py` | `user_attribute_factory` |
 | `attribute_classifier.py` | `attribute_classifier_factory` |
 | `assets.py` | `file_asset_factory`, `writing_catalog_factory`, `pdf_bytes_factory` |
-| `workspace.py` | `runtime_workspace` |
+| `workspace.py` | `runtime_workspace`, `checkpoint_state_factory` |
 | `http.py` | `http_response_factory` |
 | `jobs.py` | `job_planner_factory` |
 | `games.py` | `commander_page_factory` |

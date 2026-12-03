@@ -2,6 +2,12 @@ from common.data import format_prompt_bullet_list
 
 DEFAULT_PLANNER_PROMPT_INSTRUCTION = "You are a planning agent."
 
+CHECKPOINT_LIFECYCLE_RULE = (
+    "Record meaningful progress and reviewed evidence with add_checkpoint. "
+    "Before finishing, make a successful final add_checkpoint with task_completed=true "
+    "as the only tool call in its batch."
+)
+
 BASE_PLANNER_RULES = [
     "Use the available tools to complete the task.",
     "Return tool steps only when they meaningfully advance the goal.",
@@ -15,7 +21,6 @@ BASE_PLANNER_RULES = [
 REACT_DECISION_RULES = [
     "Inspect the observed tool results before choosing the next action.",
     "Return only actions that materially advance the user's goal.",
-    "Return no tool calls when the goal is satisfied or no useful action remains.",
     "Do not repeat materially equivalent tool calls that have already been executed.",
 ]
 
