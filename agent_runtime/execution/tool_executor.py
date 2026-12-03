@@ -16,6 +16,7 @@ from common.logging import compact_trace_inputs, compact_trace_outputs, record_n
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_state import AgentState
+from agent_runtime.models.agent_checkpoint import AgentToolResult
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentName
@@ -30,6 +31,7 @@ from capabilities.registry.global_registry import (
     register_default_tools,
 )
 from capabilities.registry.repository.message_repository import MessageToolRepository
+from capabilities.registry.constants import TOOL_NAME_WORKSPACE_FILE_PROMOTE
 from agent_runtime.execution.message_history import append_execution_messages
 from agent_runtime.evidence_refs import resolve_evidence_refs
 from capabilities.discovery.capability_discovery import capability_discovery
@@ -197,12 +199,11 @@ def execute_agent_tool(
                 answer_status=AnswerStatus.FAILED, execution_status=ExecutionStatus.FAILED,
             )
             return _agent_completion_result(
-                agent_name=agent_name, state=delegated_run, task=delegated_run.inputs.task, error=str(exc),
+                agent_name=agent_name, state=delegated_run, error=str(exc),
             )
     return _agent_completion_result(
         agent_name=agent_name,
         state=completed,
-        task=delegated_run.inputs.task,
     )
 
 
@@ -358,21 +359,12 @@ def _agent_completion_result(
     *,
     agent_name: str,
     state: AgentState,
-    task: str,
     error: str | None = None,
 ) -> ToolResult:
     """Translate internal subagent state into the parent capability contract."""
     status = state.result.answer_status
     if state.result.execution_status not in {ExecutionStatus.PENDING, ExecutionStatus.SUCCESS}:
         status = state.result.execution_status
-    status_text = {
-        AnswerStatus.SUCCESS: "completed the delegated task",
-        AnswerStatus.PARTIAL_SUCCESS: "partially completed the delegated task",
-        ExecutionStatus.PARTIAL: "partially completed the delegated task",
-        ExecutionStatus.NO_NEW_WORK: "stopped because no new work was available",
-        AnswerStatus.FAILED: "failed to complete the delegated task",
-        AnswerStatus.PENDING: "has not completed the delegated task",
-    }[status]
     outcome_status = {
         AnswerStatus.SUCCESS: ToolOutcomeStatus.COMPLETED,
         AnswerStatus.PARTIAL_SUCCESS: ToolOutcomeStatus.PARTIAL,
@@ -390,23 +382,26 @@ def _agent_completion_result(
         reason=error or ("; ".join(missing_inputs) if missing_inputs else None),
         missing_inputs=missing_inputs,
     )
-    evidence_by_id = {}
-    for result in state.gather_tool_results():
+    tool_results = state.gather_tool_results()
+    artifact_evidence_by_id: dict[str, EvidenceView] = {}
+    artifact_paths: dict[str, None] = {}
+    for result in tool_results:
+        if result.status != "completed":
+            continue
         for item in result.evidence:
-            evidence_by_id.setdefault(item.id, item)
-    evidence = list(evidence_by_id.values())
-    summaries = dict.fromkeys(item.summary.strip() for item in evidence if item.summary and item.summary.strip())
-    summary = " ".join([f"{agent_name} {status_text}.", *summaries])
+            if result.tool_name == TOOL_NAME_WORKSPACE_FILE_PROMOTE or item.source == TOOL_NAME_WORKSPACE_FILE_PROMOTE:
+                path = item.metadata.get("storage_path")
+                if path:
+                    artifact_paths[path] = None
+                    artifact_evidence_by_id[item.id] = item
+    evidence = list(artifact_evidence_by_id.values())
     return ToolResult(
         tool_name=agent_name,
-        result={
-            "agent": agent_name,
-            "task": task,
-            "evidence_ids": state.inputs.evidence_ids,
-            "status": status.value,
-            "summary": summary,
-            "output_evidence_ids": [item.id for item in evidence],
-        },
+        result=AgentToolResult(
+            checkpoints=state.checkpoints.render(),
+            relevant_evidence=state.checkpoints.relevant_evidence,
+            artifact_paths=list(artifact_paths),
+        ).model_dump(mode="json"),
         evidence=evidence,
         state=outcome,
     )

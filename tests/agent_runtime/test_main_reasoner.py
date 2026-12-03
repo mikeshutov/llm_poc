@@ -430,8 +430,9 @@ def test_user_management_static_tool_runs_profile_agent(
     output = agent_state.direct_tool_results[0]
 
     assert captured == ["Remember that I like spicy food."]
-    assert output.result["agent"] == "profile_management"
-    assert output.result["status"] == "pending"
+    assert output.tool_name == "user_management"
+    assert set(output.result) == {"checkpoints", "relevant_evidence", "artifact_paths"}
+    assert output.state.status == "needs_input"
     assert main_state.agent_states["profile_management"].inputs.task == ""
 
 

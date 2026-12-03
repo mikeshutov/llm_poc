@@ -7,11 +7,13 @@ from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, UnknownToolError
+from capabilities.adapters.workspace.checkpoint import add_checkpoint
 from retrieval.evidence import ToolResult
+from tests.fixtures.evidence import selected_evidence
 
 
 @pytest.mark.parametrize("include_evidence", [False, True])
-def test_delegation_discovers_before_execution_and_returns_evidence_without_files(
+def test_delegation_discovers_before_execution_and_returns_selected_findings_without_files(
     delegated_agent_state_factory, evidence_factory, runtime_workspace, monkeypatch, include_evidence,
 ):
     evidence = evidence_factory(summary="Verified source")
@@ -35,6 +37,10 @@ def test_delegation_discovers_before_execution_and_returns_evidence_without_file
         assert state.inputs.discovered_capabilities.tools[0].name == "math_calculate"
         if include_evidence:
             state.direct_tool_results.append(ToolResult(evidence=[evidence]))
+        add_checkpoint.invoke({
+            "note": "Verified delegated findings.",
+            "relevant_evidence": selected_evidence(evidence.id) if include_evidence else [],
+        })
         state.result = state.result.copy(answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS)
         return state
 
@@ -44,8 +50,10 @@ def test_delegation_discovers_before_execution_and_returns_evidence_without_file
 
     result = parent.direct_tool_results[0]
     assert events == ["discovery", "strategy"]
-    assert result.result["status"] == "success"
-    assert result.evidence == ([evidence] if include_evidence else [])
+    assert result.state.status == "completed"
+    assert result.result["relevant_evidence"] == (selected_evidence(evidence.id) if include_evidence else [])
+    assert "Verified delegated findings." in result.result["checkpoints"]
+    assert result.evidence == []
     assert result.plan_step_id == parent.node_states.planner.plan.steps[0].db_id
     assert template.inputs.task == ""
     assert current_agent_state.get() is None
@@ -82,6 +90,7 @@ def test_parallel_delegations_isolate_mutable_run_state(
         children[state.inputs.task] = state
         source = sources[tasks.index(state.inputs.task)]
         state.direct_tool_results.append(ToolResult(evidence=[source]))
+        add_checkpoint.invoke({"relevant_evidence": selected_evidence(source.id)})
         state.evidence_refs["ev_1"] = source.id
         running.wait(timeout=5)
         assert current_agent_state.get() is state
@@ -102,11 +111,14 @@ def test_parallel_delegations_isolate_mutable_run_state(
 
     first, second = (children[task] for task in tasks)
     assert first is not second and first is not template and second is not template
-    for attribute in ("inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs"):
+    for attribute in ("inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs", "checkpoints"):
         assert getattr(first, attribute) is not getattr(second, attribute)
     assert template.inputs.task == ""
     assert template.direct_tool_results == []
     assert template.evidence_refs == {}
     assert all(result.state.status == "completed" for result in parent.direct_tool_results)
-    assert [result.evidence for result in parent.direct_tool_results] == [[source] for source in sources]
+    assert all(result.evidence == [] for result in parent.direct_tool_results)
+    assert [result.result["relevant_evidence"] for result in parent.direct_tool_results] == [
+        selected_evidence(source.id) for source in sources
+    ]
     assert current_agent_state.get() is None

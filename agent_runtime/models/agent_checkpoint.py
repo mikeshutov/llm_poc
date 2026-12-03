@@ -71,3 +71,9 @@ class CheckpointState(BaseModel):
         notes = list(dict.fromkeys(entry.note for entry in self.entries if entry.note))
         findings = [f"{item.relevance} [{item.id}]" for item in self.relevant_evidence]
         return "\n".join(notes + findings) or ("Task completed." if self.task_completed else "")
+
+
+class AgentToolResult(BaseModel):
+    checkpoints: str
+    relevant_evidence: list[RelevantEvidence]
+    artifact_paths: list[str] = Field(default_factory=list)

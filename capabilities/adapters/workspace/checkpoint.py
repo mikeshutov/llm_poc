@@ -3,7 +3,7 @@ from __future__ import annotations
 from langchain_core.tools import tool
 
 from agent_runtime.context import current_agent_state
-from agent_runtime.models.agent_checkpoint import Checkpoint, RelevantEvidence
+from agent_runtime.models.agent_checkpoint import Checkpoint, AgentToolResult, RelevantEvidence
 from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 from retrieval.evidence import ToolResult
 
@@ -40,6 +40,11 @@ def add_checkpoint(
             )
     for result in results:
         available_ids.update(item.id for item in result.evidence)
+        if isinstance(result.result, dict) and (
+            result.tool_name == TOOL_NAME_ADD_CHECKPOINT
+            or AgentToolResult.model_fields.keys() <= result.result.keys()
+        ):
+            available_ids.update(item["id"] for item in result.result.get("relevant_evidence", []))
     selected_ids = [item.id for item in entry.relevant_evidence]
     unknown_ids = set(selected_ids) - available_ids
     if unknown_ids:

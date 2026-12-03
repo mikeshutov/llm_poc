@@ -148,7 +148,7 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
         run_executor(parent)
         result = parent.direct_tool_results[0]
         assert result.tool_name == "db_helper"
-        assert result.result["status"] == "success"
+        assert result.state.status == "completed"
         assert not result.result.get("error")
 
     assert seen == [

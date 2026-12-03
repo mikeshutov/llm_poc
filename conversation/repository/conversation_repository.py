@@ -30,6 +30,7 @@ from db.connection import get_connection
 from llm.repository.conversation_model_config_repository import ConversationModelConfigRepository
 from personalization.tone.models import TonePreferences
 from agent_runtime.constants import NodeName
+from agent_runtime.tool_payload import serialize_tool_payload
 
 if TYPE_CHECKING:
     from agent_runtime.models.orchestrator_payload import OrchestratorPayload
@@ -84,7 +85,7 @@ class ConversationRepository:
                     visibility.value if isinstance(visibility, ConversationMessageVisibility) else str(visibility),
                     role,
                     content or "",
-                    Jsonb(bounded_json_value(payload or {}, max_bytes=256_000)),
+                    Jsonb(serialize_tool_payload(payload or {}, max_bytes=256_000)),
                     Jsonb(bounded_json_value(metadata or {}, max_bytes=16_000)),
                     parent_message_id,
                     is_subagent,
