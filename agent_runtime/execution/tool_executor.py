@@ -17,6 +17,7 @@ from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
+from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentName
 from retrieval.evidence import EvidenceView, ToolOutcome, ToolOutcomeStatus, ToolResult
 from agent_runtime.models.plan import Plan
@@ -269,10 +270,15 @@ def _record_step_result(
 @traceable(name="Executor Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
 def run_executor(agent_state: AgentState) -> AgentState:
     """Run serial tools first, then concurrent-safe tools; record in plan order."""
+    if agent_state.checkpoints.task_completed:
+        return agent_state
     planner_state = agent_state.node_states.planner
     plan = planner_state.plan
     if plan is None or not plan.steps:
         return agent_state
+    agent_state.result = agent_state.result.copy(
+        answer_status=AnswerStatus.PENDING, execution_status=ExecutionStatus.PENDING,
+    )
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
     allowed = set(agent_state.agent_profile.tool_names)
@@ -340,6 +346,11 @@ def run_executor(agent_state: AgentState) -> AgentState:
                 execution_result=result,
             )
     append_execution_messages(agent_state)
+    if agent_state.checkpoints.task_completed:
+        agent_state.node_states.planner.decision_status = DecisionStatus.SATISFIED
+        agent_state.result = agent_state.result.copy(
+            answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS,
+        )
     return agent_state
 
 

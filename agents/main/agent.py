@@ -6,13 +6,13 @@ from langgraph.graph import END, StateGraph
 
 from common.data import repair_common_json_issues, strip_code_fences
 from common.logging import record_node_log
-from agent_runtime.constants import EXECUTE_TOOLS_EDGE, NodeName
+from agent_runtime.constants import EXECUTE_TOOLS_EDGE, SYNTHESIZE_EDGE, NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisResultBlock
 from agent_runtime.execution.tool_executor import run_executor
-from agent_runtime.strategies.react.decision import run_decision
+from agent_runtime.strategies.react.decision import record_decision_status, run_decision
 from agents.main.prompts import build_reasoner_prompt
 from agent_runtime.evidence_refs import resolve_evidence_refs
 
@@ -33,10 +33,13 @@ def run_reasoner(state: AgentState) -> AgentState:
     try:
         decision = run_decision(
             state,
-            callsite=f"{NodeName.MAIN_REQUEST_STRATEGY.value}.{NodeName.REASONER.value}",
+            callsite=f"{NodeName.MAIN_REQUEST_STRATEGY.value}.{SYNTHESIZE_EDGE if state.checkpoints.task_completed else NodeName.REASONER.value}",
             prompt_builder=build_reasoner_prompt,
             message_history=state.reasoner_message_history,
+            tool_choice="none" if state.checkpoints.task_completed else None,
         )
+        if state.checkpoints.task_completed and decision.plan.steps:
+            raise ValueError("Final response generation cannot request more tools after task completion.")
         answer = None
         if not decision.plan.steps:
             answer = SynthesisResult.model_validate(resolve_evidence_refs(
@@ -67,13 +70,13 @@ def run_reasoner(state: AgentState) -> AgentState:
 
     state.node_states.planner.plan = decision.plan
     state.node_states.planner.plan_count += 1
-    state.node_states.planner.decision_status = decision.status
+    record_decision_status(state, decision.status)
     if decision.plan.steps:
         return state
-    if decision.status == DecisionStatus.SATISFIED:
+    if state.node_states.planner.decision_status == DecisionStatus.SATISFIED:
         state.reasoner_result = answer
         state.result = state.result.copy(answer_status=AnswerStatus.SUCCESS)
-    elif decision.status == DecisionStatus.BLOCKED:
+    elif state.node_states.planner.decision_status == DecisionStatus.BLOCKED:
         state.reasoner_result = answer
         state.result = state.result.copy(
             answer_status=AnswerStatus.FAILED,
@@ -95,6 +98,8 @@ def _route_after_reasoner(state: AgentState) -> str:
 
 
 def _route_after_execute(state: AgentState) -> str:
+    if state.checkpoints.task_completed:
+        return SYNTHESIZE_EDGE
     if state.node_states.planner.plan_count >= state.max_turns:
         state.node_states.planner.decision_status = DecisionStatus.BLOCKED
         state.result = state.result.copy(
@@ -110,6 +115,7 @@ class MainReasonerStrategy:
     def _compile_graph(self):
         builder = StateGraph(AgentState)
         builder.add_node(NodeName.REASONER.value, run_reasoner)
+        builder.add_node(SYNTHESIZE_EDGE, run_reasoner)
         builder.add_node(EXECUTE_TOOLS_EDGE, run_executor)
         builder.set_entry_point(NodeName.REASONER.value)
         builder.add_conditional_edges(
@@ -120,8 +126,9 @@ class MainReasonerStrategy:
         builder.add_conditional_edges(
             EXECUTE_TOOLS_EDGE,
             _route_after_execute,
-            {NodeName.REASONER.value: NodeName.REASONER.value, END: END},
+            {NodeName.REASONER.value: NodeName.REASONER.value, SYNTHESIZE_EDGE: SYNTHESIZE_EDGE, END: END},
         )
+        builder.add_edge(SYNTHESIZE_EDGE, END)
         return builder.compile()
 
     def run(self, agent_state: AgentState, *, thread_id: str) -> AgentState:

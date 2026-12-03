@@ -5,6 +5,7 @@ from typing import Any
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
 from llm.conversation_model_config import ConversationModelConfig
+from agent_runtime.models.agent_checkpoint import CheckpointState
 from agent_runtime.models.agent_profile import AgentProfile
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
@@ -28,6 +29,7 @@ class AgentState:
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
+    checkpoints: CheckpointState = field(default_factory=CheckpointState)
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().main_agent.planner.provider,
@@ -86,6 +88,10 @@ class AgentState:
 
     def resolve_agent_scope(self) -> str:
         return self.agent_profile.scope
+
+    @property
+    def can_complete(self) -> bool:
+        return not self.agent_profile.uses_checkpoints or self.checkpoints.task_completed
 
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)

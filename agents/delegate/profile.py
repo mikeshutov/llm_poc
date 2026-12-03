@@ -6,7 +6,8 @@ from agent_runtime.models.agent_profile import (
     AgentProfile,
 )
 from capabilities.discovery.discover_capabilities_tool import CAPABILITY_DISCOVERY_TOOL
-from capabilities.registry.tools import WORKSPACE_TOOLS
+from capabilities.registry.tools import CHECKPOINT_TOOLS, WORKSPACE_TOOLS
+from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from capabilities.registry.constants import (
     TOOL_CATEGORY_PRODUCTS,
     TOOL_CATEGORY_WEATHER,
@@ -63,7 +64,7 @@ def build_delegate_profile() -> AgentProfile:
             TOOL_CATEGORY_WORKSPACE,
         },
         static_tools=[
-            CAPABILITY_DISCOVERY_TOOL,
+            CAPABILITY_DISCOVERY_TOOL, *CHECKPOINT_TOOLS,
             *(tool for tool in WORKSPACE_TOOLS if tool.name in {
                 TOOL_NAME_WORKSPACE_FILE_WRITE, TOOL_NAME_WORKSPACE_FILE_EDIT, TOOL_NAME_WORKSPACE_FILE_PROMOTE,
             }),
@@ -72,6 +73,7 @@ def build_delegate_profile() -> AgentProfile:
         can_delegate_agents=False,
         delegatable=True,
         planner_instruction=(
+            f"{CHECKPOINT_LIFECYCLE_RULE}\n\n"
             "Complete the assigned task using available tools. Stay within its scope and "
             "ground findings in supporting evidence."
         ),

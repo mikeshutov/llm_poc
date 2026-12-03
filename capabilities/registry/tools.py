@@ -83,6 +83,7 @@ from capabilities.adapters.workspace import (
     workspace_file_read,
     workspace_file_write,
 )
+from capabilities.adapters.workspace.checkpoint import add_checkpoint
 from capabilities.registry.constants import TOOL_RESULT_TYPE_BOOK_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CALCULATION
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CODE_EXECUTION
@@ -210,6 +211,7 @@ WORKSPACE_COMMON_TOOLS = [
     Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
     Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
 ]
+CHECKPOINT_TOOLS = [Tool(add_checkpoint, version=3)]
 # Promotion publishes managed artifacts; keep it separate from workspace edits.
 WORKSPACE_PROMOTION_TOOLS = [
     Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),

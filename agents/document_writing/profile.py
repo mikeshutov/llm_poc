@@ -30,7 +30,9 @@ from capabilities.registry.tools import (
     WEB_SEARCH_TOOLS,
     WRITING_TOOLS,
     WORKSPACE_TOOLS,
+    CHECKPOINT_TOOLS,
 )
+from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
 
@@ -57,7 +59,7 @@ def build_document_writing_profile() -> AgentProfile:
     return AgentProfile(
         name=AgentName.DOCUMENT_WRITING,
         scope=MAIN_AGENT_MODEL_SCOPE,
-        version=7,
+        version=8,
         description=(
             "Create and update documents in the conversation workspace, then promote completed "
             "documents into managed artifacts. This agent supports document formats only: "
@@ -70,10 +72,11 @@ def build_document_writing_profile() -> AgentProfile:
         ),
         allowed_categories=set(),
         excluded_categories=set(TOOL_CATEGORIES),
-        static_tools=static_tools,
+        static_tools=[*static_tools, *CHECKPOINT_TOOLS],
         execution_strategy=AgentExecutionStrategy.REACT,
         delegatable=True,
         planner_instruction=(
+            f"{CHECKPOINT_LIFECYCLE_RULE}\n\n"
             "Manage the user's explicit document-writing request using the available "
             "workspace and managed-file tools. Do not answer the user directly.\n\n"
             f"{build_document_writing_rules()}"

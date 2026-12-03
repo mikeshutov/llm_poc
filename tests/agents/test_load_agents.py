@@ -152,6 +152,6 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
         assert not result.result.get("error")
 
     assert seen == [
-        (owner, rows[owner].planner_instruction, f"conversation-{owner}") for owner in rows
+        (owner, rows[owner].to_agent_profile().planner_instruction, f"conversation-{owner}") for owner in rows
     ]
     assert "db_helper" not in {profile.name for profile in REGISTERED_AGENTS}

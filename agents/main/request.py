@@ -13,6 +13,7 @@ from agent_runtime.models.main_state import MainState
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisResultBlock
 from agent_runtime.context import bind_agent_context
+from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from agents.main.agent import MainReasonerStrategy
 from capabilities.adapters.math import calculate
 from capabilities.adapters.profile import (
@@ -21,6 +22,7 @@ from capabilities.adapters.profile import (
 from capabilities.discovery.discover_capabilities_tool import (
     CAPABILITY_DISCOVERY_TOOL,
 )
+from capabilities.registry.tools import CHECKPOINT_TOOLS
 from capabilities.registry.constants import TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from retrieval.evidence_store import (
@@ -78,8 +80,9 @@ TOP_LEVEL_PROFILE = AgentProfile(
     version=2,
     description="Top-level request reasoner, coordinator, and executor.",
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
-    static_tools=[CAPABILITY_DISCOVERY_TOOL, USER_MANAGEMENT_TOOL, calculate],
+    static_tools=[CAPABILITY_DISCOVERY_TOOL, USER_MANAGEMENT_TOOL, calculate, *CHECKPOINT_TOOLS],
     include_user_profile=True,
+    planner_instruction=CHECKPOINT_LIFECYCLE_RULE,
 )
 TOP_LEVEL_STRATEGY = MainReasonerStrategy()
 
@@ -130,6 +133,8 @@ def run_main_request_strategy(main_state: MainState) -> MainState:
         agent_result=main_state.result.agent_result.copy(
             tool_call_ids=main_state.gather_tool_call_ids(),
             relevant_evidence_ids=list(main_state.relevant_evidence_ids),
+            answer_status=execution_state.result.answer_status,
+            execution_status=execution_state.result.execution_status,
         ),
         result_blocks=result_blocks,
         answer=[block.content for block in result_blocks],

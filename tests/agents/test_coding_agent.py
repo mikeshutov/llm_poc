@@ -30,6 +30,7 @@ def test_coding_profile_can_be_rebuilt() -> None:
     profile = build_coding_profile()
 
     assert {tool.name for tool in profile.tools} == {
+        "add_checkpoint",
         "math_calculate",
         "code_execute",
         "finance_exchange_rates",

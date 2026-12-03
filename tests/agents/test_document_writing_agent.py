@@ -6,6 +6,7 @@ from agent_runtime.strategies.react.subagent_prompt import build_subagent_decisi
 def test_document_writing_agent_exposes_safe_file_tools() -> None:
     assert DOCUMENT_WRITING_PROFILE.name == "document_writing"
     assert DOCUMENT_WRITING_PROFILE.tool_names == {
+        "add_checkpoint",
         "file_read",
         "file_list",
         "memory_lookup_evidence",
