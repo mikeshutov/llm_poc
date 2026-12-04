@@ -1,0 +1,2 @@
+# Use server defaults; keep an explicit mounted file for repeatable startup.
+{}
