@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID, uuid4
 
+import pytest
 
 from conversation.models.conversation_models import ConversationContext
 from personalization.profile.models import UserProfile
@@ -9,6 +10,26 @@ from agents.main.request import TOP_LEVEL_PROFILE
 from agents.profile_management.profile import build_profile_management_profile
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from retrieval.evidence import EvidenceView, ToolResult
+
+
+@pytest.mark.parametrize("field_name,method_name", [
+    ("relevant_evidence_ids", "gather_relevant_evidence_ids"),
+    ("tool_call_ids", "gather_tool_call_ids"),
+])
+def test_main_state_aggregates_only_the_main_result(
+    main_state_factory, execution_state_factory, field_name, method_name,
+):
+    main = main_state_factory()
+    assert getattr(main, method_name)() == []
+    root = execution_state_factory()
+    child = execution_state_factory(parent=root)
+    first, second = uuid4(), uuid4()
+    root.result = root.result.copy(**{field_name: [first, second, first]})
+    child.result = child.result.copy(**{field_name: [uuid4()]})
+    main.main_agent_state = root
+
+    assert getattr(main, method_name)() == [first, second]
+    assert getattr(root.result, field_name) == [first, second, first]
 
 
 def test_main_state_gathers_executed_results_without_rebasing_ids(

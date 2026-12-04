@@ -185,6 +185,22 @@ def test_database_error_is_dedicated(execution_state_factory, agent_state_reposi
     assert state.execution.revision == 0
 
 
+@pytest.mark.parametrize("revision", [0, 3], ids=["insert", "update"])
+def test_failed_commit_does_not_advance_revision(
+    execution_state_factory, database_connection_factory, monkeypatch, revision,
+):
+    state = execution_state_factory(revision=revision)
+    connection, _ = database_connection_factory(row={"revision": revision + 1})
+    connection.__enter__.return_value = connection
+    connection.__exit__.side_effect = RuntimeError("commit failed")
+    monkeypatch.setattr("agent_runtime.persistence.repository.get_connection", lambda: connection)
+
+    with pytest.raises(AgentStatePersistenceError):
+        AgentStateRepository().save(state)
+
+    assert state.execution.revision == revision
+
+
 @pytest.mark.parametrize("owned", [True, False], ids=["owned", "borrowed"])
 @pytest.mark.parametrize("query_fails", [True, False], ids=["query-error", "success"])
 def test_repository_connection_ownership(database_connection_factory, monkeypatch, owned, query_fails):

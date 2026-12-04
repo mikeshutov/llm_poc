@@ -79,7 +79,7 @@ def serialize_state(state: AgentState) -> dict[str, Any]:
 
 def _restore_profile(data: dict[str, Any], resolve_tool: Callable[[str], Any]) -> AgentProfile:
     configuration = dict(data)
-    tool_names = configuration.pop("tools_by_name")
+    tools = {name: resolve_tool(name) for name in configuration.pop("tools_by_name")}
     schema_name = configuration.pop("delegation_args_schema")
     schema = AgentDelegationArgs
     if schema_name != f"{schema.__module__}:{schema.__qualname__}":
@@ -87,10 +87,10 @@ def _restore_profile(data: dict[str, Any], resolve_tool: Callable[[str], Any]) -
         if schema_name != f"{schema.__module__}:{schema.__qualname__}":
             raise ValueError("Registered agent delegation schema differs from saved schema")
     profile = TypeAdapter(AgentProfile).validate_python({
-        **configuration, "static_tools": [resolve_tool(name) for name in configuration["static_tools"]],
+        **configuration, "static_tools": [tools[name] for name in configuration["static_tools"]],
         "delegation_args_schema": schema,
     })
-    profile.tools_by_name = {name: resolve_tool(name) for name in tool_names}
+    profile.tools_by_name = tools
     return profile
 
 

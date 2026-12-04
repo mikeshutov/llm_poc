@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field, fields
+from unittest.mock import Mock
 
 import pytest
 
@@ -56,3 +57,16 @@ def test_excluded_evidence_visibility_roundtrips(agent_state_factory, restore_ag
     data = serialize_state(state)
     restored = restore_agent_state(data)
     assert [result.visible_evidence_ids for result in restored.direct_tool_results] == [None, [], ["selected"]]
+
+
+def test_profile_tools_are_resolved_once(agent_state_factory, restore_agent_state):
+    tool = GLOBAL_TOOL_REGISTRY.get("math_calculate")
+    state = agent_state_factory(profile_overrides={"static_tools": [tool], "can_delegate_agents": False})
+    resolve_tool = Mock(wraps=GLOBAL_TOOL_REGISTRY.get)
+
+    restored = restore_agent_state(serialize_state(state), resolve_tool=resolve_tool)
+
+    resolved_names = [call.args[0] for call in resolve_tool.call_args_list]
+    assert len(resolved_names) == len(set(resolved_names))
+    assert set(resolved_names) == state.agent_profile.tool_names
+    assert restored.agent_profile.static_tools == [tool]

@@ -64,7 +64,7 @@ class AgentStateRepository:
                 row = cursor.fetchone()
                 if row is None:
                     raise AgentStateRevisionConflict(f"Stale execution revision: {execution.id}")
-                execution.revision = row["revision"]
+            execution.revision = row["revision"]
         except AgentStatePersistenceError:
             raise
         except Exception as exc:
