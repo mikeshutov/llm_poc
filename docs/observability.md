@@ -23,7 +23,7 @@ Current log types include:
 5. `tool_call`
 6. `synthesis`
 
-These logs are shaped into typed payloads in `rendering/debug.py`, which keeps the UI consistent and makes the logs easier to scan as JSON.
+These logs are shaped into typed payloads in `backend/rendering/debug.py`, which keeps the UI consistent and makes the logs easier to scan as JSON.
 
 The main reasoner log records complete planned `PlanStep` objects, including the target tool or agent, hypothesis, arguments, and metadata. Capability-discovery requests and returned capabilities are logged separately. Tool results are appended to the reasoner's LangChain history as `AIMessage` and `ToolMessage` entries for the next turn.
 

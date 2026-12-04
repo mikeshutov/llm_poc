@@ -52,6 +52,16 @@ The more detailed documentation now lives in the [`docs/`](docs/) folder.
 - [Completion evaluator](docs/completion-evaluator.md)
 - [Attribute relevance classifier](docs/attribute-classifier.md)
 
+## Repository Layout
+
+- `backend/`: Python application, agent execution, integrations, persistence, server-side rendering, API, migrations, and tests.
+- `frontend/`: reserved for the React application.
+- `services/`: independently deployed model services and API container configuration.
+- `scripts/start.py`: development launcher for the backend API and existing Streamlit UI.
+- `static/files/` and `db/images/`: existing local runtime data; these have not moved.
+
+`backend/` is the Python source root. Install the project in editable mode so imports such as `agent_runtime` and `rendering` resolve without compatibility wrappers. Run the commands below from the repository root.
+
 ## Setup
 ### Prereqs
 - Docker + Docker Compose
@@ -87,43 +97,52 @@ COHERE_API_KEY=...
 ```
 
 ## Quick Start
-1. Start DB
+1. Install the backend and test dependencies
+```text
+python -m pip install -e ".[dev]"
+```
+
+Backend dependency lists also live in `backend/requirements.txt` and `backend/requirements-dev.txt`.
+
+2. Start DB
 ```text
 docker compose up -d
 ```
 
-2. Run database migrations (initial schema + incremental migrations)
+3. Run database migrations (initial schema + incremental migrations)
 ```text
-python scripts/migrate_db.py
+python -m scripts.migrate_db
 ```
 
-3. (Optional) Seed products + embeddings
+4. (Optional) Seed products + embeddings
 ```text
-python scripts/seed_products.py
+python -m scripts.seed_products
 ```
 
-4. Start the app
+5. Start the app
 ```text
-streamlit run main.py
+python scripts/start.py
 ```
 
 ## Image Backfill (Optional)
 If you already seeded the DB and want to backfill images:
 ```text
 setx ALLOW_IMAGE_BACKFILL 1
-python scripts/seed_products.py
+python -m scripts.seed_products
 ```
 
 To force refresh existing images:
 ```text
 setx FORCE_IMAGE_REFRESH 1
-python scripts/seed_products.py
+python -m scripts.seed_products
 ```
 
 Product images are stored in `db/images/` for now.
 Uploaded files (PDFs, DOCX, images, etc.) are stored in `static/files/`.
 
-Generated and uploaded files are served through the generic FastAPI application service so browser-renderable files such as HTML, SVG, and images are returned with their correct content type. Start both services from any platform with `python scripts/start.py`. This starts Streamlit and the API on port `8090`, setting `API_SERVER_URL=http://localhost:8090`. To start them separately, use `uvicorn services.api.server:app --host 0.0.0.0 --port 8090` and `streamlit run main.py`.
+Generated and uploaded files are served through the backend FastAPI application so browser-renderable files such as HTML, SVG, and images are returned with their correct content type. `python scripts/start.py` starts Streamlit and the API on port `8090`, setting `API_SERVER_URL=http://localhost:8090`. To start them separately, use `uvicorn api.server:app --app-dir backend --host 0.0.0.0 --port 8090` and `streamlit run backend/main.py` from the repository root.
+
+Run the backend tests with `python -m pytest`. Test discovery and import paths are configured in the root `pytest.ini`.
 
 ## Notes
 ### Product Catalog

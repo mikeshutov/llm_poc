@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
-from services.api import server
+from api import server
 
 
 def test_markdown_is_rendered_automatically(tmp_path, monkeypatch):
