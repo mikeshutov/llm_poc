@@ -11,6 +11,8 @@ def test_conversation_message_normalizes_payload_and_metadata() -> None:
     message = ConversationMessage(
         id=uuid4(),
         roundtrip_id=uuid4(),
+        conversation_id=uuid4(),
+        message_index=5,
         sequence=2,
         kind=ConversationMessageKind.TOOL_RESULT,
         visibility=ConversationMessageVisibility.INTERNAL,

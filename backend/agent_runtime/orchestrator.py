@@ -14,6 +14,9 @@ from agent_runtime.models.agent_profile import AgentName
 from agent_runtime.context import bind_agent_context
 from agents.main.request import initialize_request_agent_state
 from agent_runtime.models.orchestrator_result import OrchestratorResult
+from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
+from agent_runtime.persistence.errors import AgentStatePersistenceError
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
 from agents.main.orchestration import (
     enrich_state_node,
     run_main_request_strategy_node,
@@ -55,5 +58,21 @@ _ORCHESTRATOR = OrchestratorGraph()
     process_outputs=compact_trace_outputs,
 )
 def run_agent(main_state: MainState) -> OrchestratorResult:
-    with bind_agent_context(initialize_request_agent_state(main_state)):
-        return _ORCHESTRATOR.run(main_state)
+    state = initialize_request_agent_state(main_state)
+    if state.revision:
+        state.status = AgentLifecycleStatus.RUNNING
+        state.update_progress(ProgressPhase.PREPARING)
+    with bind_agent_context(state):
+        try:
+            result = _ORCHESTRATOR.run(main_state)
+        except AgentStatePersistenceError:
+            raise
+        except Exception:
+            main_state.main_agent_state.finish_execution(failed=True)
+            raise
+    completed = main_state.main_agent_state
+    completed.finish_execution(failed=(
+        completed.result.answer_status == AnswerStatus.FAILED
+        or completed.result.execution_status == ExecutionStatus.FAILED
+    ))
+    return result

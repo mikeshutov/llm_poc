@@ -63,7 +63,7 @@ def recording_conversation_repository_factory():
 def conversation_message_factory():
     def create(**overrides):
         return ConversationMessage(**deepcopy({
-            "id": uuid4(), "roundtrip_id": uuid4(), "sequence": 0,
+            "id": uuid4(), "roundtrip_id": uuid4(), "conversation_id": uuid4(), "message_index": 0, "sequence": 0,
             "kind": "user", "visibility": "visible", "role": "user",
             "content": "", "payload": {}, "metadata": {},
             "parent_message_id": None, "created_at": "", **overrides,
@@ -173,6 +173,10 @@ class RequestConversationRepository:
         self.update_calls: list[dict] = []
         self.conversation_id = uuid4()
         self.roundtrip_id = uuid4()
+
+    def get_triggering_message_index(self, roundtrip_id):
+        assert roundtrip_id == self.roundtrip_id
+        return 0
 
     def get_conversation(self, conversation_id):
         assert conversation_id == self.conversation_id

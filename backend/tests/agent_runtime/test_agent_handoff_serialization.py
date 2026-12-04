@@ -34,7 +34,7 @@ def test_checkpoint_metadata_survives_persistence_and_prompt_projection(
     result_id = tools.append_tool_call(message.roundtrip_id, None, step, output_payload=result)
 
     inserts = [args.args for args in cursor.execute.call_args_list if "INSERT INTO conversation_message" in args.args[0]]
-    stored_payload = json.loads(json.dumps(inserts[-1][1][5].obj))
+    stored_payload = json.loads(json.dumps(inserts[-1][1][6].obj))
     assert stored_payload["output_payload"]["result"]["relevant_evidence_count"] == 7
     cursor.fetchall.return_value = [{**asdict(message), "payload": stored_payload}]
     restored = tools.get_tool_results([result_id])[0]
@@ -66,7 +66,7 @@ def test_full_checkpoints_survive_repository_and_prompt_roundtrip(
 
     inserts = [args.args for args in cursor.execute.call_args_list if "INSERT INTO conversation_message" in args.args[0]]
     # Inspect the actual JSONB adapter payload after both repository layers.
-    stored_payload = json.loads(json.dumps(inserts[-1][1][5].obj))
+    stored_payload = json.loads(json.dumps(inserts[-1][1][6].obj))
     assert stored_payload["output_payload"]["result"]["checkpoints"] == contents
     cursor.fetchall.return_value = [{**asdict(message), "payload": stored_payload}]
 

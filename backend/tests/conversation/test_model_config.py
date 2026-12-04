@@ -479,6 +479,8 @@ def test_run_request_orchestrator_records_resolved_model_config_snapshot(convers
         'agent_runtime.service.build_user_profile',
         return_value=UserProfile(),
     ), patch(
+        'agent_runtime.service.initialize_request_agent_state',
+    ), patch(
         'agent_runtime.service.MainState.initialize_agent_states',
         return_value=None,
     ), patch(
@@ -526,6 +528,8 @@ def test_run_request_orchestrator_passes_geometadata_to_user_profile_builder(con
     ), patch(
         'agent_runtime.service.build_user_profile',
         side_effect=fake_build_user_profile,
+    ), patch(
+        'agent_runtime.service.initialize_request_agent_state',
     ), patch(
         'agent_runtime.service.MainState.initialize_agent_states',
         return_value=None,

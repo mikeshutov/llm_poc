@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from langchain_core.messages import ToolMessage
 
@@ -11,7 +11,7 @@ from agent_runtime.compaction import filter_evidence
 from agent_runtime.models.agent_checkpoint import CheckpointState
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
-from llm.conversation_model_config import ConversationModelConfig
+from llm.conversation_model_config import ConversationModelConfig, PLANNER_STAGE
 from agent_runtime.models.agent_profile import AgentProfile
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
@@ -21,10 +21,22 @@ from .agent_result import AgentResult
 from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
 from capabilities.registry.repository import message_repository
+from agent_runtime.persistence.repository import AgentStateRepository
+from agent_runtime.models.agent_lifecycle import (
+    AgentLifecycleStatus, ProgressPhase, PROGRESS_MESSAGES, INITIAL_MESSAGE_CURSOR, UNSAVED_REVISION,
+)
 
 @dataclass
 class AgentState:
     agent_profile: AgentProfile
+    execution_id: UUID = field(default_factory=uuid4)
+    parent_state_id: UUID | None = None
+    substates: dict[UUID, "AgentState"] = field(default_factory=dict)
+    message_cursor: int = INITIAL_MESSAGE_CURSOR
+    status: AgentLifecycleStatus = AgentLifecycleStatus.PENDING
+    progress_phase: ProgressPhase = ProgressPhase.PREPARING
+    progress_message: str = PROGRESS_MESSAGES[ProgressPhase.PREPARING]
+    revision: int = UNSAVED_REVISION
     inputs: AgentInputs = field(default_factory=AgentInputs)
     available_agent_states: dict[str, "AgentState"] | None = None
     direct_tool_results: list[ToolResult] = field(default_factory=list)
@@ -63,7 +75,7 @@ class AgentState:
         planner_selection = resolve_stage_model_selection(
             execution_context=resolved_execution_context,
             agent=resolved_agent_scope,
-            stage="planner",
+            stage=PLANNER_STAGE,
             agent_profile=agent_profile,
         )
         return cls(
@@ -84,6 +96,33 @@ class AgentState:
         self.node_states.planner.plan = None if plan is None else plan.model_copy(deep=True)
         self.node_states.planner.needs_replan = needs_replan
         self.node_states.planner.plan_count += 1
+
+    def save_state(self) -> None:
+        """Persist only this execution; children own their revisions and snapshots."""
+        AgentStateRepository().save(self)
+
+    @classmethod
+    def load_state(cls, execution_id: UUID | str) -> "AgentState":
+        # Registry initialization depends on AgentState; resolve only at load time.
+        from capabilities.registry.global_registry import (
+            GLOBAL_TOOL_REGISTRY, register_default_tools, register_agent_tools,
+        )
+
+        register_default_tools()
+        return AgentStateRepository().load(
+            UUID(str(execution_id)), state_type=cls, resolve_tool=GLOBAL_TOOL_REGISTRY.get,
+            register_profiles=register_agent_tools,
+        )
+
+    def update_progress(self, phase: ProgressPhase) -> None:
+        self.progress_phase = phase
+        self.progress_message = PROGRESS_MESSAGES[phase]
+        if self.revision:
+            self.save_state()
+
+    def finish_execution(self, *, failed: bool = False) -> None:
+        self.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
+        self.update_progress(ProgressPhase.FAILED if failed else ProgressPhase.COMPLETED)
 
     @property
     def max_turns(self) -> int:

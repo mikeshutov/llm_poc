@@ -15,6 +15,9 @@ from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.strategies.react.decision import record_decision_status, run_decision
 from agents.main.prompts import build_reasoner_prompt
 from agent_runtime.evidence_refs import resolve_evidence_refs
+from agent_runtime.persistence.lifecycle import persisted_operation
+from agent_runtime.models.agent_lifecycle import ProgressPhase
+from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 
 def _parse_answer(raw_content: str) -> SynthesisResult:
@@ -29,6 +32,7 @@ def _parse_answer(raw_content: str) -> SynthesisResult:
         )
 
 
+@persisted_operation(ProgressPhase.REASONING)
 def run_reasoner(state: AgentState) -> AgentState:
     try:
         decision = run_decision(
@@ -45,6 +49,8 @@ def run_reasoner(state: AgentState) -> AgentState:
             answer = SynthesisResult.model_validate(resolve_evidence_refs(
                 _parse_answer(decision.raw_content).model_dump(), state.evidence_refs,
             ))
+    except AgentStatePersistenceError:
+        raise
     except Exception as exc:
         record_node_log(
             roundtrip_id=state.execution_context.roundtrip_id,

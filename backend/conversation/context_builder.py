@@ -39,6 +39,8 @@ def _project_context_message(message: ConversationMessage) -> dict:
     return {
         "id": message.id,
         "roundtrip_id": message.roundtrip_id,
+        "conversation_id": message.conversation_id,
+        "message_index": message.message_index,
         "sequence": message.sequence,
         "kind": message.kind,
         "visibility": message.visibility,
@@ -49,6 +51,7 @@ def _project_context_message(message: ConversationMessage) -> dict:
         "parent_message_id": message.parent_message_id,
         "created_at": str(message.created_at),
         "embedding": None,
+        "visible_evidence_ids": message.visible_evidence_ids,
     }
 
 
@@ -88,6 +91,7 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             if projected:
                 messages.append(projected)
 
+    messages.sort(key=lambda message: message["message_index"])
     # Remove the oldest exchange as a unit, never just one half of a pair.
     while messages and (
         len(messages) > MAX_CONTEXT_MESSAGES

@@ -77,6 +77,8 @@ class NodeLog:
 class ConversationMessage:
     id: UUID
     roundtrip_id: UUID
+    conversation_id: UUID
+    message_index: int
     sequence: int
     kind: str
     visibility: str

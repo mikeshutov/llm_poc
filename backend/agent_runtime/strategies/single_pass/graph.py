@@ -13,10 +13,14 @@ from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.strategies.react.decision import record_decision_status, run_decision
 from agent_runtime.strategies.react.subagent_prompt import build_subagent_decision_prompt
+from agent_runtime.persistence.lifecycle import persisted_operation
+from agent_runtime.models.agent_lifecycle import ProgressPhase
+from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 
 @dataclass(frozen=True)
 class DirectReturnStrategy:
+    @persisted_operation(ProgressPhase.REASONING)
     def _reasoner(self, state: AgentState) -> AgentState:
         if state.node_states.planner.plan_count >= state.max_turns:
             return state
@@ -27,6 +31,8 @@ class DirectReturnStrategy:
                 callsite=f"{AgentExecutionStrategy.DIRECT_RETURN.value}.{NodeName.REASONER.value}",
                 prompt_builder=build_subagent_decision_prompt,
             )
+        except AgentStatePersistenceError:
+            raise
         except Exception:
             state.result = state.result.copy(
                 answer_status=AnswerStatus.FAILED,

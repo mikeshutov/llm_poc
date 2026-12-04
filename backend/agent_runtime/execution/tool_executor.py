@@ -24,6 +24,9 @@ from retrieval.evidence import EvidenceView, ToolOutcome, ToolOutcomeStatus, Too
 from agent_runtime.models.plan import Plan
 from agent_runtime.models.plan import PlanStep
 from agent_runtime.context import bind_agent_context
+from agent_runtime.persistence.errors import AgentStatePersistenceError
+from agent_runtime.persistence.lifecycle import persisted_operation
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
 from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
     available_agent_tools,
@@ -31,7 +34,9 @@ from capabilities.registry.global_registry import (
     register_default_tools,
 )
 from capabilities.registry.repository.message_repository import MessageToolRepository
-from capabilities.registry.constants import TOOL_NAME_WORKSPACE_FILE_PROMOTE
+from capabilities.registry.constants import (
+    TOOL_NAME_WORKSPACE_FILE_PROMOTE, TOOL_NAME_GENERIC_WEB_SEARCH, TOOL_NAME_WEB_FETCH, TOOL_NAME_ADD_CHECKPOINT,
+)
 from agent_runtime.execution.message_history import append_execution_messages
 from agent_runtime.evidence_refs import resolve_evidence_refs
 from capabilities.discovery.capability_discovery import capability_discovery
@@ -106,6 +111,8 @@ def execute_step(
     else:
         try:
             output = call_tool(name=step.tool, tool_input=args, allowed_tool_names=allowed_tool_names)
+        except AgentStatePersistenceError:
+            raise
         except ValidationError as e:
             error_text = f"Invalid arguments for tool '{step.tool}': {e.errors(include_url=False)}"
             output = ToolResult(
@@ -186,6 +193,13 @@ def execute_agent_tool(
         agent_state.available_agent_states if delegated_run.agent_profile.can_delegate_agents else None
     )
     delegated_run.inputs.discovered_attribute_types.clear()
+    delegated_run.parent_state_id = agent_state.execution_id
+    delegated_run.message_cursor = agent_state.message_cursor
+    agent_state.substates[delegated_run.execution_id] = delegated_run
+    if agent_state.revision:
+        delegated_run.save_state()
+        delegated_run.status = AgentLifecycleStatus.RUNNING
+        delegated_run.update_progress(ProgressPhase.DISCOVERY)
     with bind_agent_context(delegated_run):
         try:
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
@@ -194,13 +208,21 @@ def execute_agent_tool(
                     allowed_tool_names=delegated_run.agent_profile.tool_names,
                 )
             completed = agent_registry.get(delegated.agent_profile)(delegated_run)
+        except AgentStatePersistenceError:
+            raise
         except Exception as exc:
             delegated_run.result = delegated_run.result.copy(
                 answer_status=AnswerStatus.FAILED, execution_status=ExecutionStatus.FAILED,
             )
+            delegated_run.finish_execution(failed=True)
             return _agent_completion_result(
                 agent_name=agent_name, state=delegated_run, error=str(exc),
             )
+    agent_state.substates[completed.execution_id] = completed
+    completed.finish_execution(failed=(
+        completed.result.answer_status == AnswerStatus.FAILED
+        or completed.result.execution_status == ExecutionStatus.FAILED
+    ))
     return _agent_completion_result(
         agent_name=agent_name,
         state=completed,
@@ -269,6 +291,7 @@ def _record_step_result(
 
 
 @traceable(name="Executor Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
+@persisted_operation(ProgressPhase.TOOLS)
 def run_executor(agent_state: AgentState) -> AgentState:
     """Run serial tools first, then concurrent-safe tools; record in plan order."""
     if agent_state.checkpoints.task_completed:
@@ -316,11 +339,14 @@ def run_executor(agent_state: AgentState) -> AgentState:
             if not rejection and GLOBAL_TOOL_REGISTRY.can_run_concurrently(step.tool):
                 concurrent_steps.append((index, step, args))
             else:
+                agent_state.update_progress(_tool_progress(step.tool))
                 results[index] = execute_step(
                     step, tool_results_by_step_id=prior_results, allowed_tool_names=allowed,
                     resolved_args=args, rejection_reason=rejection,
                 )
         if concurrent_steps:
+            labels = {_tool_progress(step.tool) for _, step, _ in concurrent_steps}
+            agent_state.update_progress(next(iter(labels)) if len(labels) == 1 else ProgressPhase.GATHERING)
             with ThreadPoolExecutor(max_workers=len(concurrent_steps)) as executor:
                 futures = [
                     executor.submit(
@@ -353,6 +379,16 @@ def run_executor(agent_state: AgentState) -> AgentState:
             answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS,
         )
     return agent_state
+
+
+def _tool_progress(tool_name: str) -> ProgressPhase:
+    if tool_name == TOOL_NAME_GENERIC_WEB_SEARCH:
+        return ProgressPhase.SEARCH
+    if tool_name == TOOL_NAME_WEB_FETCH:
+        return ProgressPhase.FETCH
+    if tool_name == TOOL_NAME_ADD_CHECKPOINT:
+        return ProgressPhase.CHECKPOINT
+    return ProgressPhase.TOOLS
 
 
 def _agent_completion_result(

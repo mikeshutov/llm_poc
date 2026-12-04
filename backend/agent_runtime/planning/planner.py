@@ -21,6 +21,9 @@ from llm.usage import record_llm_call
 from rendering.debug import PLAN_KIND
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
+from agent_runtime.persistence.lifecycle import persisted_operation
+from agent_runtime.models.agent_lifecycle import ProgressPhase
+from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 def invoke_planner(
     agent_state: AgentState,
@@ -96,6 +99,7 @@ def invoke_planner(
 
 
 @traceable(name="Planner Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
+@persisted_operation(ProgressPhase.PLANNING)
 def run_planner(agent_state: AgentState) -> AgentState:
     prompt, tools = build_planner_prompt(state=agent_state)
     prompt_messages = [*prompt.build_messages(), *agent_state.reasoner_message_history]
@@ -108,6 +112,8 @@ def run_planner(agent_state: AgentState) -> AgentState:
             tools=tools,
             prompt_input_object=prompt_input_object,
         )
+    except AgentStatePersistenceError:
+        raise
     except Exception as e:
         record_node_log(
             roundtrip_id=agent_state.execution_context.roundtrip_id,

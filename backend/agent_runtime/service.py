@@ -14,6 +14,7 @@ from agent_runtime.orchestrator import run_agent
 from conversation.context_builder import build_roundtrip_context
 from conversation.models.conversation_models import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
+from agents.main.request import initialize_request_agent_state
 
 
 def run_request_orchestrator_for_query(
@@ -71,6 +72,10 @@ def run_request_orchestrator_for_query(
         ],
     )
 
+    execution_state = initialize_request_agent_state(main_state)
+    execution_state.available_agent_states = main_state.agent_states
+    execution_state.message_cursor = repo.get_triggering_message_index(roundtrip.id)
+    execution_state.save_state()
     orchestrator_result = run_agent(main_state)
 
     roundtrip_latency_ms = int((perf_counter() - started_at) * 1000)

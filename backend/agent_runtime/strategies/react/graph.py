@@ -14,6 +14,9 @@ from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.strategies.react.decision import record_decision_status, run_decision
 from agent_runtime.strategies.react.subagent_prompt import build_subagent_decision_prompt
 from common.logging import record_node_log
+from agent_runtime.persistence.lifecycle import persisted_operation
+from agent_runtime.models.agent_lifecycle import ProgressPhase
+from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 
 def _plan_was_entirely_duplicate_rejected(state: AgentState) -> bool:
@@ -40,6 +43,7 @@ def _plan_was_entirely_duplicate_rejected(state: AgentState) -> bool:
 
 @dataclass(frozen=True)
 class ReactStrategy:
+    @persisted_operation(ProgressPhase.REASONING)
     def _decide(self, state: AgentState, *, callsite: str) -> AgentState:
         if state.node_states.planner.plan_count >= state.max_turns:
             return state
@@ -50,6 +54,8 @@ class ReactStrategy:
                 prompt_builder=build_subagent_decision_prompt,
                 message_history=state.reasoner_message_history,
             )
+        except AgentStatePersistenceError:
+            raise
         except Exception as exc:
             record_node_log(
                 conversation_id=state.execution_context.conversation_id,

@@ -26,6 +26,7 @@ from capabilities.adapters.profile import (
 from capabilities.adapters.user_attributes import upsert_user_attribute
 from common.cache.repository import InvalidCachePayloadError, ToolCacheRepository
 from agent_runtime.context import current_agent_state
+from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.models.agent_profile import AgentKind, AgentProfile
 from agents.coding.profile import CODING_PROFILE
 from agents.delegate.profile import DELEGATE_PROFILE
@@ -237,6 +238,8 @@ class ToolRegistry:
                                 stage="cache",
                             )
                     return output
+                except AgentStatePersistenceError:
+                    raise
                 except Exception as exc:
                     should_retry = attempt < max_attempts and self._should_retry(exc, tool)
                     if not should_retry:

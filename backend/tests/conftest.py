@@ -12,6 +12,7 @@ pytest_plugins = [
     "tests.fixtures.jobs",
     "tests.fixtures.llm",
     "tests.fixtures.personalization",
+    "tests.fixtures.persistence",
     "tests.fixtures.planning",
     "tests.fixtures.products",
     "tests.fixtures.retrieval",

@@ -1,0 +1,53 @@
+# Agent execution state
+
+`AgentState.save_state()` saves one execution, using an optimistic revision.
+`AgentState.load_state(execution_id)` restores that execution and its executed
+substate tree. Loading does not run a strategy, replay tools, or resume a request.
+Tools must still be registered; missing executables fail explicitly. Model clients
+are recreated from the saved profile and conversation model settings.
+
+`AgentStateRepository.get_main_state_id(roundtrip_id)` looks up the root.
+`load_main_state(roundtrip_id, **load_options)` loads its tree using the same
+options as repository `load`. Conversation code only needs the root reference.
+
+Each child has a fresh execution ID and its immediate parent's ID. Available
+agent states remain delegation templates; they are saved as profile configurations,
+not as executed children. Saving a parent never writes its children's snapshots.
+
+Real requests save their root before discovery. Reasoning, planning, evaluation,
+tool phases, successful checkpoints, and terminal outcomes save state. Parallel
+delegates write their own rows; only the controlling executor updates parent
+progress. Persistence errors stop execution instead of becoming tool errors.
+Loading requires the usual provider credentials in the environment; credentials
+and live clients are not part of snapshots. Snapshots are not truncated and
+unsupported values cause a persistence error.
+
+## Cursor and progress
+
+Messages have a conversation-wide `message_index` in addition to roundtrip-local
+`sequence`. Both are allocated using database counters in the insert statement.
+Roundtrip turn indexes also use a counter, including when copying turns.
+
+The root's `message_cursor` starts at its triggering user message. Children inherit
+it. The cursor means **latest user message incorporated**, not the latest tool
+result or the next unread index. Progress and checkpoint saves never move it.
+
+`ConversationRepository.list_user_messages_after(conversation_id, message_cursor)`
+returns newer user messages in index order, without consuming them. Automatic
+steering, message injection, cancellation, frontend polling, and Temporal execution
+are not implemented here. Latest phase/message fields contain deterministic,
+user-safe labels rather than reasoning, arguments, or provider errors.
+
+## Rollout
+
+Apply `backend/db/migrations/035_agent_execution_state.sql` through the normal
+application migration process before running the updated application. It backfills
+message indexes and counters, enforces message ownership, and creates the execution
+table. It does not create historical execution snapshots or change message content.
+The migration is not automatically executed by the application or unit tests.
+
+Optional PostgreSQL integration tests live in
+`backend/tests/integration/test_agent_state_database.py`. They require an explicit
+`AGENT_STATE_TEST_DATABASE_URL` pointing to a disposable test database with
+pgvector. Each test creates and drops its own schema; application tables are not
+used. Without that setting they are skipped. Unit tests use mocked connections.
