@@ -7,7 +7,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-#TEMP SCRIPT WHILE WE KEEP STREAMLIT AND Service Files
+BACKEND = ROOT / "backend"
+
 def stop_process(process: subprocess.Popen[object] | None) -> None:
     if process is None or process.poll() is not None:
         return
@@ -29,7 +30,7 @@ def main() -> int:
     environment.setdefault("API_SERVER_URL", "http://localhost:8090")
 
     api_server = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "services.api.server:app", "--host", "0.0.0.0", "--port", "8090"],
+        [sys.executable, "-m", "uvicorn", "api.server:app", "--app-dir", str(BACKEND), "--host", "0.0.0.0", "--port", "8090"],
         cwd=ROOT,
         env=environment,
     )
@@ -37,7 +38,7 @@ def main() -> int:
     try:
         print(f"API server: {environment['API_SERVER_URL']}", flush=True)
         streamlit = subprocess.Popen(
-            [sys.executable, "-m", "streamlit", "run", "main.py"],
+            [sys.executable, "-m", "streamlit", "run", str(BACKEND / "main.py")],
             cwd=ROOT,
             env=environment,
         )

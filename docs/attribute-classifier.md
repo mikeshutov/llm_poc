@@ -14,7 +14,7 @@ Compose mounts `services/attribute_classifier/training/trained_models` into the 
 
 `POST /classify` returns `relevant_attributes` in the same format as the input, plus `results` containing each candidate's score and boolean decision. The threshold defaults to `0.5` and can be changed with `ATTRIBUTE_CLASSIFIER_THRESHOLD`.
 
-The application-side `AttributeClassifierClient` is available in `serviceclients/attribute_classifier/client.py` and uses `ATTRIBUTE_CLASSIFIER_SERVICE_URL` (default `http://localhost:5434`).
+The application-side `AttributeClassifierClient` is available in `backend/serviceclients/attribute_classifier/client.py` and uses `ATTRIBUTE_CLASSIFIER_SERVICE_URL` (default `http://localhost:5434`).
 
 ## Basic training
 

@@ -1,11 +1,11 @@
 # Shared test fixtures
 
-Fixtures are grouped by topic here and registered in `tests/conftest.py`.
+Fixtures are grouped by topic here and registered in `backend/tests/conftest.py`.
 Every test section can request any fixture by argument name: capability tests can
 use agent fixtures, product tests can use retrieval fixtures, and so on. No fixture
 imports or imports from other test modules are needed.
 
-Find available fixtures with `python -m pytest --fixtures tests/capabilities`, or
+Find available fixtures with `python -m pytest --fixtures backend/tests/capabilities`, or
 search this directory for the topic or fixture name.
 
 ## Topics

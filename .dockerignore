@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+backend/tests
+build
+dist
+static/files
+db/images
+checkpoints
+evaluations
+services/attribute_classifier/training/trained_models
