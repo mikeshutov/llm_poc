@@ -115,6 +115,31 @@ docker compose logs -f temporal-agent-runner temporal
 
 ## Next migration
 
+### Agent request scaffold (not registered)
+
+`backend/agent_runtime/temporal/` contains an `AgentRequestWorkflow` definition,
+its `run_agent_request` Activity, and serializable request/reference dataclasses.
+The Workflow delegates the entire request to the existing synchronous request
+service, including authorization, context/state construction, execution, and
+roundtrip persistence. Its input includes conversation/user IDs, a query, a
+context limit (default five), and optional JSON-compatible geometadata. Its result
+contains only canonical conversation and roundtrip IDs; answer/evidence retrieval
+continues through application persistence.
+
+These definitions are deliberately absent from the live runner's registrations.
+There is no new submission endpoint, and the current request flow is unchanged.
+Tests mock the request service; they do not run real agents or make provider calls.
+
+The Activity has a 30-minute start-to-close timeout and one allowed attempt.
+Retries are disabled because another attempt could duplicate roundtrips and tool
+side effects. This does not make execution exactly-once or provide step-level
+recovery. Cancellation or timeout does not guarantee that a running synchronous
+agent stops, and a partial failure retains the existing service's persistence
+behavior. Durable state, idempotency, and cooperative cancellation remain future
+work before enabling real execution through this wrapper.
+
+### Package boundaries
+
 The Python packages separate reusable Temporal infrastructure from the application runner:
 
 - `backend/temporal/configs/`: connection settings and environment loading.
