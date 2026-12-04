@@ -19,13 +19,12 @@ MAX_CONTEXT_BYTES = 120_000
 def _project_context_message(message: ConversationMessage) -> dict:
     kind = message.kind
     visibility = message.visibility
+    is_tool_message = kind in {ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT}
     if message.is_subagent:
         return {}
-    if visibility != ConversationMessageVisibility.VISIBLE and kind not in {
-        ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT,
-    }:
+    if visibility != ConversationMessageVisibility.VISIBLE and not is_tool_message:
         return {}
-    if kind in {ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT}:
+    if is_tool_message:
         payload = dict(message.payload or {})
         if kind == ConversationMessageKind.TOOL_RESULT:
             payload = filter_evidence(

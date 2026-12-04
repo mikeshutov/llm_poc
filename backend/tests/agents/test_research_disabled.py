@@ -6,7 +6,9 @@ from agents.discovery.load_agents import load_agents
 from agents.models.agent import AgentType
 from agents.research.profile import RESEARCH_PROFILE
 from capabilities.discovery.capability_discovery import _discover_agent_profiles
-from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, REGISTERED_AGENTS, UnknownToolError
+from capabilities.registry.global_registry import (
+    register_agent_tools, GLOBAL_TOOL_REGISTRY, REGISTERED_AGENTS, UnknownToolError,
+)
 
 
 def test_builtin_research_is_not_registered_but_implementation_remains():
@@ -22,7 +24,7 @@ def test_saved_system_research_cannot_reappear_in_discovery(monkeypatch, db_agen
         list_system_agents=lambda: [saved], list_relevant_for_user=lambda *args, **kwargs: [],
     ))
     state = agent_state_factory()
-    state.available_agent_states = {"research": agent_state_factory(profile=RESEARCH_PROFILE)}
+    register_agent_tools([RESEARCH_PROFILE])
     profiles = _discover_agent_profiles(state, [1.0])
     assert "research" not in {profile.name for profile in profiles}
 
@@ -47,4 +49,4 @@ def test_request_loading_filters_only_system_research(
     monkeypatch.setattr("agents.discovery.load_agents.embed_text", lambda *args: [1.0])
     state = main_state_factory(task="Research the topic", execution_context=execution_context_factory(user_id="alice"))
     load_agents(state)
-    assert ("research" in state.agent_states) is expected
+    assert ("research" in {profile.name for profile in state.agent_profiles}) is expected

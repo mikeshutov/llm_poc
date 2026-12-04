@@ -10,7 +10,9 @@ from agents.main.prompts import build_reasoner_prompt
 from agents.main.request import TOP_LEVEL_PROFILE
 from capabilities.adapters.products import search_products
 from capabilities.registry.constants import TOOL_CATEGORY_PRODUCTS
-from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, UnknownToolError, build_agent_tool
+from capabilities.registry.global_registry import (
+    register_agent_tools, GLOBAL_TOOL_REGISTRY, UnknownToolError, build_agent_tool,
+)
 from capabilities.registry.discovery_metadata import DISCOVERY_METADATA
 from capabilities.registry.tools import TOOL_CATEGORIES
 
@@ -67,7 +69,7 @@ def test_main_prompt_exposes_artifact_guidance_through_agent_tools(
     profile, agent_state_factory,
 ):
     state = agent_state_factory(profile=TOP_LEVEL_PROFILE)
-    state.available_agent_states = {profile.name: agent_state_factory(profile=profile)}
+    register_agent_tools([profile])
 
     prompt, tools = build_reasoner_prompt(state)
 

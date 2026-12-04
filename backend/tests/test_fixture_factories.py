@@ -1,3 +1,4 @@
+from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY
 from uuid import uuid4
 
 import pytest
@@ -124,11 +125,17 @@ def test_context_factory_supports_multiple_roundtrips(context_repository_factory
     assert len(repository.list_roundtrips()) == 2
 
 
-def test_delegated_state_factory_reuses_child_and_context(delegated_agent_state_factory, agent_state_factory):
-    child = agent_state_factory(profile_overrides={"name": "helper"})
-    parent = delegated_agent_state_factory(child=child, task="Research", evidence_ids=["evidence-1"])
-    assert parent.available_agent_states == {"helper": child}
-    assert parent.execution_context is child.execution_context
+def test_delegated_state_factory_registers_tool_without_child_execution(
+    delegated_agent_state_factory, agent_profile_factory, execution_context_factory,
+):
+    profile = agent_profile_factory(name="helper")
+    context = execution_context_factory()
+    parent = delegated_agent_state_factory(
+        child_profile=profile, execution_context=context, task="Research", evidence_ids=["evidence-1"],
+    )
+    assert GLOBAL_TOOL_REGISTRY.get("helper").agent_profile is profile
+    assert parent.substates == {}
+    assert parent.execution_context is context
     assert parent.node_states.planner.plan.steps[0].args == {"task": "Research", "evidence_ids": ["evidence-1"]}
 
 

@@ -14,7 +14,6 @@ from agent_runtime.models.agent_profile import AgentName
 from agent_runtime.context import bind_agent_context
 from agents.main.request import initialize_request_agent_state
 from agent_runtime.models.orchestrator_result import OrchestratorResult
-from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
 from agents.main.orchestration import (
@@ -71,8 +70,5 @@ def run_agent(main_state: MainState) -> OrchestratorResult:
             main_state.main_agent_state.finish_execution(failed=True)
             raise
     completed = main_state.main_agent_state
-    completed.finish_execution(failed=(
-        completed.result.answer_status == AnswerStatus.FAILED
-        or completed.result.execution_status == ExecutionStatus.FAILED
-    ))
+    completed.finish_execution()
     return result

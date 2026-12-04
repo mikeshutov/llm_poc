@@ -25,7 +25,6 @@ def enrich_state(
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="state-enrichment") as executor:
             attribute_future = executor.submit(attribute_lookup, main_state)
             capability_state = initialize_request_agent_state(main_state)
-            capability_state.available_agent_states = main_state.agent_states
             capability_future = executor.submit(
                 capability_lookup,
                 capability_state,
@@ -35,7 +34,6 @@ def enrich_state(
             main_state.discovered_attribute_types = attribute_future.result()
             main_state.discovered_capabilities = capability_future.result()
             capability_state.inputs.discovered_capabilities = main_state.discovered_capabilities
-            main_state.agent_states = capability_state.available_agent_states or {}
             load_user_profile(main_state)
     except Exception as exc:
         record_node_log(

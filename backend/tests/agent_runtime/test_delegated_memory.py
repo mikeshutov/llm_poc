@@ -60,7 +60,7 @@ def test_delegation_discovers_then_runs_with_memory_and_signals_completion(
     assert result.state.reason is None
     assert result.evidence == []
     assert result.plan_step_id == delegated_add_checkpoint.node_states.planner.plan.steps[0].db_id
-    assert delegated_add_checkpoint.available_agent_states["delegate"].inputs.task == ""
+    assert len(delegated_add_checkpoint.substates) == 1
 
 
 def test_explicitly_registered_research_retains_its_default_delegate(
@@ -71,10 +71,7 @@ def test_explicitly_registered_research_retains_its_default_delegate(
     monkeypatch,
 ):
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator", scope="main_agent"))
-    research = agent_state_factory(profile=RESEARCH_PROFILE)
     register_agent_tools([RESEARCH_PROFILE])
-    delegate = agent_state_factory(profile=DELEGATE_PROFILE)
-    parent.available_agent_states = {"research": research, "delegate": delegate}
     parent.node_states.planner.plan = plan_factory(steps=[plan_step_factory(
         id="E1", tool="research", plan="Research the topic", args={"task": "Research a topic"},
     )])
@@ -89,4 +86,4 @@ def test_explicitly_registered_research_retains_its_default_delegate(
 
     assert "delegate" in seen
     assert "research" not in seen
-    assert research.inputs.task == ""
+    assert len(parent.substates) == 1

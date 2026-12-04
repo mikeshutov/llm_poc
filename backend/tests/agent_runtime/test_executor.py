@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 import threading
 from dataclasses import replace
 from unittest.mock import patch
@@ -18,7 +19,7 @@ from capabilities.registry.constants import (
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.execution.tool_executor import _agent_completion_result, _substitute_refs, run_executor
-from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, build_agent_tool
+from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY, build_agent_tool
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
 from langchain_core.tools import StructuredTool
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
@@ -162,14 +163,11 @@ def test_run_executor_returns_standardized_subagent_result_without_merging_state
     parent = agent_state_factory(plan=plan_factory(steps=[
         plan_step_factory(id="E1", plan="Create the document.", tool="document_writing", args={"task": "Create the document."}),
     ]))
-    delegated = agent_state_factory(
-        profile=agent_profile_factory(name="document_writing", scope=MAIN_AGENT_MODEL_SCOPE),
-        execution_context=parent.execution_context,
-    )
-    parent.available_agent_states = {"document_writing": delegated}
+    profile = agent_profile_factory(name="document_writing", scope=MAIN_AGENT_MODEL_SCOPE)
+    register_agent_tools([profile])
 
     completed = agent_state_factory(
-        profile=delegated.agent_profile,
+        profile=profile,
         execution_context=parent.execution_context,
     )
 
@@ -177,8 +175,7 @@ def test_run_executor_returns_standardized_subagent_result_without_merging_state
 
     run_executor(parent)
 
-    assert parent.available_agent_states["document_writing"] is delegated
-    assert delegated.inputs.task == ""
+    assert GLOBAL_TOOL_REGISTRY.get("document_writing").agent_profile is profile
     assert len(parent.direct_tool_results) == 1
     assert parent.direct_tool_results[0].tool_name == "document_writing"
 
@@ -193,14 +190,11 @@ def test_run_executor_exposes_only_final_subagent_evaluation(
     parent = agent_state_factory(plan=plan_factory(steps=[
         plan_step_factory(id="E1", plan="Research the data.", tool="delegate", args={"task": "Research the data."}),
     ]))
-    delegated = agent_state_factory(
-        profile=agent_profile_factory(name="delegate", scope=MAIN_AGENT_MODEL_SCOPE),
-        execution_context=parent.execution_context,
-    )
-    parent.available_agent_states = {"delegate": delegated}
+    profile = agent_profile_factory(name="delegate", scope=MAIN_AGENT_MODEL_SCOPE)
+    register_agent_tools([profile])
 
     completed = agent_state_factory(
-        profile=delegated.agent_profile,
+        profile=profile,
         execution_context=parent.execution_context,
     )
     completed.node_states.evaluator.evaluation_status = "RETRYABLE"
@@ -229,8 +223,6 @@ def test_executor_runs_explicitly_concurrent_tools_and_agents_together(
         plan_step_factory(id="E2", plan="Run an agent", tool="document_writing", args={"task": "Create a document."}),
     ])
     parent = agent_state_factory(plan=plan)
-    child = agent_state_factory(profile=DOCUMENT_WRITING_PROFILE)
-    parent.available_agent_states = {"document_writing": child}
     barrier = threading.Barrier(2)
 
     def function():
@@ -276,7 +268,6 @@ def test_executor_preserves_failures_and_duplicate_results(
     state = agent_state_factory(plan=plan)
     if persisted:
         state.execution_context.roundtrip_id = uuid4()
-    state.available_agent_states = {}
     calls = []
 
     def broken(**kwargs):
@@ -349,8 +340,6 @@ def test_executor_persists_agent_result_with_original_step_and_accepted_ids_only
     parent.execution_context.roundtrip_id = uuid4()
     parent.execution_context.conversation_id = "conversation-test"
     parent.agent_profile.name = "request_orchestrator"
-    child = agent_state_factory(profile=DOCUMENT_WRITING_PROFILE, execution_context=parent.execution_context)
-    parent.available_agent_states = {"document_writing": child}
     evidence = evidence_factory(id=str(uuid4()), type="file", source="test", summary="Document saved")
 
     def run_child(state):

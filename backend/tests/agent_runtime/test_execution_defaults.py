@@ -1,3 +1,4 @@
+from capabilities.discovery.models import AvailableAgent, CapabilityDiscoveryResult
 from inspect import signature
 from uuid import uuid4
 
@@ -58,13 +59,9 @@ def test_unregistered_agent_does_not_hide_other_available_agents(
     agent_state_factory, agent_profile_factory,
 ):
     parent = agent_state_factory()
-    parent.available_agent_states = {
-        profile.name: agent_state_factory(profile=profile)
-        for profile in global_registry.REGISTERED_AGENTS
-    }
-    parent.available_agent_states["missing"] = agent_state_factory(
-        profile=agent_profile_factory(name="missing", delegatable=True),
-    )
+    parent.inputs.discovered_capabilities = CapabilityDiscoveryResult(agents=[
+        AvailableAgent(agent="missing"), AvailableAgent(agent="document_writing"),
+    ])
     available = {tool.name for tool in global_registry.available_agent_tools(parent)}
     assert "document_writing" in available
     assert "missing" not in available

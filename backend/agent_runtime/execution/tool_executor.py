@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from contextvars import copy_context
 from dataclasses import dataclass
 from time import perf_counter
@@ -29,6 +30,8 @@ from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
 from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
+    AgentTool,
+    UnknownToolError,
     available_agent_tools,
     call_tool,
     register_default_tools,
@@ -40,6 +43,8 @@ from capabilities.registry.constants import (
 from agent_runtime.execution.message_history import append_execution_messages
 from agent_runtime.evidence_refs import resolve_evidence_refs
 from capabilities.discovery.capability_discovery import capability_discovery
+from llm.chat_models import build_llm_for_stage
+from llm.conversation_model_config import PLANNER_STAGE
 
 MAX_IDENTICAL_TOOL_CALLS = 2
 
@@ -161,7 +166,10 @@ def execute_agent_tool(
     if agent_name == agent_state.agent_profile.name:
         return ToolResult.error(f"Agent '{agent_name}' cannot delegate to itself.", status="rejected")
 
-    delegated = (agent_state.available_agent_states or {}).get(agent_name)
+    try:
+        delegated_tool = GLOBAL_TOOL_REGISTRY.get(agent_name, user_id=agent_state.execution_context.user_profile.user_id)
+    except UnknownToolError:
+        return ToolResult.error(f"Delegated agent '{agent_name}' is not available.", status="rejected")
     if tool_name is not None:
         facade = agent_state.agent_profile.tools_by_name.get(tool_name)
         authorized = (
@@ -170,29 +178,26 @@ def execute_agent_tool(
         )
     else:
         authorized = agent_name in {tool.name for tool in available_agent_tools(agent_state)}
-    if delegated is None or not authorized:
+    if not isinstance(delegated_tool, AgentTool) or not authorized:
         return ToolResult.error(f"Delegated agent '{agent_name}' is not available.", status="rejected")
 
     from agents.registry import agent_registry
 
+    profile = delegated_tool.agent_profile
     delegated_run = AgentState.new(
-        agent_profile=delegated.agent_profile,
-        execution_context=delegated.execution_context,
-        llm=delegated.llm,
+        agent_profile=profile,
+        execution_context=deepcopy(agent_state.execution_context),
+        llm=build_llm_for_stage(
+            execution_context=agent_state.execution_context, llm=agent_state.llm,
+            agent=profile.scope, stage=PLANNER_STAGE, agent_profile=profile,
+            reuse_llm_for_agent_scope=agent_state.resolve_agent_scope(),
+        ),
         inputs=AgentInputs.new(
             task=args["task"],
-            request_task=delegated.inputs.request_task,
-            tool_names=delegated.inputs.tool_names,
-            tool_category_names=delegated.inputs.tool_category_names,
-            discovered_capabilities=delegated.inputs.discovered_capabilities,
-            discovered_attribute_types=delegated.inputs.discovered_attribute_types,
+            request_task=agent_state.inputs.request_task,
             evidence_ids=args.get("evidence_ids", []),
         ),
     )
-    delegated_run.available_agent_states = (
-        agent_state.available_agent_states if delegated_run.agent_profile.can_delegate_agents else None
-    )
-    delegated_run.inputs.discovered_attribute_types.clear()
     delegated_run.parent_state_id = agent_state.execution_id
     delegated_run.message_cursor = agent_state.message_cursor
     agent_state.substates[delegated_run.execution_id] = delegated_run
@@ -207,7 +212,7 @@ def execute_agent_tool(
                     delegated_run, include_agents=False, query=delegated_run.inputs.task,
                     allowed_tool_names=delegated_run.agent_profile.tool_names,
                 )
-            completed = agent_registry.get(delegated.agent_profile)(delegated_run)
+            completed = agent_registry.get(profile)(delegated_run)
         except AgentStatePersistenceError:
             raise
         except Exception as exc:
@@ -219,10 +224,7 @@ def execute_agent_tool(
                 agent_name=agent_name, state=delegated_run, error=str(exc),
             )
     agent_state.substates[completed.execution_id] = completed
-    completed.finish_execution(failed=(
-        completed.result.answer_status == AnswerStatus.FAILED
-        or completed.result.execution_status == ExecutionStatus.FAILED
-    ))
+    completed.finish_execution()
     return _agent_completion_result(
         agent_name=agent_name,
         state=completed,
@@ -306,7 +308,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
     allowed = set(agent_state.agent_profile.tool_names)
-    allowed.update((agent_state.available_agent_states or {}).keys())
+    allowed.update(tool.name for tool in available_agent_tools(agent_state))
     prior_results = _tool_results_by_local_step_id(agent_state)
     pending: list[tuple[PlanStep, dict[str, Any], str]] = []
     batch_counts: dict[str, int] = {}

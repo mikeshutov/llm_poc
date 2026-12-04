@@ -154,8 +154,6 @@ def test_delegation_resolves_parent_refs_and_projects_child_refs_independently(
     parent = checkpoint_state_factory(profile=TOP_LEVEL_PROFILE)
     first_id, selected_id = str(uuid4()), str(uuid4())
     project_evidence_refs({"evidence_ids": [first_id, selected_id]}, parent.evidence_refs)
-    template = agent_state_factory(profile=DELEGATE_PROFILE, execution_context=parent.execution_context)
-    parent.available_agent_states = {"delegate": template}
     children = []
 
     def child_runner(child):
@@ -185,7 +183,7 @@ def test_delegation_resolves_parent_refs_and_projects_child_refs_independently(
     assert "Supporting finding [ev_2]" in projected["checkpoints"]
     assert parent.evidence_refs == {"ev_1": first_id, "ev_2": selected_id}
     assert children[0].evidence_refs is not parent.evidence_refs
-    assert template.evidence_refs == {}
+    assert parent.substates == {children[0].execution_id: children[0]}
 
 
 def test_evaluator_resolves_local_selections_to_uuid_results(agent_state_factory, evidence_factory):

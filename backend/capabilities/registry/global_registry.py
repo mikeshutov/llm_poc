@@ -7,6 +7,7 @@ from time import monotonic, sleep
 from typing import Any
 
 from langchain_core.tools import StructuredTool
+from pydantic import Field
 
 from common.http import HttpClientError
 from common.logging import record_node_log
@@ -47,6 +48,12 @@ class DisallowedToolError(ToolRegistryError):
     pass
 
 
+class AgentTool(StructuredTool):
+    """A registered executable whose implementation dispatches an agent profile."""
+
+    agent_profile: AgentProfile = Field(exclude=True)
+
+
 def build_agent_tool(profile):
     """Build the registry tool whose implementation runs one agent."""
     def invoke_agent(**kwargs):
@@ -59,11 +66,12 @@ def build_agent_tool(profile):
 
         return execute_agent_tool(agent_state, profile.name, kwargs)
 
-    return StructuredTool.from_function(
+    return AgentTool.from_function(
         func=invoke_agent,
         name=profile.name,
         description=profile.description,
         args_schema=profile.delegation_args_schema,
+        agent_profile=profile,
         metadata={"agent_name": profile.name, "can_run_concurrently": profile.can_run_concurrently},
     )
 
@@ -115,6 +123,13 @@ class ToolRegistry:
         if tool is None:
             raise UnknownToolError(f"Unknown tool '{name}'.")
         return tool
+
+    def list_tools(self, *, user_id: str | None = None) -> list[Any]:
+        registered = self._tools.copy()
+        visible = {name: tool for (owner, name), tool in registered.items() if owner is None}
+        visible.update({name: tool for (owner, name), tool in registered.items()
+                        if user_id is not None and owner == user_id})
+        return list(visible.values())
 
     def _acquire_rate_limit_slot(self, tool: Any) -> None:
         rate_limit_key = getattr(tool, "rate_limit_key", None)
@@ -307,14 +322,9 @@ def register_agent_tools(profiles, *, user_id: str | None = None) -> None:
             key = (owner, profile.name)
             existing = GLOBAL_TOOL_REGISTRY._tools.get(key)
             if existing is not None:
-                metadata = getattr(existing, "metadata", None) or {}
-                if metadata.get("agent_name") != profile.name:
+                if not isinstance(existing, AgentTool):
                     raise ToolRegistryError(f"Tool '{profile.name}' is already registered as a function.")
-                if owner is None or (
-                    existing.description == profile.description
-                    and existing.args_schema is profile.delegation_args_schema
-                    and metadata.get("can_run_concurrently", False) == profile.can_run_concurrently
-                ):
+                if existing.agent_profile == profile:
                     continue
             GLOBAL_TOOL_REGISTRY.register(build_agent_tool(profile), user_id=owner, replace=existing is not None)
 
@@ -328,15 +338,15 @@ def available_agent_tools(state) -> list:
     discovered = None if capabilities is None else {agent.agent for agent in capabilities.agents}
     defaults = state.agent_profile.default_available_agent_names
     tools = []
-    for name, target in (state.available_agent_states or {}).items():
-        if name == state.agent_profile.name or not target.agent_profile.delegatable:
+    for tool in GLOBAL_TOOL_REGISTRY.list_tools(user_id=state.execution_context.user_profile.user_id):
+        if not isinstance(tool, AgentTool):
+            continue
+        name = tool.name
+        if name == state.agent_profile.name or not tool.agent_profile.delegatable:
             continue
         if discovered is not None and name not in discovered and name not in defaults:
             continue
-        try:
-            tools.append(GLOBAL_TOOL_REGISTRY.get(name, user_id=state.execution_context.user_profile.user_id))
-        except UnknownToolError:
-            continue
+        tools.append(tool)
     return tools
 
 
@@ -348,6 +358,7 @@ def call_tool(name: str, tool_input: Any = None, allowed_tool_names: set[str] | 
 
 
 __all__ = [
+    "AgentTool",
     "DisallowedToolError",
     "GLOBAL_TOOL_REGISTRY",
     "REGISTERED_AGENTS",

@@ -535,47 +535,26 @@ class ConversationRepository:
     ) -> list[ConversationRoundtrip]:
         with self._conn.cursor(row_factory=dict_row) as cur:
             order_direction = "DESC" if newest_first else "ASC"
-            if after_message_index is None:
-                cur.execute(
-                    f"""
-                    SELECT
-                        rt.id,
-                        rt.conversation_id,
-                        rt.message_index,
-                        rt.status,
-                        rt.roundtrip_summary,
-                        rt.roundtrip_summary_embedding,
-                        rt.created_at,
-                        rt.metadata
-                    FROM conversation_roundtrip rt
-                    WHERE rt.conversation_id = %s
-                      AND rt.status = %s
-                    ORDER BY rt.message_index {order_direction}
-                    LIMIT %s
-                    """,
-                    (conversation_id, ConversationRoundtripStatus.COMPLETED.value, limit),
-                )
-            else:
-                cur.execute(
-                    f"""
-                    SELECT
-                        rt.id,
-                        rt.conversation_id,
-                        rt.message_index,
-                        rt.status,
-                        rt.roundtrip_summary,
-                        rt.roundtrip_summary_embedding,
-                        rt.created_at,
-                        rt.metadata
-                    FROM conversation_roundtrip rt
-                    WHERE rt.conversation_id = %s
-                      AND rt.message_index > %s
-                      AND rt.status = %s
-                    ORDER BY rt.message_index {order_direction}
-                    LIMIT %s
-                    """,
-                    (conversation_id, after_message_index, ConversationRoundtripStatus.COMPLETED.value, limit),
-                )
+            index_filter = ""
+            params: list[Any] = [conversation_id]
+            if after_message_index is not None:
+                index_filter = "AND rt.message_index > %s"
+                params.append(after_message_index)
+            params.extend([ConversationRoundtripStatus.COMPLETED.value, limit])
+            cur.execute(
+                f"""
+                SELECT rt.id, rt.conversation_id, rt.message_index, rt.status,
+                       rt.roundtrip_summary, rt.roundtrip_summary_embedding,
+                       rt.created_at, rt.metadata
+                FROM conversation_roundtrip rt
+                WHERE rt.conversation_id = %s
+                  {index_filter}
+                  AND rt.status = %s
+                ORDER BY rt.message_index {order_direction}
+                LIMIT %s
+                """,
+                params,
+            )
             rows = cur.fetchall()
             roundtrips = [self._hydrate_roundtrip(r) for r in rows]
             if newest_first:

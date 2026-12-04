@@ -17,7 +17,7 @@ from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
 from agent_runtime.models.synthesized_result import SynthesisResult
 from .agent_execution_context import AgentExecutionContext
-from .agent_result import AgentResult
+from .agent_result import AgentResult, AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
 from capabilities.registry.repository import message_repository
@@ -38,7 +38,6 @@ class AgentState:
     progress_message: str = PROGRESS_MESSAGES[ProgressPhase.PREPARING]
     revision: int = UNSAVED_REVISION
     inputs: AgentInputs = field(default_factory=AgentInputs)
-    available_agent_states: dict[str, "AgentState"] | None = None
     direct_tool_results: list[ToolResult] = field(default_factory=list)
     executed_request_signatures: list[str] = field(default_factory=list)
     evidence_refs: dict[str, str] = field(default_factory=dict)
@@ -121,6 +120,10 @@ class AgentState:
             self.save_state()
 
     def finish_execution(self, *, failed: bool = False) -> None:
+        failed = (
+            failed or self.result.answer_status == AnswerStatus.FAILED
+            or self.result.execution_status == ExecutionStatus.FAILED
+        )
         self.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
         self.update_progress(ProgressPhase.FAILED if failed else ProgressPhase.COMPLETED)
 

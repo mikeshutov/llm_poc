@@ -1,6 +1,8 @@
 import os
+from copy import deepcopy
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
 import psycopg
@@ -9,9 +11,69 @@ from psycopg import sql
 from psycopg.rows import dict_row
 
 from agent_runtime.persistence.repository import AgentStateRepository
+from agent_runtime.persistence.errors import AgentStateRevisionConflict
 from agent_runtime.persistence.snapshot import ExecutionSnapshot
+from agent_runtime.models.agent_state import AgentState
+from agent_runtime.models.agent_lifecycle import UNSAVED_REVISION
+from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register_agent_tools
 from common.config import ROLE_TOOL, ROLE_USER
 from conversation.models.conversation_models import ConversationMessageKind, ConversationMessageVisibility
+
+
+@pytest.fixture
+def execution_state_factory(agent_state_factory, execution_context_factory):
+    """Build a real execution, optionally attaching it to an immediate parent."""
+    def create(*, parent=None, revision=UNSAVED_REVISION, message_cursor=None, **kwargs):
+        if "execution_context" not in kwargs:
+            kwargs["execution_context"] = (
+                deepcopy(parent.execution_context) if parent is not None else execution_context_factory(
+                    conversation_id=str(uuid4()), roundtrip_id=uuid4(),
+                )
+            )
+        state = agent_state_factory(**kwargs)
+        state.revision = revision
+        if parent is not None:
+            state.parent_state_id = parent.execution_id
+            state.message_cursor = parent.message_cursor
+            parent.substates[state.execution_id] = state
+        if message_cursor is not None:
+            state.message_cursor = message_cursor
+        return state
+    return create
+
+
+@pytest.fixture
+def record_agent_saves(monkeypatch, agent_state_row_factory):
+    """Record detached snapshots and enforce revisions without touching a database."""
+    def create(*, error=None):
+        records = []
+        revisions = {}
+        lock = Lock()
+
+        def save(state):
+            with lock:
+                if error is not None:
+                    raise error
+                expected = revisions.get(state.execution_id, state.revision)
+                if state.revision != expected:
+                    raise AgentStateRevisionConflict("Stale test execution revision")
+                record = agent_state_row_factory(state, revision=state.revision + 1)
+                state.revision = record["revision"]
+                revisions[state.execution_id] = state.revision
+                records.append(record)
+
+        monkeypatch.setattr(AgentState, "save_state", save)
+        return records
+    return create
+
+
+@pytest.fixture
+def restore_agent_snapshot():
+    def restore(snapshot, *, resolve_tool=GLOBAL_TOOL_REGISTRY.get):
+        return ExecutionSnapshot.model_validate(snapshot).restore(
+            AgentState, resolve_tool=resolve_tool, llm=object(), register_profiles=register_agent_tools,
+        )
+    return restore
 
 
 @pytest.fixture

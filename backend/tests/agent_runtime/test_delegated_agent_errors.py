@@ -17,7 +17,6 @@ def test_agent_errors_return_failed_outcomes(
         name="delegate", execution_strategy=AgentExecutionStrategy.REACT,
     )
     parent = delegated_agent_state_factory(child_profile=profile)
-    template = parent.available_agent_states["delegate"]
 
     def fail(*args, **kwargs):
         active = current_agent_state.get()
@@ -39,7 +38,8 @@ def test_agent_errors_return_failed_outcomes(
     assert result.status == "error"
     assert result.state.status == ToolOutcomeStatus.FAILED
     assert result.state.reason == f"{phase} failed"
-    assert template.result.answer_status.value == "pending"
+    assert len(parent.substates) == 1
+    assert parent.result.answer_status.value == "pending"
 
 
 def test_executor_persists_failed_delegation_as_a_failed_agent_outcome(

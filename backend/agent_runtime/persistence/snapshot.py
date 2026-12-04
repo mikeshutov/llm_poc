@@ -87,7 +87,7 @@ class ExecutionSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = EXECUTION_SNAPSHOT_VERSION
     profile: ProfileSnapshot
-    available_profiles: dict[str, ProfileSnapshot] = Field(default_factory=dict)
+    agent_tools: dict[str, ProfileSnapshot] = Field(default_factory=dict)
     inputs: AgentInputs
     execution_context: AgentExecutionContext
     node_states: AgentNodeStates
@@ -102,10 +102,20 @@ class ExecutionSnapshot(BaseModel):
 
     @classmethod
     def capture(cls, state: AgentState) -> dict[str, Any]:
+        # Import here to avoid the registry -> discovery -> AgentState cycle.
+        from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, AgentTool, available_agent_tools
+
+        agent_tools = {tool.name: tool for tool in available_agent_tools(state)}
+        for tool in state.agent_profile.tools_by_name.values():
+            target = (getattr(tool, "metadata", None) or {}).get("agent_name")
+            if target:
+                registered = GLOBAL_TOOL_REGISTRY.get(target, user_id=state.execution_context.user_profile.user_id)
+                if not isinstance(registered, AgentTool):
+                    raise ValueError(f"Registered executable {target!r} is not an agent tool")
+                agent_tools[target] = registered
         snapshot = cls(
             profile=ProfileSnapshot.capture(state.agent_profile),
-            available_profiles={name: ProfileSnapshot.capture(template.agent_profile)
-                                for name, template in (state.available_agent_states or {}).items()},
+            agent_tools={name: ProfileSnapshot.capture(tool.agent_profile) for name, tool in agent_tools.items()},
             inputs=state.inputs, execution_context=state.execution_context,
             node_states=state.node_states, result=state.result, reasoner_result=state.reasoner_result,
             history=messages_to_dict(state.reasoner_message_history), checkpoints=state.checkpoints,
@@ -127,6 +137,9 @@ class ExecutionSnapshot(BaseModel):
         snapshot = self.model_copy(deep=True)
         if register_profiles is not None:
             resolve_tool = partial(resolve_tool, user_id=snapshot.execution_context.user_profile.user_id)
+        restored_agents = [configuration.restore(resolve_tool) for configuration in snapshot.agent_tools.values()]
+        if register_profiles is not None:
+            register_profiles(restored_agents, user_id=snapshot.execution_context.user_profile.user_id)
         profile = snapshot.profile.restore(resolve_tool)
         state = state_type.new(agent_profile=profile, inputs=snapshot.inputs,
                                execution_context=snapshot.execution_context, llm=llm)
@@ -139,19 +152,6 @@ class ExecutionSnapshot(BaseModel):
         state.evidence_refs = snapshot.evidence_refs
         state.executed_request_signatures = snapshot.executed_request_signatures
         state.direct_tool_results = [ToolResult.model_validate(result) for result in snapshot.direct_tool_results]
-        state.available_agent_states = {
-            name: state_type.new(agent_profile=configuration.restore(resolve_tool),
-                                 inputs=AgentInputs.new(request_task=snapshot.inputs.request_task),
-                                 execution_context=TypeAdapter(AgentExecutionContext).validate_python(
-                                     TypeAdapter(AgentExecutionContext).dump_python(snapshot.execution_context)),
-                                 llm=llm)
-            for name, configuration in snapshot.available_profiles.items()
-        }
-        if register_profiles is not None:
-            register_profiles(
-                [template.agent_profile for template in state.available_agent_states.values()],
-                user_id=snapshot.execution_context.user_profile.user_id,
-            )
         for name in snapshot.inputs.tool_names:
             resolve_tool(name)
         if snapshot.inputs.discovered_capabilities is not None:

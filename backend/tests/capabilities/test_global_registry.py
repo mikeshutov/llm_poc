@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 import threading
 import time
 from unittest.mock import patch
@@ -11,7 +12,9 @@ from agent_runtime.context import bind_agent_context
 from capabilities.registry import global_registry
 from common.http import HttpClientError
 from requests.exceptions import Timeout
-from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, ToolRegistry, ToolRegistryError, UnknownToolError, register_default_tools
+from capabilities.registry.global_registry import (
+    register_agent_tools, GLOBAL_TOOL_REGISTRY, ToolRegistry, ToolRegistryError, UnknownToolError, register_default_tools,
+)
 from common.cache.policy import ToolCachePolicy
 from capabilities.registry.models import RateLimitPolicy, Tool
 from capabilities.retry.policy import RetryPolicy
@@ -89,10 +92,6 @@ def test_agent_availability_initializes_a_fresh_registry(
     monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", registry)
     monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
-    parent.available_agent_states = {
-        profile.name: agent_state_factory(profile=profile)
-        for profile in global_registry.REGISTERED_AGENTS
-    }
 
     tools = global_registry.available_agent_tools(parent)
 
@@ -103,15 +102,46 @@ def test_agent_availability_initializes_a_fresh_registry(
     assert registry.get("document_writing") in tools
 
 
+def test_registration_and_discovery_do_not_create_executions(
+    monkeypatch, main_state_factory, agent_state_factory, agent_profile_factory,
+):
+    parent = agent_state_factory()
+    profile = agent_profile_factory(name="helper")
+
+    def unexpected_execution(*args, **kwargs):
+        pytest.fail("Registering or exposing a tool must not create an execution")
+
+    monkeypatch.setattr(type(parent), "new", unexpected_execution)
+    main = main_state_factory(agent_profiles=[profile])
+    registered = GLOBAL_TOOL_REGISTRY.get(profile.name)
+
+    assert isinstance(registered, global_registry.AgentTool)
+    assert registered.agent_profile is profile
+    assert "agent_profile" not in registered.model_dump()
+    assert registered in global_registry.available_agent_tools(parent)
+    assert main.main_agent_state is None
+    assert parent.substates == {}
+
+
+def test_agent_availability_uses_only_the_current_users_registered_tools(
+    agent_state_factory, user_agent_profile_factory, tool_factory,
+):
+    global_registry.register_agent_tools([user_agent_profile_factory(name="alice_helper")], user_id="alice")
+    global_registry.register_agent_tools([user_agent_profile_factory(name="bob_helper")], user_id="bob")
+    GLOBAL_TOOL_REGISTRY.register(tool_factory("ordinary_function", lambda args: None))
+
+    visible = {tool.name for tool in global_registry.available_agent_tools(agent_state_factory(user_id="alice"))}
+
+    assert "alice_helper" in visible
+    assert "bob_helper" not in visible
+    assert "ordinary_function" not in visible
+
+
 def test_existing_agent_facade_works_after_registry_reinitialization(
     agent_state_factory, agent_profile_factory, monkeypatch,
 ):
     facade = global_registry.GLOBAL_TOOL_REGISTRY.get("delegate")
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
-    parent.available_agent_states = {
-        profile.name: agent_state_factory(profile=profile)
-        for profile in global_registry.REGISTERED_AGENTS
-    }
     monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", ToolRegistry())
     monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: lambda state: state)
@@ -405,10 +435,6 @@ def test_agent_availability_initializes_a_fresh_registry(
     monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", registry)
     monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
-    parent.available_agent_states = {
-        profile.name: agent_state_factory(profile=profile)
-        for profile in global_registry.REGISTERED_AGENTS
-    }
 
     tools = global_registry.available_agent_tools(parent)
 
@@ -424,10 +450,6 @@ def test_existing_agent_facade_works_after_registry_reinitialization(
 ):
     facade = global_registry.GLOBAL_TOOL_REGISTRY.get("delegate")
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
-    parent.available_agent_states = {
-        profile.name: agent_state_factory(profile=profile)
-        for profile in global_registry.REGISTERED_AGENTS
-    }
     monkeypatch.setattr(global_registry, "GLOBAL_TOOL_REGISTRY", ToolRegistry())
     monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: lambda state: state)

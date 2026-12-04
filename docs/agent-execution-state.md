@@ -10,9 +10,11 @@ are recreated from the saved profile and conversation model settings.
 `load_main_state(roundtrip_id, **load_options)` loads its tree using the same
 options as repository `load`. Conversation code only needs the root reference.
 
-Each child has a fresh execution ID and its immediate parent's ID. Available
-agent states remain delegation templates; they are saved as profile configurations,
-not as executed children. Saving a parent never writes its children's snapshots.
+Each child has a fresh execution ID and its immediate parent's ID. Agents are
+registered tools, not prebuilt states. Dispatch creates a child execution from
+the registered tool's profile; `substates` contains only actual executions.
+Snapshots preserve agent-tool configurations so they can be registered on reload.
+Saving a parent never writes its children's snapshots.
 
 Real requests save their root before discovery. Reasoning, planning, evaluation,
 tool phases, successful checkpoints, and terminal outcomes save state. Parallel

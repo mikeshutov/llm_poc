@@ -8,7 +8,7 @@ from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.state_enrichment import enrich_state
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
-from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, build_agent_tool
+from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY
 
 
 def test_initial_enrichment_discovers_against_the_request_agent(
@@ -38,8 +38,7 @@ def test_initial_enrichment_discovers_against_the_request_agent(
 
     assert seen == [state.main_agent_state]
     assert state.discovered_capabilities.agents[0].agent == helper.name
-    assert helper.name in state.agent_states
-    assert state.main_agent_state.available_agent_states is state.agent_states
+    assert state.main_agent_state.substates == {}
     assert state.main_agent_state.inputs.discovered_capabilities is state.discovered_capabilities
     assert GLOBAL_TOOL_REGISTRY.get(helper.name).name == helper.name
 
@@ -49,12 +48,11 @@ def test_only_react_delegates_discover_before_the_runner(
     monkeypatch, agent_state_factory, agent_profile_factory, strategy,
 ):
     parent = agent_state_factory()
-    child = agent_state_factory(profile=agent_profile_factory(
+    profile = agent_profile_factory(
         name="helper", execution_strategy=strategy, can_delegate_agents=False,
-    ))
-    child.inputs.discovered_attribute_types = ["food.preference"]
-    parent.available_agent_states = {child.agent_profile.name: child}
-    GLOBAL_TOOL_REGISTRY.register(build_agent_tool(child.agent_profile))
+    )
+    parent.inputs.discovered_attribute_types = ["food.preference"]
+    register_agent_tools([profile])
     events = []
     capabilities = CapabilityDiscoveryResult(tools=[AvailableTool(name="math_calculate")])
 
@@ -68,9 +66,10 @@ def test_only_react_delegates_discover_before_the_runner(
 
     def run(active):
         assert current_agent_state.get() is active
-        assert active is not child
+        assert active is not parent
+        assert active.agent_profile is profile
         assert active.inputs.discovered_attribute_types == []
-        assert active.available_agent_states is None
+        assert active.substates == {}
         if strategy == AgentExecutionStrategy.REACT:
             assert active.inputs.discovered_capabilities is capabilities
         events.append("run")
@@ -83,5 +82,5 @@ def test_only_react_delegates_discover_before_the_runner(
 
     assert events == (["discover", "run"] if strategy == AgentExecutionStrategy.REACT else ["run"])
     assert result.tool_name == "helper"
-    assert child.inputs.discovered_attribute_types == ["food.preference"]
+    assert parent.inputs.discovered_attribute_types == ["food.preference"]
     assert current_agent_state.get() is None

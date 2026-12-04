@@ -44,20 +44,17 @@ def test_concurrent_appends_and_newer_user_in_same_roundtrip(execution_test_data
 
 
 def test_state_ownership_independent_saves_and_deletion_cascade(
-    execution_test_database, agent_state_factory, execution_context_factory,
+    execution_test_database, execution_state_factory, execution_context_factory,
 ):
     connection, _, conversation_id, turns = execution_test_database
     repository = AgentStateRepository(connection)
     context = execution_context_factory(conversation_id=str(conversation_id), roundtrip_id=turns[0])
-    root = agent_state_factory(execution_context=context)
+    root = execution_state_factory(execution_context=context)
     repository.save(root)
-    child = agent_state_factory(execution_context=context)
-    child.parent_state_id = root.execution_id
+    child = execution_state_factory(parent=root)
     repository.save(child)
-    grandchild = agent_state_factory(execution_context=context)
-    grandchild.parent_state_id = child.execution_id
+    grandchild = execution_state_factory(parent=child)
     repository.save(grandchild)
-    root.substates[child.execution_id] = child
     child.inputs.task = "Not saved"
     repository.save(root)
     stored = connection.execute("SELECT * FROM agent_state WHERE id = %s", (child.execution_id,)).fetchone()
@@ -65,14 +62,14 @@ def test_state_ownership_independent_saves_and_deletion_cascade(
     assert stored["snapshot"]["inputs"]["task"] != child.inputs.task
     assert repository.get_main_state_id(turns[0]) == root.execution_id
     with pytest.raises(AgentStatePersistenceError):
-        repository.save(agent_state_factory(execution_context=context))
+        repository.save(execution_state_factory(execution_context=context))
     connection.execute("DELETE FROM conversation_roundtrip WHERE id = %s", (turns[0],))
     assert connection.execute("SELECT COUNT(*) AS count FROM agent_state").fetchone()["count"] == 0
 
 
-def test_concurrent_stale_revision_is_rejected(execution_test_database, agent_state_factory, execution_context_factory):
+def test_concurrent_stale_revision_is_rejected(execution_test_database, execution_state_factory, execution_context_factory):
     connection, connect, conversation_id, turns = execution_test_database
-    state = agent_state_factory(execution_context=execution_context_factory(
+    state = execution_state_factory(execution_context=execution_context_factory(
         conversation_id=str(conversation_id), roundtrip_id=turns[0]))
     AgentStateRepository(connection).save(state)
     writers = [replace(state), replace(state)]

@@ -15,8 +15,6 @@ def test_agent_tool_receives_explicit_task_and_normalizes_evidence(
     agent_state_factory,
 ) -> None:
     parent = agent_state_factory(profile=agent_profile_factory(name="parent", scope="main_agent"))
-    child = agent_state_factory(profile=DOCUMENT_WRITING_PROFILE)
-    parent.available_agent_states = {"document_writing": child}
     seen = []
 
     def run_child(state):
@@ -34,7 +32,7 @@ def test_agent_tool_receives_explicit_task_and_normalizes_evidence(
     result = parent.direct_tool_results[0]
     assert seen[0].inputs.task == "Create a document."
     assert seen[0].inputs.evidence_ids == ["ev-1", "ev-2"]
-    assert child.inputs.task == ""
+    assert parent.substates == {seen[0].execution_id: seen[0]}
     assert not result.result.get("error")
 
 
@@ -57,7 +55,7 @@ def test_agent_delegation_tool_accepts_evidence_ids() -> None:
     assert parsed.evidence_ids == ["evidence-1", "evidence-1", "  evidence-2  "]
 
 
-def test_delegated_agent_states_honor_delegation_policy(agent_profile_factory, agent_state_factory) -> None:
+def test_registered_agent_tools_honor_delegation_policy(agent_profile_factory, agent_state_factory) -> None:
     parent = agent_state_factory(
         profile=agent_profile_factory(
             name="coordinator",
@@ -65,26 +63,16 @@ def test_delegated_agent_states_honor_delegation_policy(agent_profile_factory, a
             default_available_agent_names={"default_agent"},
         ),
     )
-    default_agent = agent_state_factory(
-        profile=agent_profile_factory(name="default_agent", scope="main_agent"),
-    )
-    undiscovered_agent = agent_state_factory(
-        profile=agent_profile_factory(name="undiscovered_agent", scope="main_agent"),
-    )
-    blocked_agent = agent_state_factory(
-        profile=agent_profile_factory(name="blocked_agent", scope="main_agent", delegatable=False),
-    )
-    parent.available_agent_states = {
-        "coordinator": parent,
-        "default_agent": default_agent,
-        "undiscovered_agent": undiscovered_agent,
-        "blocked_agent": blocked_agent,
-    }
+    register_agent_tools([
+        parent.agent_profile,
+        agent_profile_factory(name="default_agent"),
+        agent_profile_factory(name="undiscovered_agent"),
+        agent_profile_factory(name="blocked_agent", delegatable=False),
+    ])
     parent.inputs.discovered_capabilities = CapabilityDiscoveryResult(
         agents=[AvailableAgent(agent="default_agent")]
     )
 
-    register_agent_tools([default_agent.agent_profile])
     visible = available_agent_tools(parent)
 
     assert [tool.name for tool in visible] == ["default_agent"]
@@ -101,11 +89,7 @@ def test_non_delegating_agent_exposes_no_delegation_targets(
             can_delegate_agents=False,
         ),
     )
-    parent.available_agent_states = {
-        "other": agent_state_factory(
-            profile=agent_profile_factory(name="other", scope="main_agent"),
-        )
-    }
+    register_agent_tools([agent_profile_factory(name="other", scope="main_agent")])
 
     assert available_agent_tools(parent) == []
 
@@ -119,7 +103,6 @@ def test_delegated_agent_execution_rejects_self_delegation(
     parent = agent_state_factory(
         profile=agent_profile_factory(name="coordinator", scope="main_agent"),
     )
-    parent.available_agent_states = {"coordinator": parent}
     step = plan_step_factory(
         id="E1",
         tool="coordinator",
@@ -133,4 +116,4 @@ def test_delegated_agent_execution_rejects_self_delegation(
     result = parent.direct_tool_results[0]
 
     assert result.result["status"] == "rejected"
-    assert "cannot delegate to itself" in result.result["error"]
+    assert "not allowed" in result.result["error"]

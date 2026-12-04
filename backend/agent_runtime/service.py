@@ -73,7 +73,6 @@ def run_request_orchestrator_for_query(
     )
 
     execution_state = initialize_request_agent_state(main_state)
-    execution_state.available_agent_states = main_state.agent_states
     execution_state.message_cursor = repo.get_triggering_message_index(roundtrip.id)
     execution_state.save_state()
     orchestrator_result = run_agent(main_state)

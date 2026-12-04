@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 
 from conversation.models.conversation_models import ConversationContext
@@ -11,64 +11,31 @@ from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from retrieval.evidence import EvidenceView, ToolResult
 
 
-def test_main_state_gathers_typed_child_results_without_rebasing_ids(main_state_factory) -> None:
-    user_profile = UserProfile()
-    main_state = main_state_factory(
-        task="Combine child evidence.",
-        execution_context=AgentExecutionContext.new(
-            conversation_context=ConversationContext(),
-            user_profile=user_profile,
-        ),
-        llm=object(),
-        agent_profiles=[
-            build_profile_management_profile(user_profile),
-            TOP_LEVEL_PROFILE,
-        ],
+def test_main_state_gathers_executed_results_without_rebasing_ids(
+    main_state_factory, execution_state_factory, evidence_factory,
+) -> None:
+    main = main_state_factory(agent_profiles=[TOP_LEVEL_PROFILE])
+    assert main.gather_tool_results() == []
+    root = execution_state_factory(profile=TOP_LEVEL_PROFILE)
+    child = execution_state_factory(parent=root, profile=build_profile_management_profile())
+    main.main_agent_state = root
+    evidence = evidence_factory()
+    selected_id = UUID(evidence.id)
+    child.direct_tool_results = [ToolResult(evidence=[evidence])]
+    handoff = ToolResult(
+        tool_call_id=uuid4(), plan_step_id=uuid4(), tool_name="user_management",
+        result={"relevant_evidence": [{"evidence_id": evidence.id, "relevance": "Verified preference"}]},
     )
-
-    profile_state = main_state.agent_states["profile_management"]
-    profile_step_id = uuid4()
-    profile_result = ToolResult(
-        plan_step_id=profile_step_id,
-        tool_name="get_current_weather",
-        evidence=[
-            EvidenceView(
-                summary="21.2 C in Toronto.",
-                source="get_current_weather",
-        type="weather",
-        data={
-            "item_id": "Toronto",
-            "title": "Weather Result",
-        })
-        ],
-    )
-    profile_state.gather_tool_results = lambda: [profile_result]
-    profile_state.result = profile_state.result.copy(relevant_evidence_ids=[uuid4()])
-
-    main_agent_state = main_state.agent_states[TOP_LEVEL_PROFILE.name]
-    main_step_id = uuid4()
     main_result = ToolResult(
-        plan_step_id=main_step_id,
-        tool_name="generic_web_search",
-        evidence=[
-            EvidenceView(
-                summary="Popular ramen shop.",
-                source="generic_web_search",
-        type="web_search_results",
-        data={
-            "item_id": "ramen-1",
-            "title": "Ramen Result",
-        })
-        ],
+        tool_call_id=uuid4(), plan_step_id=uuid4(), tool_name="generic_web_search",
+        evidence=[evidence],
     )
-    main_agent_state.gather_tool_results = lambda: [main_result]
-    main_agent_state.result = main_agent_state.result.copy(relevant_evidence_ids=[uuid4()])
+    root.direct_tool_results = [handoff, main_result]
+    root.result = root.result.copy(relevant_evidence_ids=[selected_id])
 
-    tool_results = main_state.gather_tool_results()
-    relevant_evidence_ids = main_state.gather_relevant_evidence_ids()
-
-    assert [tool_result.plan_step_id for tool_result in tool_results] == [profile_step_id, main_step_id]
-    assert len(relevant_evidence_ids) == 2
+    assert main.gather_tool_results() == [handoff, main_result]
+    assert main.gather_relevant_evidence_ids() == [selected_id]
+    assert main.gather_tool_results()[1].evidence[0].id == evidence.id
 
 
 def test_main_state_gathers_top_level_main_agent_results(main_state_factory, agent_state_factory) -> None:

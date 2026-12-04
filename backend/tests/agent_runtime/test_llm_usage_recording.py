@@ -405,7 +405,8 @@ def test_run_synthesis_filters_to_relevant_evidence_ids_when_available(
         ),
         agent_profiles=_agent_profiles_for(UserProfile()),
     )
-    main_agent_state = state.agent_states['request_orchestrator']
+    main_agent_state = agent_state_factory(profile=TOP_LEVEL_PROFILE, execution_context=state.execution_context)
+    state.main_agent_state = main_agent_state
     set_plan_results(
         main_agent_state,
         plan=plan_factory(steps=[
@@ -484,8 +485,9 @@ def test_run_synthesis_uses_all_fed_evidence_when_citations_are_missing(
         ),
         agent_profiles=_agent_profiles_for(UserProfile()),
     )
+    state.main_agent_state = agent_state_factory(profile=TOP_LEVEL_PROFILE, execution_context=state.execution_context)
     set_plan_results(
-        state.agent_states['request_orchestrator'],
+        state.main_agent_state,
         plan=plan_factory(steps=[
             plan_step_factory(id='E1', plan='Search', tool='generic_web_search', args={}),
         ]),

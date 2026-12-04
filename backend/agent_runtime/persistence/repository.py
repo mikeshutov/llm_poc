@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from uuid import UUID
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -22,15 +23,17 @@ class AgentStateRepository:
     def __init__(self, connection: Connection | None = None):
         self._connection = connection
 
+    def _connection_scope(self):
+        """Close connections we create, but leave injected connections to their owner."""
+        return nullcontext(self._connection) if self._connection is not None else get_connection()
+
     def save(self, state: AgentState) -> None:
-        connection = None
         try:
             snapshot = ExecutionSnapshot.capture(state)
             roundtrip_id = state.execution_context.roundtrip_id if state.parent_state_id is None else None
             if (roundtrip_id is None) == (state.parent_state_id is None):
                 raise ValueError("An execution requires exactly one of roundtrip or parent ownership")
-            connection = self._connection or get_connection()
-            with connection.cursor(row_factory=dict_row) as cursor:
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 values = (str(state.agent_name), state.status.value, state.message_cursor, state.progress_phase.value,
                           state.progress_message, Jsonb(snapshot))
                 if state.revision == UNSAVED_REVISION:
@@ -61,18 +64,13 @@ class AgentStateRepository:
             raise
         except Exception as exc:
             raise AgentStatePersistenceError(f"Could not save execution {state.execution_id}") from exc
-        finally:
-            if connection is not None and self._connection is None:
-                connection.close()
 
     def load(
         self, execution_id: UUID, *, state_type: type[AgentState], resolve_tool: Callable[..., Any],
         llm: Any | None = None, register_profiles: Callable[..., None] | None = None,
     ) -> AgentState:
-        connection = None
         try:
-            connection = self._connection or get_connection()
-            with connection.cursor(row_factory=dict_row) as cursor:
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(
                     """WITH RECURSIVE tree AS (
                          SELECT * FROM agent_state WHERE id = %s
@@ -104,23 +102,15 @@ class AgentStateRepository:
             raise
         except Exception as exc:
             raise AgentStatePersistenceError(f"Could not load execution {execution_id}") from exc
-        finally:
-            if connection is not None and self._connection is None:
-                connection.close()
 
     def get_main_state_id(self, roundtrip_id: UUID) -> UUID | None:
-        connection = None
         try:
-            connection = self._connection or get_connection()
-            with connection.cursor(row_factory=dict_row) as cursor:
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 cursor.execute("SELECT id FROM agent_state WHERE roundtrip_id = %s", (roundtrip_id,))
                 row = cursor.fetchone()
                 return row["id"] if row else None
         except Exception as exc:
             raise AgentStatePersistenceError("Could not look up main execution") from exc
-        finally:
-            if connection is not None and self._connection is None:
-                connection.close()
 
     def load_main_state(self, roundtrip_id: UUID, **load_options) -> AgentState | None:
         execution_id = self.get_main_state_id(roundtrip_id)
