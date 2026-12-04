@@ -40,6 +40,11 @@ steering, message injection, cancellation, frontend polling, and Temporal execut
 are not implemented here. Latest phase/message fields contain deterministic,
 user-safe labels rather than reasoning, arguments, or provider errors.
 
+Tool-specific labels live on registered `Tool.progress_message` definitions.
+The executor records them under `ProgressPhase.TOOLS`; tools without a label use
+the generic runtime message. Mixed concurrent batches use the runtime's gathering
+message. Lifecycle and non-tool progress remain runtime-owned.
+
 ## User question scaffolding
 
 `agent_question` stores questions separately from execution snapshots. Each row
@@ -71,6 +76,9 @@ The migration is not automatically executed by the application or unit tests.
 Then apply `backend/db/migrations/036_agent_questions.sql` through the normal
 migration process. It adds question storage and permits the waiting lifecycle
 status. No live migration is executed as part of this scaffolding.
+
+Apply `backend/db/migrations/037_tool_owned_progress.sql` next. It maps previously
+stored tool-specific phases to `tools` without changing their progress messages.
 
 Optional PostgreSQL integration tests live in
 `backend/tests/integration/test_agent_state_database.py` and

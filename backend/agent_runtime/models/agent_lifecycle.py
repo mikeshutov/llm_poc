@@ -17,9 +17,6 @@ class ProgressPhase(StrEnum):
     EVALUATING = "evaluating"
     TOOLS = "tools"
     GATHERING = "gathering"
-    SEARCH = "search"
-    FETCH = "fetch"
-    CHECKPOINT = "checkpoint"
     WAITING_FOR_INPUT = "waiting_for_input"
     COMPLETED = "completed"
     FAILED = "failed"
@@ -33,9 +30,6 @@ PROGRESS_MESSAGES: dict[ProgressPhase, str] = {
     ProgressPhase.EVALUATING: "Checking the results",
     ProgressPhase.TOOLS: "Working on your request",
     ProgressPhase.GATHERING: "Gathering information",
-    ProgressPhase.SEARCH: "Searching the web",
-    ProgressPhase.FETCH: "Reading web pages",
-    ProgressPhase.CHECKPOINT: "Saving progress",
     ProgressPhase.WAITING_FOR_INPUT: "Waiting for your input",
     ProgressPhase.COMPLETED: "Request complete",
     ProgressPhase.FAILED: "Unable to complete your request",

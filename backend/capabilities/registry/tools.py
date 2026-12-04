@@ -149,10 +149,10 @@ CRYPTO_TOOLS = [
     Tool(get_crypto_historical_prices, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CRYPTO_MARKET, cache_policy=ToolCachePolicy(3600)),
 ]
 WEB_SEARCH_TOOLS = [
-    Tool(generic_web_search, can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
+    Tool(generic_web_search, progress_message="Searching the web", can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(news_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(hn_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300)),
-    Tool(web_fetch, can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
+    Tool(web_fetch, progress_message="Reading web pages", can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
 ]
 KNOWLEDGE_TOOLS = [
     Tool(wikipedia_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_KNOWLEDGE, cache_policy=ToolCachePolicy(3600)),
@@ -211,7 +211,7 @@ WORKSPACE_COMMON_TOOLS = [
     Tool(workspace_file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
     Tool(workspace_file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=1),
 ]
-CHECKPOINT_TOOLS = [Tool(add_checkpoint, version=3)]
+CHECKPOINT_TOOLS = [Tool(add_checkpoint, progress_message="Saving progress", version=3)]
 # Promotion publishes managed artifacts; keep it separate from workspace edits.
 WORKSPACE_PROMOTION_TOOLS = [
     Tool(workspace_file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=2),

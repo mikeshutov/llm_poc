@@ -148,9 +148,10 @@ def test_save_failure_prevents_operation(execution_state_factory, record_agent_s
 def test_progress_does_not_advance_cursor(execution_state_factory, record_agent_saves):
     state = execution_state_factory(revision=1, message_cursor=18)
     saves = record_agent_saves()
-    state.update_progress(ProgressPhase.SEARCH)
+    state.update_progress(ProgressPhase.TOOLS, message="Searching the web")
     assert state.message_cursor == 18
     assert len(saves) == 1
+    assert saves[0]["progress_message"] == "Searching the web"
 
 
 def test_load_tree_is_independent(execution_state_factory,

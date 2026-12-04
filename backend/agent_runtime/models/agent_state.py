@@ -113,9 +113,9 @@ class AgentState:
             register_profiles=register_agent_tools,
         )
 
-    def update_progress(self, phase: ProgressPhase) -> None:
+    def update_progress(self, phase: ProgressPhase, *, message: str | None = None) -> None:
         self.progress_phase = phase
-        self.progress_message = PROGRESS_MESSAGES[phase]
+        self.progress_message = message or PROGRESS_MESSAGES[phase]
         if self.revision:
             self.save_state()
 

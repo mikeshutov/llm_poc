@@ -38,7 +38,7 @@ from capabilities.registry.global_registry import (
 )
 from capabilities.registry.repository.message_repository import MessageToolRepository
 from capabilities.registry.constants import (
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE, TOOL_NAME_GENERIC_WEB_SEARCH, TOOL_NAME_WEB_FETCH, TOOL_NAME_ADD_CHECKPOINT,
+    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
 )
 from agent_runtime.execution.message_history import append_execution_messages
 from agent_runtime.evidence_refs import resolve_evidence_refs
@@ -341,14 +341,17 @@ def run_executor(agent_state: AgentState) -> AgentState:
             if not rejection and GLOBAL_TOOL_REGISTRY.can_run_concurrently(step.tool):
                 concurrent_steps.append((index, step, args))
             else:
-                agent_state.update_progress(_tool_progress(step.tool))
+                agent_state.update_progress(ProgressPhase.TOOLS, message=_tool_progress_message(step.tool))
                 results[index] = execute_step(
                     step, tool_results_by_step_id=prior_results, allowed_tool_names=allowed,
                     resolved_args=args, rejection_reason=rejection,
                 )
         if concurrent_steps:
-            labels = {_tool_progress(step.tool) for _, step, _ in concurrent_steps}
-            agent_state.update_progress(next(iter(labels)) if len(labels) == 1 else ProgressPhase.GATHERING)
+            labels = {_tool_progress_message(step.tool) for _, step, _ in concurrent_steps}
+            if len(labels) == 1:
+                agent_state.update_progress(ProgressPhase.TOOLS, message=next(iter(labels)))
+            else:
+                agent_state.update_progress(ProgressPhase.GATHERING)
             with ThreadPoolExecutor(max_workers=len(concurrent_steps)) as executor:
                 futures = [
                     executor.submit(
@@ -383,14 +386,12 @@ def run_executor(agent_state: AgentState) -> AgentState:
     return agent_state
 
 
-def _tool_progress(tool_name: str) -> ProgressPhase:
-    if tool_name == TOOL_NAME_GENERIC_WEB_SEARCH:
-        return ProgressPhase.SEARCH
-    if tool_name == TOOL_NAME_WEB_FETCH:
-        return ProgressPhase.FETCH
-    if tool_name == TOOL_NAME_ADD_CHECKPOINT:
-        return ProgressPhase.CHECKPOINT
-    return ProgressPhase.TOOLS
+def _tool_progress_message(tool_name: str) -> str | None:
+    try:
+        tool = GLOBAL_TOOL_REGISTRY.get(tool_name)
+    except UnknownToolError:
+        return None
+    return getattr(tool, "progress_message", None)
 
 
 def _agent_completion_result(

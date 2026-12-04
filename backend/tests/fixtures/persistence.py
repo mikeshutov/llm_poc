@@ -192,7 +192,7 @@ def execution_test_database():
                                       VALUES (%s, %s, %s, %s, %s, %s)""",
                                    (turn, sequence, kind.value, ConversationMessageVisibility.VISIBLE.value, role, content))
             migrations = Path(__file__).parents[2] / "db/migrations"
-            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql"):
+            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql", "037_tool_owned_progress.sql"):
                 connection.execute((migrations / name).read_text())
 
             @contextmanager
