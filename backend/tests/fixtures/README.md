@@ -85,6 +85,12 @@ repository into the real tool-message repository without bypassing its construct
 
 ## Scope and isolation
 
+`agent_question_factory(status=..., **overrides)` builds typed pending, answered,
+or cancelled question records. `agent_question_repository_factory(question=...,
+questions=[...])` supplies a mocked repository and cursor. `persisted_execution_tree`
+is an opt-in database fixture for a saved root, child, and grandchild; it only uses
+the explicitly configured isolated test database.
+
 All fixtures are function-scoped. Tool-registry isolation is automatic; workspace,
 repository, HTTP, and provider substitution is opt-in. Repository factories that
 install executor/state replacements make the latest created instance active.

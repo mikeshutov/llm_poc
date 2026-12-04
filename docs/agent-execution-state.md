@@ -40,6 +40,26 @@ steering, message injection, cancellation, frontend polling, and Temporal execut
 are not implemented here. Latest phase/message fields contain deterministic,
 user-safe labels rather than reasoning, arguments, or provider errors.
 
+## User question scaffolding
+
+`agent_question` stores questions separately from execution snapshots. Each row
+belongs to the execution that asked it; a shared `request_id` groups a batch of
+questions. Questions support optional choices and the `pending`, `answered`, and
+`cancelled` statuses. Answers retain their text and can reference a user message
+in the owning conversation. Deleting the execution cascades to its questions.
+
+`AgentQuestionRepository` supports creation, lookup, answering, cancellation, and
+`list_pending(main_state_id)` across the root's entire execution tree. Answering
+and cancellation are conditional writes: a closed question cannot be overwritten.
+Callers must authorize access before exposing questions or accepting responses.
+
+The lifecycle and progress enums support `WAITING_FOR_INPUT`. Question operations
+do not update execution snapshots, revisions, lifecycle, or message cursors.
+Receiving an answer is not acknowledgement that the agent has incorporated it.
+The future question tool will coordinate question creation and waiting state;
+there is no tool, UI, automatic pause/resume, or response injection yet. Merely
+setting the waiting status does not suspend the existing execution loop.
+
 ## Rollout
 
 Apply `backend/db/migrations/035_agent_execution_state.sql` through the normal
@@ -48,8 +68,13 @@ message indexes and counters, enforces message ownership, and creates the execut
 table. It does not create historical execution snapshots or change message content.
 The migration is not automatically executed by the application or unit tests.
 
+Then apply `backend/db/migrations/036_agent_questions.sql` through the normal
+migration process. It adds question storage and permits the waiting lifecycle
+status. No live migration is executed as part of this scaffolding.
+
 Optional PostgreSQL integration tests live in
-`backend/tests/integration/test_agent_state_database.py`. They require an explicit
+`backend/tests/integration/test_agent_state_database.py` and
+`backend/tests/integration/test_agent_question_database.py`. They require an explicit
 `AGENT_STATE_TEST_DATABASE_URL` pointing to a disposable test database with
 pgvector. Each test creates and drops its own schema; application tables are not
 used. Without that setting they are skipped. Unit tests use mocked connections.

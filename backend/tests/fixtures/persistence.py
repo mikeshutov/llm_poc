@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from copy import deepcopy
 from contextlib import contextmanager
 from pathlib import Path
@@ -14,6 +15,8 @@ from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.errors import AgentStateRevisionConflict
 from agent_runtime.persistence.snapshot import ExecutionSnapshot
 from agent_runtime.models.agent_state import AgentState
+from agent_runtime.models.agent_question import AgentQuestion, AgentQuestionStatus
+from agent_runtime.persistence.question_repository import AgentQuestionRepository
 from agent_runtime.models.agent_lifecycle import UNSAVED_REVISION
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register_agent_tools
 from common.config import ROLE_TOOL, ROLE_USER
@@ -103,6 +106,44 @@ def agent_state_repository_factory(database_connection_factory):
 
 
 @pytest.fixture
+def agent_question_factory():
+    def create(*, status=AgentQuestionStatus.PENDING, **overrides):
+        values = {
+            "agent_state_id": uuid4(), "question": "Which approach should I use?",
+            "created_at": datetime.now(timezone.utc), "status": status,
+        }
+        if status == AgentQuestionStatus.ANSWERED:
+            values.update(answer="Use the recommended approach.", answered_at=datetime.now(timezone.utc))
+        return AgentQuestion.model_validate({**values, **overrides})
+    return create
+
+
+@pytest.fixture
+def agent_question_repository_factory(database_connection_factory):
+    def create(*, question=None, questions=()):
+        connection, cursor = database_connection_factory(
+            row=question.model_dump() if question is not None else None,
+            rows=[item.model_dump() for item in questions],
+        )
+        return AgentQuestionRepository(connection), cursor
+    return create
+
+
+@pytest.fixture
+def persisted_execution_tree(execution_test_database, execution_state_factory, execution_context_factory):
+    connection, _, conversation_id, turns = execution_test_database
+    repository = AgentStateRepository(connection)
+    root = execution_state_factory(execution_context=execution_context_factory(
+        conversation_id=str(conversation_id), roundtrip_id=turns[0],
+    ))
+    child = execution_state_factory(parent=root)
+    grandchild = execution_state_factory(parent=child)
+    for state in (root, child, grandchild):
+        repository.save(state)
+    return root, child, grandchild
+
+
+@pytest.fixture
 def execution_test_database():
     """Opt-in PostgreSQL integration tests, isolated from application tables."""
     url = os.getenv("AGENT_STATE_TEST_DATABASE_URL")
@@ -150,8 +191,9 @@ def execution_test_database():
                 connection.execute("""INSERT INTO conversation_message(roundtrip_id, sequence, kind, visibility, role, content)
                                       VALUES (%s, %s, %s, %s, %s, %s)""",
                                    (turn, sequence, kind.value, ConversationMessageVisibility.VISIBLE.value, role, content))
-            migration = Path(__file__).parents[2] / "db/migrations/035_agent_execution_state.sql"
-            connection.execute(migration.read_text())
+            migrations = Path(__file__).parents[2] / "db/migrations"
+            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql"):
+                connection.execute((migrations / name).read_text())
 
             @contextmanager
             def connect():

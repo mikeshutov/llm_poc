@@ -4,6 +4,7 @@ from enum import StrEnum
 class AgentLifecycleStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"
+    WAITING_FOR_INPUT = "waiting_for_input"
     COMPLETED = "completed"
     FAILED = "failed"
 
@@ -19,6 +20,7 @@ class ProgressPhase(StrEnum):
     SEARCH = "search"
     FETCH = "fetch"
     CHECKPOINT = "checkpoint"
+    WAITING_FOR_INPUT = "waiting_for_input"
     COMPLETED = "completed"
     FAILED = "failed"
 
@@ -34,6 +36,7 @@ PROGRESS_MESSAGES: dict[ProgressPhase, str] = {
     ProgressPhase.SEARCH: "Searching the web",
     ProgressPhase.FETCH: "Reading web pages",
     ProgressPhase.CHECKPOINT: "Saving progress",
+    ProgressPhase.WAITING_FOR_INPUT: "Waiting for your input",
     ProgressPhase.COMPLETED: "Request complete",
     ProgressPhase.FAILED: "Unable to complete your request",
 }
