@@ -86,11 +86,11 @@ class AgentStateRepository:
                 state = ExecutionSnapshot.model_validate(row["snapshot"]).restore(
                     state_type, resolve_tool=resolve_tool, llm=llm, register_profiles=register_profiles,
                 )
-                for attribute, column in (("execution_id", "id"), ("parent_state_id", "parent_state_id"),
-                                          ("revision", "revision"),
-                                          ("message_cursor", "message_cursor"),
-                                          ("progress_message", "progress_message")):
-                    setattr(state, attribute, row[column])
+                state.execution_id = row["id"]
+                state.parent_state_id = row["parent_state_id"]
+                state.revision = row["revision"]
+                state.message_cursor = row["message_cursor"]
+                state.progress_message = row["progress_message"]
                 state.status = AgentLifecycleStatus(row["status"])
                 state.progress_phase = ProgressPhase(row["progress_phase"])
                 states[state.execution_id] = state

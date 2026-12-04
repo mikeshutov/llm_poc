@@ -4,6 +4,8 @@ from uuid import UUID
 from conversation.models.conversation_models import (
     ConversationMessage,
     ConversationContext,
+    ConversationMessageKind,
+    ConversationMessageVisibility,
 )
 from common.config import UTF8_ENCODING
 from conversation.repository.repo_factory import get_conversation_repo
@@ -19,16 +21,18 @@ def _project_context_message(message: ConversationMessage) -> dict:
     visibility = message.visibility
     if message.is_subagent:
         return {}
-    if visibility != "visible" and kind not in {"tool_call", "tool_result"}:
+    if visibility != ConversationMessageVisibility.VISIBLE and kind not in {
+        ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT,
+    }:
         return {}
-    if kind in {"tool_call", "tool_result"}:
+    if kind in {ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT}:
         payload = dict(message.payload or {})
-        if kind == "tool_result":
+        if kind == ConversationMessageKind.TOOL_RESULT:
             payload = filter_evidence(
                 payload, None if message.visible_evidence_ids is None else set(message.visible_evidence_ids),
             )
         output = payload.pop("output_payload", None)
-        if kind == "tool_result" and isinstance(output, dict):
+        if kind == ConversationMessageKind.TOOL_RESULT and isinstance(output, dict):
             payload["result"] = output.get("result")
     else:
         payload = {
@@ -98,7 +102,7 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
         or len(json.dumps(messages, default=str).encode(UTF8_ENCODING)) > MAX_CONTEXT_BYTES
     ):
         omitted = messages.pop(0)
-        if omitted["kind"] == "tool_call":
+        if omitted["kind"] == ConversationMessageKind.TOOL_CALL:
             messages = [message for message in messages if message["parent_message_id"] != omitted["id"]]
 
     return ConversationContext(

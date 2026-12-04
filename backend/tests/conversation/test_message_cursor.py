@@ -1,7 +1,8 @@
 from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
-from common.config import ROLE_USER
+from common.config import ROLE_USER, ROLE_TOOL
+from conversation.models.conversation_models import ConversationMessageKind, ConversationRoundtripStatus
 
 import pytest
 
@@ -31,7 +32,7 @@ def test_triggering_cursor_uses_first_user_message(conversation_repository_facto
 def test_append_allocates_both_indexes_in_one_statement(conversation_repository_factory, conversation_message_factory):
     message = conversation_message_factory(message_index=23, sequence=4)
     repository, cursor = conversation_repository_factory(row=asdict(message))
-    saved = repository.append_message(message.roundtrip_id, kind="tool_result", role="tool")
+    saved = repository.append_message(message.roundtrip_id, kind=ConversationMessageKind.TOOL_RESULT, role=ROLE_TOOL)
     assert saved.message_index == 23 and saved.sequence == 4
     cursor.execute.assert_called_once()
     sql = cursor.execute.call_args.args[0]
@@ -51,3 +52,17 @@ def test_migration_backfill_ownership_and_cascades():
     assert "parent_state_id UUID REFERENCES agent_state(id) ON DELETE CASCADE" in migration
     assert "CHECK ((roundtrip_id IS NOT NULL) <> (parent_state_id IS NOT NULL))" in migration
     assert "INSERT INTO agent_state" not in migration
+
+
+@pytest.mark.parametrize("after_index", [None, 7])
+def test_completed_roundtrip_queries_use_status_enum(conversation_repository_factory, after_index):
+    repository, cursor = conversation_repository_factory()
+    repository.list_roundtrips(uuid4(), after_message_index=after_index)
+    query, parameters = cursor.execute.call_args.args
+    assert "rt.status = %s" in query
+    assert parameters[-2] == ConversationRoundtripStatus.COMPLETED.value
+
+
+def test_roundtrip_status_is_typed(conversation_roundtrip_factory):
+    roundtrip = conversation_roundtrip_factory(status=ConversationRoundtripStatus.PENDING.value)
+    assert roundtrip.status is ConversationRoundtripStatus.PENDING

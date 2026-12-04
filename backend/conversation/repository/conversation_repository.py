@@ -21,6 +21,7 @@ from conversation.models.conversation_models import (
     ConversationSummary,
     ConversationMessageKind,
     ConversationMessageVisibility,
+    ConversationRoundtripStatus,
     NodeLog,
     RoundtripFeedback,
     RoundtripMemory,
@@ -58,7 +59,9 @@ class ConversationRepository:
     ) -> ConversationMessage:
         message_embedding = None
         embedding_text = (content or "").strip()
-        if embedding_text and str(visibility) == "visible" and str(kind) in {"user", "assistant", "synthesis"}:
+        if embedding_text and visibility == ConversationMessageVisibility.VISIBLE and kind in {
+            ConversationMessageKind.USER, ConversationMessageKind.ASSISTANT, ConversationMessageKind.SYNTHESIS,
+        }:
             try:
                 from llm.clients.embeddings import embed_text
                 message_embedding = embed_text(embedding_text)
@@ -207,7 +210,8 @@ class ConversationRepository:
             """
             params: list[Any] = [roundtrip_id]
             if not include_internal:
-                query += " AND visibility = 'visible'"
+                query += " AND visibility = %s"
+                params.append(ConversationMessageVisibility.VISIBLE.value)
             if exclude_subagents:
                 query += " AND NOT is_subagent"
             query += " ORDER BY sequence ASC"
@@ -222,7 +226,7 @@ class ConversationRepository:
         exclude_subagents: bool = False,
     ) -> list[ConversationMessage]:
         with self._conn.cursor(row_factory=dict_row) as cur:
-            visibility_clause = "" if include_internal else " AND cm.visibility = 'visible'"
+            visibility_clause = "" if include_internal else " AND cm.visibility = %s"
             subagent_clause = "" if not exclude_subagents else " AND NOT cm.is_subagent"
             cur.execute(
                 f"""
@@ -235,7 +239,7 @@ class ConversationRepository:
                 WHERE rt.conversation_id = %s{visibility_clause}{subagent_clause}
                 ORDER BY cm.message_index ASC
                 """,
-                (conversation_id,),
+                (conversation_id,) if include_internal else (conversation_id, ConversationMessageVisibility.VISIBLE.value),
             )
             return [ConversationMessage(**row) for row in cur.fetchall()]
 
@@ -309,11 +313,12 @@ class ConversationRepository:
                     WHERE id = %s RETURNING id, next_roundtrip_index - 1 AS message_index
                 )
                 INSERT INTO conversation_roundtrip (conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, metadata)
-                SELECT id, message_index, 'pending', %s, (%s)::vector, %s FROM turn_index
+                SELECT id, message_index, %s, %s, (%s)::vector, %s FROM turn_index
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
                 """,
                 (
                     conversation_id,
+                    ConversationRoundtripStatus.PENDING.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
                     Jsonb({**(metadata or {}), **({"model": model} if model else {})}),
@@ -342,7 +347,7 @@ class ConversationRepository:
             cur.execute(
                 """
                 UPDATE conversation_roundtrip
-                SET status = 'completed',
+                SET status = %s,
                     roundtrip_summary = COALESCE(%s, roundtrip_summary),
                     roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
                     updated_at = now()
@@ -350,6 +355,7 @@ class ConversationRepository:
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
                 """,
                 (
+                    ConversationRoundtripStatus.COMPLETED.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
                     roundtrip_id,
@@ -543,11 +549,11 @@ class ConversationRepository:
                         rt.metadata
                     FROM conversation_roundtrip rt
                     WHERE rt.conversation_id = %s
-                      AND rt.status = 'completed'
+                      AND rt.status = %s
                     ORDER BY rt.message_index {order_direction}
                     LIMIT %s
                     """,
-                    (conversation_id, limit),
+                    (conversation_id, ConversationRoundtripStatus.COMPLETED.value, limit),
                 )
             else:
                 cur.execute(
@@ -564,11 +570,11 @@ class ConversationRepository:
                     FROM conversation_roundtrip rt
                     WHERE rt.conversation_id = %s
                       AND rt.message_index > %s
-                      AND rt.status = 'completed'
+                      AND rt.status = %s
                     ORDER BY rt.message_index {order_direction}
                     LIMIT %s
                     """,
-                    (conversation_id, after_message_index, limit),
+                    (conversation_id, after_message_index, ConversationRoundtripStatus.COMPLETED.value, limit),
                 )
             rows = cur.fetchall()
             roundtrips = [self._hydrate_roundtrip(r) for r in rows]
@@ -596,10 +602,10 @@ class ConversationRepository:
                 FROM conversation_roundtrip rt
                 WHERE rt.conversation_id = %s
                   AND rt.message_index <= %s
-                  AND rt.status = 'completed'
+                  AND rt.status = %s
                 ORDER BY rt.message_index ASC
                 """,
-                (conversation_id, message_index),
+                (conversation_id, message_index, ConversationRoundtripStatus.COMPLETED.value),
             )
             rows = cur.fetchall()
             return [self._hydrate_roundtrip(r) for r in rows]
@@ -669,13 +675,14 @@ class ConversationRepository:
                     updated_at,
                     metadata
                 )
-                SELECT id, %s, 'completed', %s, (%s)::vector, %s, %s, %s FROM turn_index
+                SELECT id, %s, %s, %s, (%s)::vector, %s, %s, %s FROM turn_index
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
                 """,
                 (
                     source_roundtrip.message_index,
                     conversation_id,
                     source_roundtrip.message_index,
+                    ConversationRoundtripStatus.COMPLETED.value,
                     source_roundtrip.roundtrip_summary,
                     source_roundtrip.roundtrip_summary_embedding,
                     source_roundtrip.created_at,

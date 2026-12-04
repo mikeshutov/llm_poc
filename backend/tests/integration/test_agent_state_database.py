@@ -8,6 +8,8 @@ import pytest
 from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentStateRevisionConflict
 from agent_runtime.persistence.repository import AgentStateRepository
 from conversation.repository.conversation_repository import ConversationRepository
+from conversation.models.conversation_models import ConversationMessageKind
+from common.config import ROLE_TOOL, ROLE_USER
 
 
 def test_deterministic_backfill(execution_test_database):
@@ -27,7 +29,7 @@ def test_concurrent_appends_and_newer_user_in_same_roundtrip(execution_test_data
         with connect() as other:
             repository = ConversationRepository(other)
             barrier.wait(timeout=5)
-            return [repository.append_message(turn, kind="tool_result", role="tool") for _ in range(10)]
+            return [repository.append_message(turn, kind=ConversationMessageKind.TOOL_RESULT, role=ROLE_TOOL) for _ in range(10)]
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         batches = list(pool.map(append, turns))
@@ -36,7 +38,7 @@ def test_concurrent_appends_and_newer_user_in_same_roundtrip(execution_test_data
     assert [message.sequence for message in batches[0]] == list(range(3, 13))
     assert [message.sequence for message in batches[1]] == list(range(1, 11))
     repository = ConversationRepository(connection)
-    newer = repository.append_message(turns[0], kind="user", role="user")
+    newer = repository.append_message(turns[0], kind=ConversationMessageKind.USER, role=ROLE_USER)
     assert repository.list_user_messages_after(conversation_id, 2) == [newer]
     assert repository.get_triggering_message_index(turns[0]) == 0
 

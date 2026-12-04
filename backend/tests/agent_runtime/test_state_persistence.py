@@ -28,6 +28,12 @@ from agent_runtime.strategies.react.graph import ReactStrategy
 from agent_runtime.strategies.react.decision import DecisionResult
 from agent_runtime.models.decision import DecisionStatus
 from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from agent_runtime.models.agent_profile import AgentName
+from capabilities.registry.constants import TOOL_NAME_GENERIC_WEB_SEARCH
+
+
+def test_all_progress_phases_have_centralized_messages():
+    assert set(PROGRESS_MESSAGES) == set(ProgressPhase)
 
 
 def test_snapshot_roundtrip(agent_state_factory, execution_context_factory, evidence_factory,
@@ -38,7 +44,7 @@ def test_snapshot_roundtrip(agent_state_factory, execution_context_factory, evid
         visible_evidence_ids=[], message_index=7)]
     state.reasoner_message_history = [
         HumanMessage(content="Question", id="user"),
-        AIMessage(content="", id="call", tool_calls=[{"id": "c", "name": "web_search", "args": {}}]),
+        AIMessage(content="", id="call", tool_calls=[{"id": "c", "name": TOOL_NAME_GENERIC_WEB_SEARCH, "args": {}}]),
         ToolMessage(content='{"evidence": []}', id="result", tool_call_id="c"),
     ]
     state.checkpoint_history_index = 3
@@ -50,7 +56,7 @@ def test_snapshot_roundtrip(agent_state_factory, execution_context_factory, evid
     state.executed_request_signatures = ["request-signature"]
     state.direct_tool_results = [ToolResult(result={"text": "x" * 100_000},
                                           evidence=[evidence_factory()], visible_evidence_ids=[])]
-    state.available_agent_states = {"delegate": agent_state_factory()}
+    state.available_agent_states = {AgentName.DELEGATE: agent_state_factory()}
     snapshot = ExecutionSnapshot.capture(state)
     restored = ExecutionSnapshot.model_validate(snapshot).restore(
         AgentState, resolve_tool=lambda name: Mock(name=name), llm=object())
@@ -230,7 +236,7 @@ def test_parallel_delegations_have_fresh_identity_cursor_and_independent_saves(
 
     def run():
         with bind_agent_context(parent):
-            return execute_agent_tool(parent, "delegate", {"task": "Find sources"})
+            return execute_agent_tool(parent, AgentName.DELEGATE, {"task": "Find sources"})
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda _: run(), range(2)))
@@ -248,7 +254,7 @@ def test_child_save_failure_prevents_discovery(delegated_agent_state_factory, mo
     monkeypatch.setattr(AgentState, "save_state", Mock(side_effect=AgentStatePersistenceError("offline")))
     monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery", discover)
     with bind_agent_context(parent), pytest.raises(AgentStatePersistenceError):
-        execute_agent_tool(parent, "delegate", {"task": "Find sources"})
+        execute_agent_tool(parent, AgentName.DELEGATE, {"task": "Find sources"})
     discover.assert_not_called()
 
 
@@ -284,23 +290,23 @@ def test_request_saves_triggering_cursor_before_execution(
 
 def test_nested_delegation_records_immediate_parent(delegated_agent_state_factory, agent_state_factory,
                                                     agent_profile_factory, monkeypatch):
-    parent = delegated_agent_state_factory(child_profile=agent_profile_factory(name="delegate", can_delegate_agents=True))
-    nested_template = agent_state_factory(profile_overrides={"name": "coding"})
-    parent.available_agent_states["coding"] = nested_template
+    parent = delegated_agent_state_factory(child_profile=agent_profile_factory(name=AgentName.DELEGATE, can_delegate_agents=True))
+    nested_template = agent_state_factory(profile_overrides={"name": AgentName.CODING})
+    parent.available_agent_states[AgentName.CODING] = nested_template
     child_ids = []
 
     def run(child):
         child_ids.append(child.execution_id)
-        if child.agent_name == "delegate":
+        if child.agent_name == AgentName.DELEGATE:
             child.inputs.discovered_capabilities = None
-            execute_agent_tool(child, "coding", {"task": "Small edit"})
+            execute_agent_tool(child, AgentName.CODING, {"task": "Small edit"})
         return child
 
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: run)
     monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery",
                         lambda *args, **kwargs: CapabilityDiscoveryResult())
     with bind_agent_context(parent):
-        execute_agent_tool(parent, "delegate", {"task": "Work"})
+        execute_agent_tool(parent, AgentName.DELEGATE, {"task": "Work"})
     child = parent.substates[child_ids[0]]
     grandchild = child.substates[child_ids[1]]
     assert child.parent_state_id == parent.execution_id

@@ -5,6 +5,7 @@ import pytest
 
 from conversation.models.conversation_models import (
     Conversation, ConversationMessage, ConversationRoundtrip, ConversationSummary,
+    ConversationRoundtripStatus,
 )
 from conversation.repository.conversation_repository import ConversationRepository
 
@@ -104,7 +105,7 @@ def conversation_roundtrip_factory():
         return ConversationRoundtrip(**deepcopy({
             "id": uuid4(), "conversation_id": uuid4(), "message_index": 1,
             "roundtrip_summary": "", "roundtrip_summary_embedding": None,
-            "created_at": "2026-01-01", "metadata": {}, "status": "completed", **overrides,
+            "created_at": "2026-01-01", "metadata": {}, "status": ConversationRoundtripStatus.COMPLETED, **overrides,
         }))
 
     return create
@@ -208,7 +209,7 @@ class RequestConversationRepository:
             roundtrip_summary_embedding=None,
             created_at='2026-08-08T00:00:00Z',
             metadata=metadata or {},
-            status='pending',
+            status=ConversationRoundtripStatus.PENDING,
         )
 
     def update_roundtrip(self, roundtrip_id, response, payload, roundtrip_summary=None, roundtrip_summary_embedding=None):
@@ -228,7 +229,7 @@ class RequestConversationRepository:
             roundtrip_summary_embedding=roundtrip_summary_embedding,
             created_at='2026-08-08T00:00:00Z',
             metadata=self.pending_calls[0]['metadata'],
-            status='completed',
+            status=ConversationRoundtripStatus.COMPLETED,
         )
 
 

@@ -10,6 +10,8 @@ from psycopg.rows import dict_row
 
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.snapshot import ExecutionSnapshot
+from common.config import ROLE_TOOL, ROLE_USER
+from conversation.models.conversation_models import ConversationMessageKind, ConversationMessageVisibility
 
 
 @pytest.fixture
@@ -79,12 +81,13 @@ def execution_test_database():
             for index, turn in enumerate(turns):
                 connection.execute("INSERT INTO conversation_roundtrip(id, conversation_id, message_index) VALUES (%s, %s, %s)",
                                    (turn, conversation_id, index))
-            for turn, sequence, role, content in [(turns[1], 0, "user", "second"),
-                                                   (turns[0], 2, "tool", "result"),
-                                                   (turns[0], 0, "user", "first")]:
+            for turn, sequence, role, content in [(turns[1], 0, ROLE_USER, "second"),
+                                                   (turns[0], 2, ROLE_TOOL, "result"),
+                                                   (turns[0], 0, ROLE_USER, "first")]:
+                kind = ConversationMessageKind.USER if role == ROLE_USER else ConversationMessageKind.TOOL_RESULT
                 connection.execute("""INSERT INTO conversation_message(roundtrip_id, sequence, kind, visibility, role, content)
-                                      VALUES (%s, %s, %s, 'visible', %s, %s)""",
-                                   (turn, sequence, "user" if role == "user" else "tool_result", role, content))
+                                      VALUES (%s, %s, %s, %s, %s, %s)""",
+                                   (turn, sequence, kind.value, ConversationMessageVisibility.VISIBLE.value, role, content))
             migration = Path(__file__).parents[2] / "db/migrations/035_agent_execution_state.sql"
             connection.execute(migration.read_text())
 
