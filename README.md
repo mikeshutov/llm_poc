@@ -42,6 +42,8 @@ flowchart LR
 ## Documentation
 The more detailed documentation now lives in the [`docs/`](docs/) folder.
 
+- [Temporal infrastructure and smoke worker](docs/temporal.md)
+
 - [Context Assembly](docs/context-assembly.md)
 - [File Searching](docs/file-searching.md)
 - [Memories](docs/memories.md)
