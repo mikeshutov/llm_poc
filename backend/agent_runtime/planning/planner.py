@@ -22,7 +22,6 @@ from rendering.debug import PLAN_KIND
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
 from agent_runtime.persistence.lifecycle import persisted_operation
-from agent_runtime.models.agent_lifecycle import ProgressPhase
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 def invoke_planner(
@@ -99,7 +98,7 @@ def invoke_planner(
 
 
 @traceable(name="Planner Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
-@persisted_operation(ProgressPhase.PLANNING, message="Planning your request")
+@persisted_operation(NodeName.PLANNER, message="Planning your request")
 def run_planner(agent_state: AgentState) -> AgentState:
     prompt, tools = build_planner_prompt(state=agent_state)
     prompt_messages = [*prompt.build_messages(), *agent_state.reasoner_message_history]

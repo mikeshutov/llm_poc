@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from common.logging import record_node_log
 from rendering.debug import EXECUTION_RESULT_KIND
-from agent_runtime.constants import EVALUATE_EDGE, PLAN_EDGE, SYNTHESIZE_EDGE, NodeName
+from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
 from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
@@ -56,7 +56,7 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
 
 def execution_result_router(state: AgentState) -> str:
     if state.result.execution_status is ExecutionStatus.SUCCESS and state.result.answer_status is AnswerStatus.SUCCESS:
-        return SYNTHESIZE_EDGE
+        return NodeName.SYNTHESIZE.value
     if state.result.execution_status is ExecutionStatus.NO_NEW_WORK:
         plan = state.node_states.planner.plan
         rejected_call_count = len(plan.steps) if plan else 0
@@ -75,11 +75,11 @@ def execution_result_router(state: AgentState) -> str:
                 "rejected_call_count": rejected_call_count,
             }},
         )
-        return EVALUATE_EDGE
+        return NodeName.EVALUATOR.value
     if state.node_states.planner.plan_count >= state.max_turns:
-        return EVALUATE_EDGE
+        return NodeName.EVALUATOR.value
     if state.result.answer_status is AnswerStatus.PARTIAL_SUCCESS:
-        return PLAN_EDGE
+        return NodeName.PLANNER.value
     if state.node_states.planner.no_result_attempts == 1:
-        return PLAN_EDGE
-    return EVALUATE_EDGE
+        return NodeName.PLANNER.value
+    return NodeName.EVALUATOR.value

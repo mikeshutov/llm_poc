@@ -1,10 +1,9 @@
 """Execution bookkeeping, separate from an agent's inputs and working data."""
 from dataclasses import dataclass, field
 from uuid import UUID, uuid4
+from agent_runtime.constants import NodeName
 
-from agent_runtime.models.agent_lifecycle import (
-    AgentLifecycleStatus, ProgressPhase, INITIAL_MESSAGE_CURSOR, UNSAVED_REVISION,
-)
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, INITIAL_MESSAGE_CURSOR, UNSAVED_REVISION
 
 
 @dataclass
@@ -18,5 +17,5 @@ class ExecutionState:
 
 @dataclass
 class ExecutionProgress:
-    phase: ProgressPhase = ProgressPhase.PREPARING
+    node: NodeName | None = None
     message: str = "Preparing your request"

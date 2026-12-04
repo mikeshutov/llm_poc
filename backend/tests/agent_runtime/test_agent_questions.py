@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.agent_question import AgentQuestion, AgentQuestionStatus
 from agent_runtime.persistence.errors import AgentQuestionConflict, AgentQuestionPersistenceError
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
@@ -147,10 +147,10 @@ def test_waiting_state_roundtrips_without_advancing_cursor(
 ):
     state = execution_state_factory(message_cursor=12)
     state.execution.status = AgentLifecycleStatus.WAITING_FOR_INPUT
-    state.update_progress(ProgressPhase.WAITING_FOR_INPUT, message="Waiting for your input")
+    state.update_progress(None, message="Waiting for your input")
     repository, _ = agent_state_repository_factory(rows=[agent_state_row_factory(state)])
     loaded = repository.load(state.execution.id, state_type=type(state), resolve_tool=GLOBAL_TOOL_REGISTRY.get, llm=object())
     assert loaded.execution.status == AgentLifecycleStatus.WAITING_FOR_INPUT
-    assert loaded.progress.phase == ProgressPhase.WAITING_FOR_INPUT
+    assert loaded.progress.node is None
     assert loaded.progress.message == "Waiting for your input"
     assert loaded.execution.message_cursor == 12

@@ -33,7 +33,6 @@ from agent_runtime.evaluation.completion import try_completion_evaluation
 from agent_runtime.evidence_refs import resolve_evidence_refs
 from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resolve_stage_provider_name
 from agent_runtime.persistence.lifecycle import persisted_operation
-from agent_runtime.models.agent_lifecycle import ProgressPhase
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 def _dedupe_evidence_ids(values: list[str]) -> list[UUID]:
@@ -93,7 +92,7 @@ def _apply_evaluation(
 
 
 @traceable(name="Evaluator Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
-@persisted_operation(ProgressPhase.EVALUATING, message="Checking the results")
+@persisted_operation(NodeName.EVALUATOR, message="Checking the results")
 def run_evaluator(state: AgentState) -> AgentState:
     execution_context = state.execution_context
     tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]

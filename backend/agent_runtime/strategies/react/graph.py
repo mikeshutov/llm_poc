@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from langgraph.graph import END, StateGraph
 
 from llm.conversation_model_config import PLANNER_STAGE
-from agent_runtime.constants import EXECUTE_TOOLS_EDGE, NodeName
+from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
@@ -15,7 +15,6 @@ from agent_runtime.strategies.react.decision import record_decision_status, run_
 from agent_runtime.strategies.react.subagent_prompt import build_subagent_decision_prompt
 from common.logging import record_node_log
 from agent_runtime.persistence.lifecycle import persisted_operation
-from agent_runtime.models.agent_lifecycle import ProgressPhase
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 
@@ -43,7 +42,7 @@ def _plan_was_entirely_duplicate_rejected(state: AgentState) -> bool:
 
 @dataclass(frozen=True)
 class ReactStrategy:
-    @persisted_operation(ProgressPhase.REASONING, message="Reviewing your request")
+    @persisted_operation(NodeName.REASONER, message="Reviewing your request")
     def _decide(self, state: AgentState, *, callsite: str) -> AgentState:
         if state.node_states.planner.plan_count >= state.max_turns:
             return state
@@ -91,7 +90,7 @@ class ReactStrategy:
         plan = state.node_states.planner.plan
         decision_status = state.node_states.planner.decision_status
         if plan is not None and plan.steps:
-            return EXECUTE_TOOLS_EDGE
+            return NodeName.EXECUTOR.value
         if decision_status == DecisionStatus.BLOCKED:
             return END
         if decision_status == DecisionStatus.SATISFIED:
@@ -100,7 +99,7 @@ class ReactStrategy:
             if not plan or not plan.steps:
                 state.result = state.result.copy(answer_status=AnswerStatus.FAILED)
             return END
-        return EXECUTE_TOOLS_EDGE
+        return NodeName.EXECUTOR.value
 
     def _route_after_execute(self, state: AgentState) -> str:
         if state.result.answer_status == AnswerStatus.SUCCESS and state.result.execution_status == ExecutionStatus.SUCCESS:
@@ -124,10 +123,10 @@ class ReactStrategy:
     def _compile_graph(self):
         builder = StateGraph(AgentState)
         builder.add_node(NodeName.REASONER.value, self._reason)
-        builder.add_node(EXECUTE_TOOLS_EDGE, run_executor)
+        builder.add_node(NodeName.EXECUTOR.value, run_executor)
         builder.set_entry_point(NodeName.REASONER.value)
-        builder.add_conditional_edges(NodeName.REASONER.value, self._route_after_decision, {EXECUTE_TOOLS_EDGE: EXECUTE_TOOLS_EDGE, END: END})
-        builder.add_conditional_edges(EXECUTE_TOOLS_EDGE, self._route_after_execute, {NodeName.REASONER.value: NodeName.REASONER.value, END: END})
+        builder.add_conditional_edges(NodeName.REASONER.value, self._route_after_decision, {NodeName.EXECUTOR.value: NodeName.EXECUTOR.value, END: END})
+        builder.add_conditional_edges(NodeName.EXECUTOR.value, self._route_after_execute, {NodeName.REASONER.value: NodeName.REASONER.value, END: END})
         return builder.compile()
 
     def run(self, agent_state: AgentState, *, thread_id: str) -> AgentState:

@@ -5,11 +5,12 @@ from inspect import signature
 
 from agent_runtime.context import bind_agent_context, current_agent_state
 from agent_runtime.persistence.errors import AgentStatePersistenceError
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.agent_state import AgentState
+from agent_runtime.constants import NodeName
 
 
-def persisted_operation(phase: ProgressPhase, *, message: str | None = None):
+def persisted_operation(node: NodeName, *, message: str | None = None):
     def decorate(operation):
         operation_signature = signature(operation)
 
@@ -28,12 +29,12 @@ def persisted_operation(phase: ProgressPhase, *, message: str | None = None):
                     setattr(owner, field.name, getattr(state, field.name))
                 arguments.arguments[state_parameter] = owner
                 state = owner
+            state.progress.node = node
+            if message is not None:
+                state.progress.message = message
             if state.execution.revision:
                 state.execution.status = AgentLifecycleStatus.RUNNING
-                if message is not None:
-                    state.update_progress(phase, message=message)
-                else:
-                    state.save_state()
+                state.save_state()
             with bind_agent_context(state):
                 try:
                     result = operation(*arguments.args, **arguments.kwargs)

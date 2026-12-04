@@ -1,9 +1,10 @@
+
+from agent_runtime.constants import NodeName
 from threading import current_thread
 
 import pytest
 
 from agent_runtime.execution.tool_executor import _tool_progress_message, run_executor
-from agent_runtime.models.agent_lifecycle import ProgressPhase
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY
 from capabilities.registry.models import Tool
 from capabilities.registry.constants import (
@@ -47,7 +48,7 @@ def test_executor_uses_registered_progress_before_running_tools(
     state = agent_state_factory(plan=plan_factory(steps=[
         plan_step_factory(id=f"E{index}", tool=name, args={}) for index, name in enumerate(names)
     ]))
-    state.update_progress(ProgressPhase.REASONING, message="Existing progress")
+    state.update_progress(NodeName.REASONER, message="Existing progress")
     state.execution.revision = 1
     state.execution.message_cursor = 8
     saves = record_agent_saves()
@@ -57,9 +58,8 @@ def test_executor_uses_registered_progress_before_running_tools(
     def execute(name, **kwargs):
         previous_labels = [label for label in labels[:names.index(name) + 1] if label]
         label = batch_message if concurrent else (previous_labels[-1] if previous_labels else None)
-        phase = ProgressPhase.TOOLS if label else ProgressPhase.REASONING
         message = label or "Existing progress"
-        assert state.progress.phase == phase
+        assert state.progress.node == NodeName.EXECUTOR
         assert state.progress.message == message
         assert saves[-1]["progress_message"] == message  # Saved before the call starts.
         assert (current_thread() is not controller) == concurrent
@@ -75,8 +75,8 @@ def test_executor_uses_registered_progress_before_running_tools(
 
 def test_runtime_progress_resets_the_previous_tool_label(agent_state_factory):
     state = agent_state_factory()
-    state.update_progress(ProgressPhase.TOOLS, message="Reading records")
-    state.update_progress(ProgressPhase.REASONING, message="Reviewing your request")
+    state.update_progress(NodeName.EXECUTOR, message="Reading records")
+    state.update_progress(NodeName.REASONER, message="Reviewing your request")
     assert state.progress.message == "Reviewing your request"
 
 
@@ -84,10 +84,10 @@ def test_tool_message_is_preserved_when_reloading(
     execution_state_factory, agent_state_row_factory, agent_state_repository_factory,
 ):
     state = execution_state_factory(message_cursor=8)
-    state.update_progress(ProgressPhase.TOOLS, message="Reading records")
+    state.update_progress(NodeName.EXECUTOR, message="Reading records")
     repository, _ = agent_state_repository_factory(rows=[agent_state_row_factory(state)])
     restored = repository.load(state.execution.id, state_type=type(state),
                                resolve_tool=GLOBAL_TOOL_REGISTRY.get, llm=object())
-    assert restored.progress.phase == ProgressPhase.TOOLS
+    assert restored.progress.node == NodeName.EXECUTOR
     assert restored.progress.message == "Reading records"
     assert restored.execution.message_cursor == 8

@@ -27,7 +27,7 @@ from agent_runtime.models.plan import PlanStep
 from agent_runtime.context import bind_agent_context
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.persistence.lifecycle import persisted_operation
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
     AgentTool,
@@ -204,7 +204,7 @@ def execute_agent_tool(
     if agent_state.execution.revision:
         delegated_run.save_state()
         delegated_run.execution.status = AgentLifecycleStatus.RUNNING
-        delegated_run.update_progress(ProgressPhase.DISCOVERY, message="Discovering available capabilities")
+        delegated_run.update_progress(NodeName.CAPABILITY_DISCOVERY, message="Discovering available capabilities")
     with bind_agent_context(delegated_run):
         try:
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
@@ -293,7 +293,7 @@ def _record_step_result(
 
 
 @traceable(name="Executor Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
-@persisted_operation(ProgressPhase.TOOLS)
+@persisted_operation(NodeName.EXECUTOR)
 def run_executor(agent_state: AgentState) -> AgentState:
     """Run serial tools first, then concurrent-safe tools; record in plan order."""
     if agent_state.checkpoints.task_completed:
@@ -343,7 +343,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
             else:
                 message = _tool_progress_message(step.tool)
                 if message:
-                    agent_state.update_progress(ProgressPhase.TOOLS, message=message)
+                    agent_state.update_progress(NodeName.EXECUTOR, message=message)
                 results[index] = execute_step(
                     step, tool_results_by_step_id=prior_results, allowed_tool_names=allowed,
                     resolved_args=args, rejection_reason=rejection,
@@ -354,7 +354,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
                 if (message := _tool_progress_message(step.tool))
             ))
             if labels:
-                agent_state.update_progress(ProgressPhase.TOOLS, message="; ".join(labels))
+                agent_state.update_progress(NodeName.EXECUTOR, message="; ".join(labels))
             with ThreadPoolExecutor(max_workers=len(concurrent_steps)) as executor:
                 futures = [
                     executor.submit(

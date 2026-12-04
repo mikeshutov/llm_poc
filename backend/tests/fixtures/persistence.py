@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.errors import AgentStateRevisionConflict
-from agent_runtime.persistence.snapshot import ExecutionSnapshot
+from agent_runtime.persistence.serialization import serialize_state, deserialize_state
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_question import AgentQuestion, AgentQuestionStatus
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
@@ -71,10 +71,10 @@ def record_agent_saves(monkeypatch, agent_state_row_factory):
 
 
 @pytest.fixture
-def restore_agent_snapshot():
+def restore_agent_state():
     def restore(snapshot, *, resolve_tool=GLOBAL_TOOL_REGISTRY.get):
-        return ExecutionSnapshot.model_validate(snapshot).restore(
-            AgentState, resolve_tool=resolve_tool, llm=object(), register_profiles=register_agent_tools,
+        return deserialize_state(
+            snapshot, AgentState, resolve_tool=resolve_tool, llm=object(), register_profiles=register_agent_tools,
         )
     return restore
 
@@ -86,11 +86,11 @@ def agent_state_row_factory():
             "id": state.execution.id,
             "parent_state_id": state.execution.parent_state_id,
             "roundtrip_id": state.execution_context.roundtrip_id if state.execution.parent_state_id is None else None,
-            "snapshot": ExecutionSnapshot.capture(state),
+            "snapshot": serialize_state(state),
             "status": state.execution.status,
             "revision": state.execution.revision,
             "message_cursor": state.execution.message_cursor,
-            "progress_phase": state.progress.phase,
+            "progress_node": state.progress.node,
             "progress_message": state.progress.message,
             **overrides,
         }
@@ -192,7 +192,7 @@ def execution_test_database():
                                       VALUES (%s, %s, %s, %s, %s, %s)""",
                                    (turn, sequence, kind.value, ConversationMessageVisibility.VISIBLE.value, role, content))
             migrations = Path(__file__).parents[2] / "db/migrations"
-            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql", "037_tool_owned_progress.sql"):
+            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql"):
                 connection.execute((migrations / name).read_text())
 
             @contextmanager

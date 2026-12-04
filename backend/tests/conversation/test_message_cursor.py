@@ -52,6 +52,8 @@ def test_migration_backfill_ownership_and_cascades():
     assert "parent_state_id UUID REFERENCES agent_state(id) ON DELETE CASCADE" in migration
     assert "CHECK ((roundtrip_id IS NOT NULL) <> (parent_state_id IS NOT NULL))" in migration
     assert "INSERT INTO agent_state" not in migration
+    assert "progress_node TEXT," in migration
+    assert "progress_phase" not in migration
 
 
 @pytest.mark.parametrize("after_index", [None, 7])

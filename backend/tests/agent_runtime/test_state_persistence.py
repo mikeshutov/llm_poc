@@ -1,3 +1,5 @@
+
+from agent_runtime.constants import NodeName
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -11,7 +13,7 @@ from agent_runtime.models.agent_checkpoint import Checkpoint
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentStateRevisionConflict
 from agent_runtime.persistence.repository import AgentStateRepository
-from agent_runtime.persistence.snapshot import ExecutionSnapshot
+from agent_runtime.persistence.serialization import serialize_state
 from agent_runtime.persistence.lifecycle import persisted_operation
 from retrieval.evidence import ToolResult
 from agent_runtime.context import bind_agent_context
@@ -21,7 +23,7 @@ from agents.main.request import TOP_LEVEL_PROFILE
 from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY, REGISTERED_AGENTS
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.service import run_request_orchestrator_for_query
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.strategies.react.graph import ReactStrategy
 from agent_runtime.strategies.react.decision import DecisionResult
 from agent_runtime.models.decision import DecisionStatus
@@ -33,10 +35,10 @@ from common.config import ANONYMOUS_OWNER
 def test_progress_updates_require_an_explicit_message(agent_state_factory):
     state = agent_state_factory()
     with pytest.raises(TypeError):
-        state.update_progress(ProgressPhase.REASONING)
+        state.update_progress(NodeName.REASONER)
 
 
-def test_snapshot_roundtrip(execution_state_factory, evidence_factory, restore_agent_snapshot,
+def test_state_serialization_roundtrip(execution_state_factory, evidence_factory, restore_agent_state,
                             conversation_message_factory, plan_factory, tool_exchange_factory):
     state = execution_state_factory()
     state.execution_context.conversation_context.messages = [conversation_message_factory(
@@ -55,8 +57,8 @@ def test_snapshot_roundtrip(execution_state_factory, evidence_factory, restore_a
     state.executed_request_signatures = ["request-signature"]
     state.direct_tool_results = [ToolResult(result={"text": "x" * 100_000},
                                           evidence=[evidence_factory()], visible_evidence_ids=[])]
-    snapshot = ExecutionSnapshot.capture(state)
-    restored = restore_agent_snapshot(snapshot)
+    snapshot = serialize_state(state)
+    restored = restore_agent_state(snapshot)
     assert restored.reasoner_message_history == state.reasoner_message_history
     assert restored.checkpoint_history_index == 3
     assert restored.node_states == state.node_states
@@ -66,7 +68,7 @@ def test_snapshot_roundtrip(execution_state_factory, evidence_factory, restore_a
     assert restored.execution_context.conversation_context.messages[0].visible_evidence_ids == []
     assert restored.execution_context.model_config == state.execution_context.model_config
     assert restored.evidence_refs == state.evidence_refs
-    assert snapshot["agent_tools"][AgentName.DELEGATE]["configuration"]["name"] == AgentName.DELEGATE
+    assert snapshot["agent_tools"][AgentName.DELEGATE]["name"] == AgentName.DELEGATE
     assert restored.substates == {}
     restored.execution_context.user_profile.display_name = "Changed"
     assert state.execution_context.user_profile.display_name is None
@@ -77,15 +79,15 @@ def test_snapshot_roundtrip(execution_state_factory, evidence_factory, restore_a
 
 
 def test_reload_registers_saved_agent_tool_without_creating_a_child(
-    execution_state_factory, user_agent_profile_factory, restore_agent_snapshot, monkeypatch,
+    execution_state_factory, user_agent_profile_factory, restore_agent_state, monkeypatch,
 ):
     state = execution_state_factory(user_id="alice")
     profile = user_agent_profile_factory(name="saved_helper", max_turns=4, planner_instruction="Use saved settings.")
     register_agent_tools([profile], user_id="alice")
-    snapshot = ExecutionSnapshot.capture(state)
+    snapshot = serialize_state(state)
     GLOBAL_TOOL_REGISTRY._tools.pop(("alice", profile.name))
 
-    restored = restore_agent_snapshot(snapshot)
+    restored = restore_agent_state(snapshot)
     registered = GLOBAL_TOOL_REGISTRY.get(profile.name, user_id="alice")
     assert registered.agent_profile == profile
     assert registered.agent_profile is not profile
@@ -138,7 +140,7 @@ def test_save_failure_prevents_operation(execution_state_factory, record_agent_s
     operation = Mock()
     record_agent_saves(error=AgentStatePersistenceError("offline"))
 
-    @persisted_operation(ProgressPhase.REASONING)
+    @persisted_operation(NodeName.REASONER)
     def run(state):
         return operation(state)
 
@@ -150,7 +152,7 @@ def test_save_failure_prevents_operation(execution_state_factory, record_agent_s
 def test_progress_does_not_advance_cursor(execution_state_factory, record_agent_saves):
     state = execution_state_factory(revision=1, message_cursor=18)
     saves = record_agent_saves()
-    state.update_progress(ProgressPhase.TOOLS, message="Searching the web")
+    state.update_progress(NodeName.EXECUTOR, message="Searching the web")
     assert state.execution.message_cursor == 18
     assert len(saves) == 1
     assert saves[0]["progress_message"] == "Searching the web"
@@ -204,9 +206,9 @@ def test_repository_connection_ownership(database_connection_factory, monkeypatc
 
 
 @pytest.mark.parametrize("profile", [TOP_LEVEL_PROFILE, *REGISTERED_AGENTS], ids=lambda profile: profile.name)
-def test_builtin_profiles_restore_exactly(agent_state_factory, restore_agent_snapshot, profile):
+def test_builtin_profiles_restore_exactly(agent_state_factory, restore_agent_state, profile):
     state = agent_state_factory(profile=profile)
-    restored = restore_agent_snapshot(ExecutionSnapshot.capture(state))
+    restored = restore_agent_state(serialize_state(state))
     assert restored.agent_profile.tool_names == profile.tool_names
     assert restored.agent_profile.delegation_args_schema is profile.delegation_args_schema
     assert restored.agent_profile.planner_instruction == profile.planner_instruction
@@ -214,8 +216,8 @@ def test_builtin_profiles_restore_exactly(agent_state_factory, restore_agent_sna
 
 def test_missing_executable_fails_load(execution_state_factory, agent_state_repository_factory):
     state = execution_state_factory()
-    snapshot = ExecutionSnapshot.capture(state)
-    snapshot["profile"]["static_tool_names"] = ["deleted_tool"]
+    snapshot = serialize_state(state)
+    snapshot["agent_profile"]["static_tools"] = ["deleted_tool"]
     repository, _ = agent_state_repository_factory(rows=[{"snapshot": snapshot}])
     with pytest.raises(AgentStatePersistenceError):
         repository.load(state.execution.id, state_type=AgentState,
@@ -233,7 +235,7 @@ def test_graph_node_failure_keeps_owner_revision_current(execution_state_factory
     owner = execution_state_factory(revision=3)
     saved = record_agent_saves()
 
-    @persisted_operation(ProgressPhase.REASONING)
+    @persisted_operation(NodeName.REASONER)
     def fail(state):
         raise ValueError("provider failed")
 
@@ -336,7 +338,7 @@ def test_failed_node_persists_safe_failure_progress(execution_state_factory, rec
     state = execution_state_factory(revision=1)
     saves = record_agent_saves()
 
-    @persisted_operation(ProgressPhase.REASONING)
+    @persisted_operation(NodeName.REASONER)
     def fail(state):
         raise ValueError("private provider error; secret arguments")
 
@@ -379,6 +381,8 @@ def test_successful_checkpoint_saves_snapshot(execution_state_factory, record_ag
 ])
 def test_completion_uses_execution_outcome(agent_state_factory, answer_status, execution_status, expected):
     state = agent_state_factory()
+    state.update_progress(NodeName.EXECUTOR, message="Reading records")
     state.result = state.result.copy(answer_status=answer_status, execution_status=execution_status)
     state.finish_execution()
     assert state.execution.status is expected
+    assert state.progress.node is None

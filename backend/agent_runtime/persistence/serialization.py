@@ -1,0 +1,127 @@
+"""Encode AgentState's fields directly, excluding live objects and separate rows."""
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import fields, is_dataclass
+from datetime import date, datetime
+from enum import Enum
+from functools import partial
+import json
+from typing import TYPE_CHECKING, Any, Callable, get_type_hints
+from uuid import UUID
+
+from langchain_core.messages import messages_from_dict, messages_to_dict
+from pydantic import BaseModel, TypeAdapter
+
+from agent_runtime.models.agent_profile import AgentDelegationArgs, AgentProfile
+from retrieval.evidence import ToolResult
+
+if TYPE_CHECKING:
+    from agent_runtime.models.agent_state import AgentState
+
+# Execution/progress have dedicated columns; children have independent rows.
+# Model clients are recreated, never stored.
+NON_JSON_STATE_FIELDS = frozenset({"execution", "progress", "substates", "llm"})
+
+
+def _profile_data(profile: AgentProfile) -> dict[str, Any]:
+    data = {item.name: getattr(profile, item.name) for item in fields(profile) if item.init}
+    data = {key: sorted(value) if isinstance(value, set) else value for key, value in data.items()}
+    data["static_tools"] = [tool.name for tool in profile.static_tools]
+    data["tools_by_name"] = sorted(profile.tools_by_name)
+    schema = profile.delegation_args_schema
+    data["delegation_args_schema"] = f"{schema.__module__}:{schema.__qualname__}"
+    return data
+
+
+def _json_value(value: Any) -> Any:
+    """Keep complete JSON data; reject unsupported values instead of stringifying."""
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, Enum):
+        return _json_value(value.value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    if isinstance(value, AgentProfile):
+        return _json_value(_profile_data(value))
+    if isinstance(value, ToolResult):
+        return _json_value({**value.model_dump(mode="python"), "visible_evidence_ids": value.visible_evidence_ids})
+    if isinstance(value, BaseModel):
+        return _json_value(value.model_dump(mode="python"))
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: _json_value(getattr(value, item.name)) for item in fields(value)}
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item) for item in value]
+    if isinstance(value, dict) and all(isinstance(key, str) for key in value):
+        return {key: _json_value(item) for key, item in value.items()}
+    raise TypeError(f"Unsupported state value: {type(value).__name__}")
+
+
+def serialize_state(state: AgentState) -> dict[str, Any]:
+    # The registry imports AgentState through discovery, so resolve it at use time.
+    from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, AgentTool, available_agent_tools
+
+    data = {item.name: getattr(state, item.name) for item in fields(state) if item.name not in NON_JSON_STATE_FIELDS}
+    data["reasoner_message_history"] = messages_to_dict(state.reasoner_message_history)
+    agent_tools = {tool.name: tool for tool in available_agent_tools(state)}
+    for tool in state.agent_profile.tools_by_name.values():
+        target = (getattr(tool, "metadata", None) or {}).get("agent_name")
+        if target:
+            registered = GLOBAL_TOOL_REGISTRY.get(target, user_id=state.execution_context.user_profile.user_id)
+            if not isinstance(registered, AgentTool):
+                raise ValueError(f"Registered executable {target!r} is not an agent tool")
+            agent_tools[target] = registered
+    data["agent_tools"] = {name: tool.agent_profile for name, tool in agent_tools.items()}
+    return json.loads(json.dumps(_json_value(data), allow_nan=False))
+
+
+def _restore_profile(data: dict[str, Any], resolve_tool: Callable[[str], Any]) -> AgentProfile:
+    configuration = dict(data)
+    tool_names = configuration.pop("tools_by_name")
+    schema_name = configuration.pop("delegation_args_schema")
+    schema = AgentDelegationArgs
+    if schema_name != f"{schema.__module__}:{schema.__qualname__}":
+        schema = resolve_tool(configuration["name"]).args_schema
+        if schema_name != f"{schema.__module__}:{schema.__qualname__}":
+            raise ValueError("Registered agent delegation schema differs from saved schema")
+    profile = TypeAdapter(AgentProfile).validate_python({
+        **configuration, "static_tools": [resolve_tool(name) for name in configuration["static_tools"]],
+        "delegation_args_schema": schema,
+    })
+    profile.tools_by_name = {name: resolve_tool(name) for name in tool_names}
+    return profile
+
+
+def deserialize_state(
+    data: dict[str, Any], state_type: type[AgentState], *, resolve_tool: Callable[..., Any],
+    llm: Any | None = None, register_profiles: Callable[..., None] | None = None,
+) -> AgentState:
+    data = deepcopy(data)
+    agent_tools = data.pop("agent_tools")
+    field_names = {item.name for item in fields(state_type)} - NON_JSON_STATE_FIELDS
+    if data.keys() != field_names:
+        raise ValueError(f"Invalid state fields: missing={field_names - data.keys()}, unknown={data.keys() - field_names}")
+    annotations = get_type_hints(state_type)
+    values = {
+        name: TypeAdapter(annotations[name]).validate_python(value)
+        for name, value in data.items() if name not in {"agent_profile", "reasoner_message_history"}
+    }
+    if register_profiles is not None:
+        resolve_tool = partial(resolve_tool, user_id=values["execution_context"].user_profile.user_id)
+    profiles = [_restore_profile(profile, resolve_tool) for profile in agent_tools.values()]
+    if register_profiles is not None:
+        register_profiles(profiles, user_id=values["execution_context"].user_profile.user_id)
+    values["agent_profile"] = _restore_profile(data["agent_profile"], resolve_tool)
+    values["reasoner_message_history"] = messages_from_dict(data["reasoner_message_history"])
+    state = state_type.new(agent_profile=values["agent_profile"], inputs=values["inputs"],
+                           execution_context=values["execution_context"], llm=llm)
+    for name, value in values.items():
+        setattr(state, name, value)
+    for name in state.inputs.tool_names:
+        resolve_tool(name)
+    if state.inputs.discovered_capabilities is not None:
+        for tool in state.inputs.discovered_capabilities.tools:
+            resolve_tool(tool.name)
+    return state

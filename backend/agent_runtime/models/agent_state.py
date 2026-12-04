@@ -9,6 +9,7 @@ from langchain_core.messages import ToolMessage
 
 from agent_runtime.compaction import filter_evidence
 from agent_runtime.models.agent_checkpoint import CheckpointState
+from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
@@ -23,7 +24,7 @@ from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
 from capabilities.registry.repository import message_repository
 from agent_runtime.persistence.repository import AgentStateRepository
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 
 @dataclass
 class AgentState:
@@ -109,8 +110,8 @@ class AgentState:
             register_profiles=register_agent_tools,
         )
 
-    def update_progress(self, phase: ProgressPhase, *, message: str) -> None:
-        self.progress.phase = phase
+    def update_progress(self, node: NodeName | None, *, message: str) -> None:
+        self.progress.node = node
         self.progress.message = message
         if self.execution.revision:
             self.save_state()
@@ -122,7 +123,7 @@ class AgentState:
         )
         self.execution.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
         self.update_progress(
-            ProgressPhase.FAILED if failed else ProgressPhase.COMPLETED,
+            None,
             message="Unable to complete your request" if failed else "Request complete",
         )
 

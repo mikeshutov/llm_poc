@@ -9,9 +9,10 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from db.connection import get_connection
+from agent_runtime.constants import NodeName
 from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentStateRevisionConflict
-from agent_runtime.persistence.snapshot import ExecutionSnapshot
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase, UNSAVED_REVISION
+from agent_runtime.persistence.serialization import serialize_state, deserialize_state
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, UNSAVED_REVISION
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
 if TYPE_CHECKING:
@@ -32,18 +33,19 @@ class AgentStateRepository:
         execution = state.execution
         progress = state.progress
         try:
-            snapshot = ExecutionSnapshot.capture(state)
+            snapshot = serialize_state(state)
             roundtrip_id = state.execution_context.roundtrip_id if execution.parent_state_id is None else None
             if (roundtrip_id is None) == (execution.parent_state_id is None):
                 raise ValueError("An execution requires exactly one of roundtrip or parent ownership")
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
-                values = (str(state.agent_name), execution.status.value, execution.message_cursor, progress.phase.value,
+                values = (str(state.agent_name), execution.status.value, execution.message_cursor,
+                          progress.node.value if progress.node is not None else None,
                           progress.message, Jsonb(snapshot))
                 if execution.revision == UNSAVED_REVISION:
                     cursor.execute(
                         """INSERT INTO agent_state
                            (id, roundtrip_id, parent_state_id, agent_name, status, message_cursor,
-                            progress_phase, progress_message, snapshot, revision)
+                            progress_node, progress_message, snapshot, revision)
                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
                            RETURNING revision""",
                         (execution.id, roundtrip_id, execution.parent_state_id, *values),
@@ -51,7 +53,7 @@ class AgentStateRepository:
                 else:
                     cursor.execute(
                         """UPDATE agent_state SET agent_name = %s, status = %s, message_cursor = %s,
-                           progress_phase = %s, progress_message = %s, snapshot = %s,
+                           progress_node = %s, progress_message = %s, snapshot = %s,
                            revision = revision + 1, updated_at = now()
                            WHERE id = %s AND revision = %s
                              AND parent_state_id IS NOT DISTINCT FROM %s
@@ -84,15 +86,16 @@ class AgentStateRepository:
                 rows = cursor.fetchall()
             states: dict[UUID, AgentState] = {}
             for row in rows:
-                state = ExecutionSnapshot.model_validate(row["snapshot"]).restore(
-                    state_type, resolve_tool=resolve_tool, llm=llm, register_profiles=register_profiles,
+                state = deserialize_state(
+                    row["snapshot"], state_type, resolve_tool=resolve_tool, llm=llm, register_profiles=register_profiles,
                 )
                 state.execution = ExecutionState(
                     id=row["id"], parent_state_id=row["parent_state_id"], revision=row["revision"],
                     message_cursor=row["message_cursor"], status=AgentLifecycleStatus(row["status"]),
                 )
                 state.progress = ExecutionProgress(
-                    phase=ProgressPhase(row["progress_phase"]), message=row["progress_message"],
+                    node=NodeName(row["progress_node"]) if row["progress_node"] is not None else None,
+                    message=row["progress_message"],
                 )
                 states[state.execution.id] = state
             if execution_id not in states:

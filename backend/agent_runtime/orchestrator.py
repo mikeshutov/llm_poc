@@ -4,10 +4,7 @@ from langgraph.graph import END, StateGraph
 from langsmith import traceable
 from common.logging import compact_trace_inputs, compact_trace_outputs
 
-from agent_runtime.constants import (
-    ENRICH_STATE_EDGE,
-    NodeName,
-)
+from agent_runtime.constants import NodeName
 from agent_runtime.models.orchestrator_graph_state import OrchestratorGraphState
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.agent_profile import AgentName
@@ -15,7 +12,7 @@ from agent_runtime.context import bind_agent_context
 from agents.main.request import initialize_request_agent_state
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.persistence.errors import AgentStatePersistenceError
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agents.main.orchestration import (
     enrich_state_node,
     run_main_request_strategy_node,
@@ -28,10 +25,10 @@ class OrchestratorGraph:
 
     def _build_graph(self):
         builder = StateGraph(OrchestratorGraphState)
-        builder.add_node(ENRICH_STATE_EDGE, enrich_state_node)
+        builder.add_node(NodeName.ENRICH_STATE.value, enrich_state_node)
         builder.add_node(NodeName.MAIN_REQUEST_STRATEGY.value, run_main_request_strategy_node)
-        builder.set_entry_point(ENRICH_STATE_EDGE)
-        builder.add_edge(ENRICH_STATE_EDGE, NodeName.MAIN_REQUEST_STRATEGY.value)
+        builder.set_entry_point(NodeName.ENRICH_STATE.value)
+        builder.add_edge(NodeName.ENRICH_STATE.value, NodeName.MAIN_REQUEST_STRATEGY.value)
         builder.add_edge(NodeName.MAIN_REQUEST_STRATEGY.value, END)
         
         return builder.compile()
@@ -60,7 +57,7 @@ def run_agent(main_state: MainState) -> OrchestratorResult:
     state = initialize_request_agent_state(main_state)
     if state.execution.revision:
         state.execution.status = AgentLifecycleStatus.RUNNING
-        state.update_progress(ProgressPhase.PREPARING, message="Preparing your request")
+        state.update_progress(None, message="Preparing your request")
     with bind_agent_context(state):
         try:
             result = _ORCHESTRATOR.run(main_state)

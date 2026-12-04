@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.agent_question import AgentQuestionStatus
 from agent_runtime.persistence.errors import AgentQuestionConflict
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
@@ -37,7 +37,7 @@ def test_questions_follow_execution_tree_and_survive_snapshot_saves(
     questions.answer(first.id, "CSV")
     questions.cancel(second.id)
     root.execution.status = AgentLifecycleStatus.WAITING_FOR_INPUT
-    root.progress.phase = ProgressPhase.WAITING_FOR_INPUT
+    root.progress.node = None
     states.save(root)
     assert questions.get(first.id).answer == "CSV"
     assert [item.id for item in questions.list_pending(root.execution.id)] == [third.id]

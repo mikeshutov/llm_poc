@@ -45,7 +45,7 @@ CREATE TABLE agent_state (
     agent_name TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'failed')),
     message_cursor BIGINT NOT NULL DEFAULT -1 CHECK (message_cursor >= -1),
-    progress_phase TEXT NOT NULL,
+    progress_node TEXT,
     progress_message TEXT NOT NULL,
     revision BIGINT NOT NULL CHECK (revision > 0),
     snapshot JSONB NOT NULL,

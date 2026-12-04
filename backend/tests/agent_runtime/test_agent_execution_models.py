@@ -1,9 +1,11 @@
+
+from agent_runtime.constants import NodeName
 from dataclasses import fields, replace
 
 import pytest
 
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase, INITIAL_MESSAGE_CURSOR, UNSAVED_REVISION
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, INITIAL_MESSAGE_CURSOR, UNSAVED_REVISION
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.persistence.errors import AgentStateRevisionConflict
 
@@ -16,7 +18,7 @@ def test_agent_state_groups_execution_and_progress(agent_state_factory):
     assert state.execution.revision == UNSAVED_REVISION
     assert state.execution.parent_state_id is None
     assert state.execution.status == AgentLifecycleStatus.PENDING
-    assert state.progress.phase == ProgressPhase.PREPARING
+    assert state.progress.node is None
     assert not {
         "execution_id", "parent_state_id", "message_cursor", "revision", "status",
         "progress_phase", "progress_message",
@@ -29,9 +31,9 @@ def test_execution_groups_are_independent_by_default(agent_state_factory):
     assert first.execution is not second.execution
     assert first.progress is not second.progress
     first.execution.message_cursor = 12
-    first.update_progress(ProgressPhase.TOOLS, message="Reading records")
+    first.update_progress(NodeName.EXECUTOR, message="Reading records")
     assert second.execution.message_cursor == INITIAL_MESSAGE_CURSOR
-    assert second.progress.phase == ProgressPhase.PREPARING
+    assert second.progress.node is None
 
 
 def test_detached_writers_have_independent_revisions(execution_state_factory, record_agent_saves):
