@@ -27,33 +27,33 @@ def test_questions_follow_execution_tree_and_survive_snapshot_saves(
     ))
     states.save(other)
     request_id = uuid4()
-    first = questions.create(child.execution_id, "Which format?", choices=["CSV", "JSON"], request_id=request_id)
-    second = questions.create(child.execution_id, "Which period?", request_id=request_id)
-    third = questions.create(grandchild.execution_id, "Which source?")
-    questions.create(other.execution_id, "Unrelated turn")
-    assert {item.id for item in questions.list_pending(root.execution_id)} == {first.id, second.id, third.id}
-    assert questions.list_pending(child.execution_id) == []  # Conversation queries must start at a root.
+    first = questions.create(child.execution.id, "Which format?", choices=["CSV", "JSON"], request_id=request_id)
+    second = questions.create(child.execution.id, "Which period?", request_id=request_id)
+    third = questions.create(grandchild.execution.id, "Which source?")
+    questions.create(other.execution.id, "Unrelated turn")
+    assert {item.id for item in questions.list_pending(root.execution.id)} == {first.id, second.id, third.id}
+    assert questions.list_pending(child.execution.id) == []  # Conversation queries must start at a root.
     assert questions.get(first.id).request_id == questions.get(second.id).request_id
     questions.answer(first.id, "CSV")
     questions.cancel(second.id)
-    root.status = AgentLifecycleStatus.WAITING_FOR_INPUT
-    root.progress_phase = ProgressPhase.WAITING_FOR_INPUT
+    root.execution.status = AgentLifecycleStatus.WAITING_FOR_INPUT
+    root.progress.phase = ProgressPhase.WAITING_FOR_INPUT
     states.save(root)
     assert questions.get(first.id).answer == "CSV"
-    assert [item.id for item in questions.list_pending(root.execution_id)] == [third.id]
-    stored = connection.execute("SELECT * FROM agent_state WHERE id = %s", (root.execution_id,)).fetchone()
-    assert stored["message_cursor"] == root.message_cursor
+    assert [item.id for item in questions.list_pending(root.execution.id)] == [third.id]
+    stored = connection.execute("SELECT * FROM agent_state WHERE id = %s", (root.execution.id,)).fetchone()
+    assert stored["message_cursor"] == root.execution.message_cursor
     assert stored["status"] == AgentLifecycleStatus.WAITING_FOR_INPUT
     assert "questions" not in stored["snapshot"]
     connection.execute("DELETE FROM conversation_roundtrip WHERE id = %s", (turns[0],))
     assert questions.get(first.id) is None and questions.get(third.id) is None
-    assert len(questions.list_pending(other.execution_id)) == 1
+    assert len(questions.list_pending(other.execution.id)) == 1
 
 
 def test_question_answers_cannot_overwrite_another_reply(execution_test_database, persisted_execution_tree):
     connection, connect, _, _ = execution_test_database
     root, _, _ = persisted_execution_tree
-    question = AgentQuestionRepository(connection).create(root.execution_id, "Which format?")
+    question = AgentQuestionRepository(connection).create(root.execution.id, "Which format?")
     barrier = Barrier(2)
 
     def answer(text):
@@ -78,7 +78,7 @@ def test_linked_answers_require_a_user_message_in_the_owning_conversation(
     connection, _, _, turns = execution_test_database
     root, _, grandchild = persisted_execution_tree
     questions = AgentQuestionRepository(connection)
-    question = questions.create(grandchild.execution_id, "Which source?")
+    question = questions.create(grandchild.execution.id, "Which source?")
     tool_message_id = connection.execute(
         "SELECT id FROM conversation_message WHERE role <> %s LIMIT 1", (ROLE_USER,),
     ).fetchone()["id"]
@@ -99,7 +99,7 @@ def test_linked_answers_require_a_user_message_in_the_owning_conversation(
     )
     answered = questions.answer(question.id, "CSV", answer_message_id=reply.id)
     assert answered.answer_message_id == reply.id
-    assert connection.execute("SELECT message_cursor FROM agent_state WHERE id = %s", (root.execution_id,)).fetchone()["message_cursor"] == root.message_cursor
+    assert connection.execute("SELECT message_cursor FROM agent_state WHERE id = %s", (root.execution.id,)).fetchone()["message_cursor"] == root.execution.message_cursor
     connection.execute("DELETE FROM conversation_message WHERE id = %s", (reply.id,))
     assert questions.get(question.id).answer == "CSV"
     assert questions.get(question.id).answer_message_id is None

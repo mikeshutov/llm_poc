@@ -51,7 +51,7 @@ def add_checkpoint(
         raise ValueError(f"Unknown evidence IDs for this agent: {', '.join(sorted(unknown_ids))}")
     state.filter_checkpoint_evidence(selected_ids)
     state.checkpoints.entries.append(entry)
-    if state.revision:
+    if state.execution.revision:
         state.save_state()
     return ToolResult(result={
         "checkpoint": entry.checkpoint,

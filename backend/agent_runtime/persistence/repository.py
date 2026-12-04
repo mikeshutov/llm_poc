@@ -12,6 +12,7 @@ from db.connection import get_connection
 from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentStateRevisionConflict
 from agent_runtime.persistence.snapshot import ExecutionSnapshot
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase, UNSAVED_REVISION
+from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
 if TYPE_CHECKING:
     from agent_runtime.models.agent_state import AgentState
@@ -28,22 +29,24 @@ class AgentStateRepository:
         return nullcontext(self._connection) if self._connection is not None else get_connection()
 
     def save(self, state: AgentState) -> None:
+        execution = state.execution
+        progress = state.progress
         try:
             snapshot = ExecutionSnapshot.capture(state)
-            roundtrip_id = state.execution_context.roundtrip_id if state.parent_state_id is None else None
-            if (roundtrip_id is None) == (state.parent_state_id is None):
+            roundtrip_id = state.execution_context.roundtrip_id if execution.parent_state_id is None else None
+            if (roundtrip_id is None) == (execution.parent_state_id is None):
                 raise ValueError("An execution requires exactly one of roundtrip or parent ownership")
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
-                values = (str(state.agent_name), state.status.value, state.message_cursor, state.progress_phase.value,
-                          state.progress_message, Jsonb(snapshot))
-                if state.revision == UNSAVED_REVISION:
+                values = (str(state.agent_name), execution.status.value, execution.message_cursor, progress.phase.value,
+                          progress.message, Jsonb(snapshot))
+                if execution.revision == UNSAVED_REVISION:
                     cursor.execute(
                         """INSERT INTO agent_state
                            (id, roundtrip_id, parent_state_id, agent_name, status, message_cursor,
                             progress_phase, progress_message, snapshot, revision)
                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
                            RETURNING revision""",
-                        (state.execution_id, roundtrip_id, state.parent_state_id, *values),
+                        (execution.id, roundtrip_id, execution.parent_state_id, *values),
                     )
                 else:
                     cursor.execute(
@@ -54,16 +57,16 @@ class AgentStateRepository:
                              AND parent_state_id IS NOT DISTINCT FROM %s
                              AND roundtrip_id IS NOT DISTINCT FROM %s
                            RETURNING revision""",
-                        (*values, state.execution_id, state.revision, state.parent_state_id, roundtrip_id),
+                        (*values, execution.id, execution.revision, execution.parent_state_id, roundtrip_id),
                     )
                 row = cursor.fetchone()
                 if row is None:
-                    raise AgentStateRevisionConflict(f"Stale execution revision: {state.execution_id}")
-                state.revision = row["revision"]
+                    raise AgentStateRevisionConflict(f"Stale execution revision: {execution.id}")
+                execution.revision = row["revision"]
         except AgentStatePersistenceError:
             raise
         except Exception as exc:
-            raise AgentStatePersistenceError(f"Could not save execution {state.execution_id}") from exc
+            raise AgentStatePersistenceError(f"Could not save execution {execution.id}") from exc
 
     def load(
         self, execution_id: UUID, *, state_type: type[AgentState], resolve_tool: Callable[..., Any],
@@ -84,19 +87,19 @@ class AgentStateRepository:
                 state = ExecutionSnapshot.model_validate(row["snapshot"]).restore(
                     state_type, resolve_tool=resolve_tool, llm=llm, register_profiles=register_profiles,
                 )
-                state.execution_id = row["id"]
-                state.parent_state_id = row["parent_state_id"]
-                state.revision = row["revision"]
-                state.message_cursor = row["message_cursor"]
-                state.progress_message = row["progress_message"]
-                state.status = AgentLifecycleStatus(row["status"])
-                state.progress_phase = ProgressPhase(row["progress_phase"])
-                states[state.execution_id] = state
+                state.execution = ExecutionState(
+                    id=row["id"], parent_state_id=row["parent_state_id"], revision=row["revision"],
+                    message_cursor=row["message_cursor"], status=AgentLifecycleStatus(row["status"]),
+                )
+                state.progress = ExecutionProgress(
+                    phase=ProgressPhase(row["progress_phase"]), message=row["progress_message"],
+                )
+                states[state.execution.id] = state
             if execution_id not in states:
                 raise AgentStatePersistenceError(f"Execution not found: {execution_id}")
             for state in states.values():
-                if state.parent_state_id in states:
-                    states[state.parent_state_id].substates[state.execution_id] = state
+                if state.execution.parent_state_id in states:
+                    states[state.execution.parent_state_id].substates[state.execution.id] = state
             return states[execution_id]
         except AgentStatePersistenceError:
             raise

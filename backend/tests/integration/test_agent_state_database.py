@@ -57,10 +57,10 @@ def test_state_ownership_independent_saves_and_deletion_cascade(
     repository.save(grandchild)
     child.inputs.task = "Not saved"
     repository.save(root)
-    stored = connection.execute("SELECT * FROM agent_state WHERE id = %s", (child.execution_id,)).fetchone()
+    stored = connection.execute("SELECT * FROM agent_state WHERE id = %s", (child.execution.id,)).fetchone()
     assert stored["revision"] == 1 and stored["roundtrip_id"] is None
     assert stored["snapshot"]["inputs"]["task"] != child.inputs.task
-    assert repository.get_main_state_id(turns[0]) == root.execution_id
+    assert repository.get_main_state_id(turns[0]) == root.execution.id
     with pytest.raises(AgentStatePersistenceError):
         repository.save(execution_state_factory(execution_context=context))
     connection.execute("DELETE FROM conversation_roundtrip WHERE id = %s", (turns[0],))
@@ -72,7 +72,7 @@ def test_concurrent_stale_revision_is_rejected(execution_test_database, executio
     state = execution_state_factory(execution_context=execution_context_factory(
         conversation_id=str(conversation_id), roundtrip_id=turns[0]))
     AgentStateRepository(connection).save(state)
-    writers = [replace(state), replace(state)]
+    writers = [replace(state, execution=replace(state.execution), progress=replace(state.progress)) for _ in range(2)]
     barrier = Barrier(2)
 
     def save(writer):

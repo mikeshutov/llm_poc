@@ -111,7 +111,7 @@ def test_parallel_delegations_isolate_mutable_run_state(
 
     first, second = (children[task] for task in tasks)
     assert first is not second
-    for attribute in ("inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs", "checkpoints"):
+    for attribute in ("execution", "progress", "inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs", "checkpoints"):
         assert getattr(first, attribute) is not getattr(second, attribute)
     assert GLOBAL_TOOL_REGISTRY.get("delegate").agent_profile is profile
     assert len(parent.substates) == 2

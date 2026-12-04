@@ -93,7 +93,7 @@ def _apply_evaluation(
 
 
 @traceable(name="Evaluator Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
-@persisted_operation(ProgressPhase.EVALUATING)
+@persisted_operation(ProgressPhase.EVALUATING, message="Checking the results")
 def run_evaluator(state: AgentState) -> AgentState:
     execution_context = state.execution_context
     tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]

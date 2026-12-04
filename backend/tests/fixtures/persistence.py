@@ -34,13 +34,13 @@ def execution_state_factory(agent_state_factory, execution_context_factory):
                 )
             )
         state = agent_state_factory(**kwargs)
-        state.revision = revision
+        state.execution.revision = revision
         if parent is not None:
-            state.parent_state_id = parent.execution_id
-            state.message_cursor = parent.message_cursor
-            parent.substates[state.execution_id] = state
+            state.execution.parent_state_id = parent.execution.id
+            state.execution.message_cursor = parent.execution.message_cursor
+            parent.substates[state.execution.id] = state
         if message_cursor is not None:
-            state.message_cursor = message_cursor
+            state.execution.message_cursor = message_cursor
         return state
     return create
 
@@ -57,12 +57,12 @@ def record_agent_saves(monkeypatch, agent_state_row_factory):
             with lock:
                 if error is not None:
                     raise error
-                expected = revisions.get(state.execution_id, state.revision)
-                if state.revision != expected:
+                expected = revisions.get(state.execution.id, state.execution.revision)
+                if state.execution.revision != expected:
                     raise AgentStateRevisionConflict("Stale test execution revision")
-                record = agent_state_row_factory(state, revision=state.revision + 1)
-                state.revision = record["revision"]
-                revisions[state.execution_id] = state.revision
+                record = agent_state_row_factory(state, revision=state.execution.revision + 1)
+                state.execution.revision = record["revision"]
+                revisions[state.execution.id] = state.execution.revision
                 records.append(record)
 
         monkeypatch.setattr(AgentState, "save_state", save)
@@ -83,15 +83,15 @@ def restore_agent_snapshot():
 def agent_state_row_factory():
     def create(state, **overrides):
         return {
-            "id": state.execution_id,
-            "parent_state_id": state.parent_state_id,
-            "roundtrip_id": state.execution_context.roundtrip_id if state.parent_state_id is None else None,
+            "id": state.execution.id,
+            "parent_state_id": state.execution.parent_state_id,
+            "roundtrip_id": state.execution_context.roundtrip_id if state.execution.parent_state_id is None else None,
             "snapshot": ExecutionSnapshot.capture(state),
-            "status": state.status,
-            "revision": state.revision,
-            "message_cursor": state.message_cursor,
-            "progress_phase": state.progress_phase,
-            "progress_message": state.progress_message,
+            "status": state.execution.status,
+            "revision": state.execution.revision,
+            "message_cursor": state.execution.message_cursor,
+            "progress_phase": state.progress.phase,
+            "progress_message": state.progress.message,
             **overrides,
         }
     return create

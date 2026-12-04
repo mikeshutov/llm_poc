@@ -3,12 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from langchain_core.messages import ToolMessage
 
 from agent_runtime.compaction import filter_evidence
 from agent_runtime.models.agent_checkpoint import CheckpointState
+from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
 from llm.conversation_model_config import ConversationModelConfig, PLANNER_STAGE
@@ -22,32 +23,27 @@ from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
 from capabilities.registry.repository import message_repository
 from agent_runtime.persistence.repository import AgentStateRepository
-from agent_runtime.models.agent_lifecycle import (
-    AgentLifecycleStatus, ProgressPhase, PROGRESS_MESSAGES, INITIAL_MESSAGE_CURSOR, UNSAVED_REVISION,
-)
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
 
 @dataclass
 class AgentState:
+    """Agent working data with separate execution bookkeeping and user progress."""
+
     agent_profile: AgentProfile
-    execution_id: UUID = field(default_factory=uuid4)
-    parent_state_id: UUID | None = None
-    substates: dict[UUID, "AgentState"] = field(default_factory=dict)
-    message_cursor: int = INITIAL_MESSAGE_CURSOR
-    status: AgentLifecycleStatus = AgentLifecycleStatus.PENDING
-    progress_phase: ProgressPhase = ProgressPhase.PREPARING
-    progress_message: str = PROGRESS_MESSAGES[ProgressPhase.PREPARING]
-    revision: int = UNSAVED_REVISION
     inputs: AgentInputs = field(default_factory=AgentInputs)
-    direct_tool_results: list[ToolResult] = field(default_factory=list)
-    executed_request_signatures: list[str] = field(default_factory=list)
-    evidence_refs: dict[str, str] = field(default_factory=dict)
     execution_context: AgentExecutionContext = field(default_factory=AgentExecutionContext)
+    execution: ExecutionState = field(default_factory=ExecutionState)
+    progress: ExecutionProgress = field(default_factory=ExecutionProgress)
+    substates: dict[UUID, "AgentState"] = field(default_factory=dict)
     node_states: AgentNodeStates = field(default_factory=AgentNodeStates)
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
     checkpoints: CheckpointState = field(default_factory=CheckpointState)
     checkpoint_history_index: int = 0
+    direct_tool_results: list[ToolResult] = field(default_factory=list)
+    executed_request_signatures: list[str] = field(default_factory=list)
+    evidence_refs: dict[str, str] = field(default_factory=dict)
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().main_agent.planner.provider,
@@ -113,10 +109,10 @@ class AgentState:
             register_profiles=register_agent_tools,
         )
 
-    def update_progress(self, phase: ProgressPhase, *, message: str | None = None) -> None:
-        self.progress_phase = phase
-        self.progress_message = message or PROGRESS_MESSAGES[phase]
-        if self.revision:
+    def update_progress(self, phase: ProgressPhase, *, message: str) -> None:
+        self.progress.phase = phase
+        self.progress.message = message
+        if self.execution.revision:
             self.save_state()
 
     def finish_execution(self, *, failed: bool = False) -> None:
@@ -124,8 +120,11 @@ class AgentState:
             failed or self.result.answer_status == AnswerStatus.FAILED
             or self.result.execution_status == ExecutionStatus.FAILED
         )
-        self.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
-        self.update_progress(ProgressPhase.FAILED if failed else ProgressPhase.COMPLETED)
+        self.execution.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
+        self.update_progress(
+            ProgressPhase.FAILED if failed else ProgressPhase.COMPLETED,
+            message="Unable to complete your request" if failed else "Request complete",
+        )
 
     @property
     def max_turns(self) -> int:

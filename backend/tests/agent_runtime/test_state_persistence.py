@@ -21,7 +21,7 @@ from agents.main.request import TOP_LEVEL_PROFILE
 from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY, REGISTERED_AGENTS
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.service import run_request_orchestrator_for_query
-from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase, PROGRESS_MESSAGES
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressPhase
 from agent_runtime.strategies.react.graph import ReactStrategy
 from agent_runtime.strategies.react.decision import DecisionResult
 from agent_runtime.models.decision import DecisionStatus
@@ -30,8 +30,10 @@ from agent_runtime.models.agent_profile import AgentName
 from common.config import ANONYMOUS_OWNER
 
 
-def test_all_progress_phases_have_centralized_messages():
-    assert set(PROGRESS_MESSAGES) == set(ProgressPhase)
+def test_progress_updates_require_an_explicit_message(agent_state_factory):
+    state = agent_state_factory()
+    with pytest.raises(TypeError):
+        state.update_progress(ProgressPhase.REASONING)
 
 
 def test_snapshot_roundtrip(execution_state_factory, evidence_factory, restore_agent_snapshot,
@@ -71,7 +73,7 @@ def test_snapshot_roundtrip(execution_state_factory, evidence_factory, restore_a
     restored.checkpoints.entries.clear()
     restored.direct_tool_results[0].result.clear()
     assert state.checkpoints.entries and state.direct_tool_results[0].result
-    assert "llm" not in snapshot and "substates" not in snapshot
+    assert not {"llm", "substates", "execution", "progress"} & snapshot.keys()
 
 
 def test_reload_registers_saved_agent_tool_without_creating_a_child(
@@ -97,7 +99,7 @@ def test_reload_registers_saved_agent_tool_without_creating_a_child(
     assert len(seen) == 1
     assert seen[0].agent_profile is registered.agent_profile
     assert seen[0].inputs.task == "Run the saved tool"
-    assert restored.substates == {seen[0].execution_id: seen[0]}
+    assert restored.substates == {seen[0].execution.id: seen[0]}
 
 
 def test_repository_revision_and_ownership(execution_state_factory, agent_state_repository_factory):
@@ -105,20 +107,20 @@ def test_repository_revision_and_ownership(execution_state_factory, agent_state_
     child = execution_state_factory(parent=state)
     repository, cursor = agent_state_repository_factory(row={"revision": 1})
     repository.save(state)
-    assert state.revision == 1 and child.revision == 0
+    assert state.execution.revision == 1 and child.execution.revision == 0
     assert cursor.execute.call_count == 1
     assert cursor.execute.call_args.args[1][1] == state.execution_context.roundtrip_id
     cursor.fetchone.return_value = {"revision": 2}
     repository.save(state)
-    assert state.revision == 2
+    assert state.execution.revision == 2
     assert "AND revision = %s" in cursor.execute.call_args.args[0]
     cursor.fetchone.return_value = None
     with pytest.raises(AgentStateRevisionConflict):
         repository.save(state)
-    assert state.revision == 2
+    assert state.execution.revision == 2
     cursor.fetchone.return_value = {"revision": 1}
     repository.save(child)
-    assert cursor.execute.call_args.args[1][1:3] == (None, state.execution_id)
+    assert cursor.execute.call_args.args[1][1:3] == (None, state.execution.id)
 
 
 @pytest.mark.parametrize("unsupported", [object(), {1: "non-string key"}, float("nan")])
@@ -149,7 +151,7 @@ def test_progress_does_not_advance_cursor(execution_state_factory, record_agent_
     state = execution_state_factory(revision=1, message_cursor=18)
     saves = record_agent_saves()
     state.update_progress(ProgressPhase.TOOLS, message="Searching the web")
-    assert state.message_cursor == 18
+    assert state.execution.message_cursor == 18
     assert len(saves) == 1
     assert saves[0]["progress_message"] == "Searching the web"
 
@@ -162,11 +164,13 @@ def test_load_tree_is_independent(execution_state_factory,
     repository, _ = agent_state_repository_factory(rows=[
         agent_state_row_factory(state, revision=3, message_cursor=12) for state in [grandchild, root, child]
     ])
-    loaded = repository.load(root.execution_id, state_type=AgentState,
+    loaded = repository.load(root.execution.id, state_type=AgentState,
                              resolve_tool=GLOBAL_TOOL_REGISTRY.get, llm=object())
-    assert loaded.substates[child.execution_id].substates[grandchild.execution_id].revision == 3
-    assert loaded.message_cursor == 12
-    assert loaded.substates[child.execution_id].execution_context is not loaded.execution_context
+    assert loaded.substates[child.execution.id].substates[grandchild.execution.id].execution.revision == 3
+    assert loaded.execution.message_cursor == 12
+    assert loaded.substates[child.execution.id].execution_context is not loaded.execution_context
+    assert loaded.substates[child.execution.id].execution is not loaded.execution
+    assert loaded.substates[child.execution.id].progress is not loaded.progress
 
 
 def test_database_error_is_dedicated(execution_state_factory, agent_state_repository_factory):
@@ -176,7 +180,7 @@ def test_database_error_is_dedicated(execution_state_factory, agent_state_reposi
     with pytest.raises(AgentStatePersistenceError) as error:
         repository.save(state)
     assert isinstance(error.value.__cause__, RuntimeError)
-    assert state.revision == 0
+    assert state.execution.revision == 0
 
 
 @pytest.mark.parametrize("owned", [True, False], ids=["owned", "borrowed"])
@@ -214,7 +218,7 @@ def test_missing_executable_fails_load(execution_state_factory, agent_state_repo
     snapshot["profile"]["static_tool_names"] = ["deleted_tool"]
     repository, _ = agent_state_repository_factory(rows=[{"snapshot": snapshot}])
     with pytest.raises(AgentStatePersistenceError):
-        repository.load(state.execution_id, state_type=AgentState,
+        repository.load(state.execution.id, state_type=AgentState,
                         resolve_tool=Mock(side_effect=KeyError("deleted_tool")), llm=object())
 
 
@@ -234,8 +238,8 @@ def test_graph_node_failure_keeps_owner_revision_current(execution_state_factory
         raise ValueError("provider failed")
 
     with bind_agent_context(owner), pytest.raises(ValueError):
-        fail(replace(owner))
-    assert owner.revision == 5 and owner.status == AgentLifecycleStatus.FAILED
+        fail(replace(owner, execution=replace(owner.execution), progress=replace(owner.progress)))
+    assert owner.execution.revision == 5 and owner.execution.status == AgentLifecycleStatus.FAILED
     assert [row["revision"] for row in saved] == [4, 5]
 
 
@@ -243,13 +247,13 @@ def test_parallel_delegations_have_fresh_identity_cursor_and_independent_saves(
     delegated_agent_state_factory, record_agent_saves, monkeypatch,
 ):
     parent = delegated_agent_state_factory()
-    parent.revision = 1
-    parent.message_cursor = 17
+    parent.execution.revision = 1
+    parent.execution.message_cursor = 17
     barrier = Barrier(2)
     saved = record_agent_saves()
 
     def discovery(state, **kwargs):
-        assert state.revision == 2  # Pending and discovery boundaries saved first.
+        assert state.execution.revision == 2  # Pending and discovery boundaries saved first.
         barrier.wait(timeout=5)
         return CapabilityDiscoveryResult()
 
@@ -264,14 +268,14 @@ def test_parallel_delegations_have_fresh_identity_cursor_and_independent_saves(
         list(pool.map(lambda _: run(), range(2)))
     assert len(parent.substates) == 2
     assert len({row["id"] for row in saved}) == 2
-    assert all((row["parent_state_id"], row["message_cursor"]) == (parent.execution_id, 17) for row in saved)
-    assert parent.revision == 1  # No writes to the parent from tool threads.
-    assert all(child.status == AgentLifecycleStatus.COMPLETED for child in parent.substates.values())
+    assert all((row["parent_state_id"], row["message_cursor"]) == (parent.execution.id, 17) for row in saved)
+    assert parent.execution.revision == 1  # No writes to the parent from tool threads.
+    assert all(child.execution.status == AgentLifecycleStatus.COMPLETED for child in parent.substates.values())
 
 
 def test_child_save_failure_prevents_discovery(delegated_agent_state_factory, record_agent_saves, monkeypatch):
     parent = delegated_agent_state_factory()
-    parent.revision = 1
+    parent.execution.revision = 1
     discover = Mock()
     record_agent_saves(error=AgentStatePersistenceError("offline"))
     monkeypatch.setattr("agent_runtime.execution.tool_executor.capability_discovery", discover)
@@ -287,7 +291,7 @@ def test_request_saves_triggering_cursor_before_execution(request_service_factor
     def run(main):
         assert len(harness.saves) == 1
         assert harness.saves[0]["message_cursor"] == 19
-        assert main.main_agent_state.revision == 1
+        assert main.main_agent_state.execution.revision == 1
         return result
 
     harness.run_agent.side_effect = run
@@ -310,7 +314,7 @@ def test_nested_delegation_records_immediate_parent(delegated_agent_state_factor
     child_ids = []
 
     def run(child):
-        child_ids.append(child.execution_id)
+        child_ids.append(child.execution.id)
         if child.agent_name == AgentName.DELEGATE:
             child.inputs.discovered_capabilities = None
             execute_agent_tool(child, AgentName.CODING, {"task": "Small edit"})
@@ -323,9 +327,9 @@ def test_nested_delegation_records_immediate_parent(delegated_agent_state_factor
         execute_agent_tool(parent, AgentName.DELEGATE, {"task": "Work"})
     child = parent.substates[child_ids[0]]
     grandchild = child.substates[child_ids[1]]
-    assert child.parent_state_id == parent.execution_id
-    assert grandchild.parent_state_id == child.execution_id
-    assert grandchild.execution_id not in parent.substates
+    assert child.execution.parent_state_id == parent.execution.id
+    assert grandchild.execution.parent_state_id == child.execution.id
+    assert grandchild.execution.id not in parent.substates
 
 
 def test_failed_node_persists_safe_failure_progress(execution_state_factory, record_agent_saves):
@@ -339,24 +343,25 @@ def test_failed_node_persists_safe_failure_progress(execution_state_factory, rec
     with pytest.raises(ValueError):
         fail(state)
     assert saves[-1]["status"] == AgentLifecycleStatus.FAILED
-    assert saves[-1]["progress_message"] == PROGRESS_MESSAGES[ProgressPhase.FAILED]
+    assert saves[-1]["progress_message"] == "Unable to complete your request"
 
 
 def test_real_graph_keeps_revision_across_reconstructed_states(
     react_agent_state_factory, plan_factory, record_agent_saves, monkeypatch,
 ):
     owner = react_agent_state_factory()
-    owner.revision = 1
-    owner.message_cursor = 9
+    owner.execution.revision = 1
+    owner.execution.message_cursor = 9
     record_agent_saves()
     monkeypatch.setattr("agent_runtime.strategies.react.graph.run_decision", lambda *args, **kwargs:
                         DecisionResult(plan=plan_factory(steps=[]), status=DecisionStatus.SATISFIED))
     with bind_agent_context(owner):
         completed = ReactStrategy().run(owner, thread_id="unit-test")
     completed.finish_execution()
-    assert completed.revision == 4 and completed.message_cursor == 9
-    assert owner.revision == 3
-    assert completed.status is AgentLifecycleStatus.COMPLETED
+    assert completed.execution.revision == 4 and completed.execution.message_cursor == 9
+    assert completed.execution is owner.execution
+    assert owner.execution.revision == 4  # Reconstructed graph states share this execution's bookkeeping.
+    assert completed.execution.status is AgentLifecycleStatus.COMPLETED
 
 
 def test_successful_checkpoint_saves_snapshot(execution_state_factory, record_agent_saves):
@@ -376,4 +381,4 @@ def test_completion_uses_execution_outcome(agent_state_factory, answer_status, e
     state = agent_state_factory()
     state.result = state.result.copy(answer_status=answer_status, execution_status=execution_status)
     state.finish_execution()
-    assert state.status is expected
+    assert state.execution.status is expected

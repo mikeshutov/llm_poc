@@ -20,7 +20,7 @@ from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 @dataclass(frozen=True)
 class DirectReturnStrategy:
-    @persisted_operation(ProgressPhase.REASONING)
+    @persisted_operation(ProgressPhase.REASONING, message="Reviewing your request")
     def _reasoner(self, state: AgentState) -> AgentState:
         if state.node_states.planner.plan_count >= state.max_turns:
             return state

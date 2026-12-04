@@ -43,7 +43,7 @@ def _plan_was_entirely_duplicate_rejected(state: AgentState) -> bool:
 
 @dataclass(frozen=True)
 class ReactStrategy:
-    @persisted_operation(ProgressPhase.REASONING)
+    @persisted_operation(ProgressPhase.REASONING, message="Reviewing your request")
     def _decide(self, state: AgentState, *, callsite: str) -> AgentState:
         if state.node_states.planner.plan_count >= state.max_turns:
             return state

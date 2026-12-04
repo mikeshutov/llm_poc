@@ -1,5 +1,16 @@
 # Agent execution state
 
+`AgentState` separates execution bookkeeping from its working data:
+
+- `state.execution`: ID, immediate parent ID, lifecycle status, message cursor, and revision.
+- `state.progress`: current phase and explicitly supplied user-facing message.
+- Inputs, profile, context, results, checkpoints, and executed `substates` remain on `AgentState`.
+
+The repository flattens execution and progress into the existing indexed columns;
+they are not duplicated in the JSONB working-data snapshot. No database layout
+change is needed for this grouping. Independently loaded executions have independent
+bookkeeping objects; graph reconstructions of the same run share its bookkeeping.
+
 `AgentState.save_state()` saves one execution, using an optimistic revision.
 `AgentState.load_state(execution_id)` restores that execution and its executed
 substate tree. Loading does not run a strategy, replay tools, or resume a request.
@@ -41,9 +52,10 @@ are not implemented here. Latest phase/message fields contain deterministic,
 user-safe labels rather than reasoning, arguments, or provider errors.
 
 Tool-specific labels live on registered `Tool.progress_message` definitions.
-The executor records them under `ProgressPhase.TOOLS`; tools without a label use
-the generic runtime message. Mixed concurrent batches use the runtime's gathering
-message. Lifecycle and non-tool progress remain runtime-owned.
+The executor records them under `ProgressPhase.TOOLS`; tools without a label leave
+progress unchanged. Concurrent batches combine only the messages supplied by their
+tools. Runtime operations provide their own messages explicitly; there is no
+central fallback mapping. Lifecycle remains runtime-owned.
 
 ## User question scaffolding
 

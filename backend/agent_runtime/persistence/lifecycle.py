@@ -9,7 +9,7 @@ from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, ProgressP
 from agent_runtime.models.agent_state import AgentState
 
 
-def persisted_operation(phase: ProgressPhase):
+def persisted_operation(phase: ProgressPhase, *, message: str | None = None):
     def decorate(operation):
         operation_signature = signature(operation)
 
@@ -20,7 +20,7 @@ def persisted_operation(phase: ProgressPhase):
                 (name, value) for name, value in arguments.arguments.items() if isinstance(value, AgentState)
             )
             owner = current_agent_state.get()
-            if owner is not None and owner is not state and owner.execution_id == state.execution_id:
+            if owner is not None and owner is not state and owner.execution.id == state.execution.id:
                 # LangGraph reconstructs dataclass state at node boundaries. Keep
                 # the execution owner's revision/current snapshot in sync, also
                 # when a node raises instead of returning its state channels.
@@ -28,19 +28,22 @@ def persisted_operation(phase: ProgressPhase):
                     setattr(owner, field.name, getattr(state, field.name))
                 arguments.arguments[state_parameter] = owner
                 state = owner
-            if state.revision:
-                state.status = AgentLifecycleStatus.RUNNING
-                state.update_progress(phase)
+            if state.execution.revision:
+                state.execution.status = AgentLifecycleStatus.RUNNING
+                if message is not None:
+                    state.update_progress(phase, message=message)
+                else:
+                    state.save_state()
             with bind_agent_context(state):
                 try:
                     result = operation(*arguments.args, **arguments.kwargs)
                 except AgentStatePersistenceError:
                     raise
                 except Exception:
-                    if state.revision:
+                    if state.execution.revision:
                         state.finish_execution(failed=True)
                     raise
-            if result.revision:
+            if result.execution.revision:
                 result.save_state()
             return result
         return run

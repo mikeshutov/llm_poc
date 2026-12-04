@@ -58,9 +58,9 @@ _ORCHESTRATOR = OrchestratorGraph()
 )
 def run_agent(main_state: MainState) -> OrchestratorResult:
     state = initialize_request_agent_state(main_state)
-    if state.revision:
-        state.status = AgentLifecycleStatus.RUNNING
-        state.update_progress(ProgressPhase.PREPARING)
+    if state.execution.revision:
+        state.execution.status = AgentLifecycleStatus.RUNNING
+        state.update_progress(ProgressPhase.PREPARING, message="Preparing your request")
     with bind_agent_context(state):
         try:
             result = _ORCHESTRATOR.run(main_state)

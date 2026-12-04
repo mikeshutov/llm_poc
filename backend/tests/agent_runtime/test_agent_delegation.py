@@ -32,7 +32,7 @@ def test_agent_tool_receives_explicit_task_and_normalizes_evidence(
     result = parent.direct_tool_results[0]
     assert seen[0].inputs.task == "Create a document."
     assert seen[0].inputs.evidence_ids == ["ev-1", "ev-2"]
-    assert parent.substates == {seen[0].execution_id: seen[0]}
+    assert parent.substates == {seen[0].execution.id: seen[0]}
     assert not result.result.get("error")
 
 

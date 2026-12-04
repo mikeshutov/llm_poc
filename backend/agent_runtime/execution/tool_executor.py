@@ -198,13 +198,13 @@ def execute_agent_tool(
             evidence_ids=args.get("evidence_ids", []),
         ),
     )
-    delegated_run.parent_state_id = agent_state.execution_id
-    delegated_run.message_cursor = agent_state.message_cursor
-    agent_state.substates[delegated_run.execution_id] = delegated_run
-    if agent_state.revision:
+    delegated_run.execution.parent_state_id = agent_state.execution.id
+    delegated_run.execution.message_cursor = agent_state.execution.message_cursor
+    agent_state.substates[delegated_run.execution.id] = delegated_run
+    if agent_state.execution.revision:
         delegated_run.save_state()
-        delegated_run.status = AgentLifecycleStatus.RUNNING
-        delegated_run.update_progress(ProgressPhase.DISCOVERY)
+        delegated_run.execution.status = AgentLifecycleStatus.RUNNING
+        delegated_run.update_progress(ProgressPhase.DISCOVERY, message="Discovering available capabilities")
     with bind_agent_context(delegated_run):
         try:
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
@@ -223,7 +223,7 @@ def execute_agent_tool(
             return _agent_completion_result(
                 agent_name=agent_name, state=delegated_run, error=str(exc),
             )
-    agent_state.substates[completed.execution_id] = completed
+    agent_state.substates[completed.execution.id] = completed
     completed.finish_execution()
     return _agent_completion_result(
         agent_name=agent_name,
@@ -341,17 +341,20 @@ def run_executor(agent_state: AgentState) -> AgentState:
             if not rejection and GLOBAL_TOOL_REGISTRY.can_run_concurrently(step.tool):
                 concurrent_steps.append((index, step, args))
             else:
-                agent_state.update_progress(ProgressPhase.TOOLS, message=_tool_progress_message(step.tool))
+                message = _tool_progress_message(step.tool)
+                if message:
+                    agent_state.update_progress(ProgressPhase.TOOLS, message=message)
                 results[index] = execute_step(
                     step, tool_results_by_step_id=prior_results, allowed_tool_names=allowed,
                     resolved_args=args, rejection_reason=rejection,
                 )
         if concurrent_steps:
-            labels = {_tool_progress_message(step.tool) for _, step, _ in concurrent_steps}
-            if len(labels) == 1:
-                agent_state.update_progress(ProgressPhase.TOOLS, message=next(iter(labels)))
-            else:
-                agent_state.update_progress(ProgressPhase.GATHERING)
+            labels = list(dict.fromkeys(
+                message for _, step, _ in concurrent_steps
+                if (message := _tool_progress_message(step.tool))
+            ))
+            if labels:
+                agent_state.update_progress(ProgressPhase.TOOLS, message="; ".join(labels))
             with ThreadPoolExecutor(max_workers=len(concurrent_steps)) as executor:
                 futures = [
                     executor.submit(

@@ -32,7 +32,7 @@ def _parse_answer(raw_content: str) -> SynthesisResult:
         )
 
 
-@persisted_operation(ProgressPhase.REASONING)
+@persisted_operation(ProgressPhase.REASONING, message="Reviewing your request")
 def run_reasoner(state: AgentState) -> AgentState:
     try:
         decision = run_decision(
