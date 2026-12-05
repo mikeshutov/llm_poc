@@ -1,4 +1,11 @@
-from api.schemas.common import Page, PaginationParams
-from api.schemas.domains import Memory
+from typing import Any
+from uuid import UUID
 
-__all__ = ["Memory", "Page", "PaginationParams"]
+from pydantic import BaseModel, Field
+
+
+class Memory(BaseModel):
+    memory_id: UUID
+    content: str
+    conversation_id: UUID | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)

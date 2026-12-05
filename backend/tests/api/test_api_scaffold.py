@@ -77,28 +77,19 @@ def test_openapi_metadata_and_schemas():
     assert {parameter["name"] for parameter in parameters} >= {"limit", "before", "after"}
 
 
-def test_all_scaffold_handlers_return_501():
+def test_implemented_routes_are_no_longer_scaffold_responses():
     client = TestClient(app)
     auth = {"Authorization": f"Bearer {jwt_for()}"}
-    values = {"conversation_id": uuid4(), "turn_id": uuid4(), "question_id": uuid4(), "asset_id": uuid4(), "agent_id": uuid4(), "memory_id": uuid4(), "file_id": uuid4()}
-    body = {
-        "POST /api/v1/dev/sessions": {"user_id": "dev-user"},
-        "POST /api/v1/conversations": {}, "POST /api/v1/conversations/{conversation_id}/turns": {"query": "hello"},
-        "POST /api/v1/questions/{question_id}/answer": {"answer": "yes"}, "PUT /api/v1/turns/{turn_id}/feedback": {"rating": 1},
-        "PUT /api/v1/conversations/{conversation_id}/model-config": {}, "POST /api/v1/agents": {"name": "test"},
-        "PATCH /api/v1/agents/{agent_id}": {"name": "test"}, "POST /api/v1/workspace/files": {"path": "x.txt", "content": ""},
-        "PATCH /api/v1/workspace/files/{file_id}": {"content": "x"},
-    }
-    for method, template in EXPECTED:
-        path = template
-        for name, value in values.items():
-            path = path.replace("{" + name + "}", str(value))
-        request_body = body.get(f"{method} {template}", {})
-        if method == "POST" and template == "/api/v1/files":
-            response = client.post(path, files={"file": ("test.txt", b"content", "text/plain")}, headers=auth)
-        else:
-            response = client.request(method, path, json=request_body, headers=auth)
-        assert response.status_code == 501, (method, path, response.text)
+    assert client.get("/api/v1/ready").status_code == 200
+    assert client.get("/api/v1/dev/profiles").status_code == 200
+    assert client.post("/api/v1/dev/sessions", json={"user_id": "dev-user"}).status_code == 200
+    assert client.get("/api/v1/me", headers=auth).status_code != 501
+
+
+def test_workspace_routes_remain_out_of_scope():
+    client = TestClient(app)
+    auth = {"Authorization": f"Bearer {jwt_for()}"}
+    assert client.get("/api/v1/workspace/files", headers=auth).status_code == 501
 
 
 def test_existing_routes_remain_available():
