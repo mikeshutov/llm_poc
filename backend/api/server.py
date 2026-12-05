@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import mimetypes
+import os
+from http import HTTPStatus
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from markdown_it import MarkdownIt
 
@@ -13,7 +16,24 @@ from common.config import FILES_DIR
 
 
 FILES_ROOT = Path(FILES_DIR).resolve()
-app = FastAPI(title="Application API")
+app = FastAPI(
+    title="Application API",
+    version="1.0.0",
+    description="Versioned REST contract for the React client. Endpoint ownership and authentication are documented per operation.",
+)
+
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv("API_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
@@ -28,10 +48,10 @@ def serve_file(file_path: str) -> Response:
     try:
         candidate.relative_to(FILES_ROOT)
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail="File not found") from exc
+        raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail="File not found") from exc
 
     if not candidate.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail="File not found")
 
     if candidate.suffix.casefold() == ".md":
         content = candidate.read_text(encoding="utf-8-sig")
@@ -61,3 +81,8 @@ def serve_file(file_path: str) -> Response:
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+from api.router import router as api_router
+
+app.include_router(api_router)
