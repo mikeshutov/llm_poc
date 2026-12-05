@@ -29,10 +29,10 @@ export function ConversationComposer({
     }
   }
   return (
-    <div className="rounded-xl border border-[#d9d5cc] bg-[#f4f1e9] p-2 text-[#292927] shadow-sm">
+    <div className="rounded-xl border border-marble-border bg-marble p-2 text-charcoal shadow-sm">
       <textarea
         aria-label="Ask the assistant"
-        className="min-h-16 w-full resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-[#8a867d]"
+        className="min-h-16 w-full resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-marble-placeholder"
         disabled={disabled}
         placeholder="What are you looking for or trying to learn about?"
         value={value ?? text}
@@ -48,14 +48,14 @@ export function ConversationComposer({
         }}
       />
       {file && (
-        <div className="mx-3 mb-2 flex items-center gap-2 rounded-md bg-[#e6e1d7] px-2 py-1.5 text-xs">
+        <div className="mx-3 mb-2 flex items-center gap-2 rounded-md bg-marble-raised px-2 py-1.5 text-xs">
           <FileUp size={14} /> <span className="truncate">{file.name}</span>
           <button aria-label="Remove attachment" className="ml-auto" onClick={() => setFile(undefined)}>
             <X size={14} />
           </button>
         </div>
       )}
-      <div className="flex items-center justify-between border-t border-[#d9d5cc] px-2 pt-2">
+      <div className="flex items-center justify-between border-t border-marble-border px-2 pt-2">
         <div>
           <input ref={inputRef} className="hidden" type="file" onChange={(event) => setFile(event.target.files?.[0])} />
           <Button aria-label="Attach file" size="icon" variant="ghost" onClick={() => inputRef.current?.click()}>
@@ -63,7 +63,7 @@ export function ConversationComposer({
           </Button>
         </div>
         <Button disabled={!(value ?? text).trim() || disabled} size="sm" onClick={submit}>
-          {disabled ? "Thinking…" : "Send"}
+          {disabled ? "Thinkingâ€¦" : "Send"}
           <Send size={14} />
         </Button>
       </div>

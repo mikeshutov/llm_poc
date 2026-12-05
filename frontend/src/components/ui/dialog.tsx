@@ -18,11 +18,11 @@ export function Dialog({ open, title, description, onClose, children }: DialogPr
       aria-modal="true"
       aria-label={title}
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#4a4741] bg-[#302f2c] p-6 text-[#f4f1e9] shadow-2xl shadow-black/40">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-charcoal-border bg-charcoal-surface p-6 text-marble shadow-2xl shadow-black/40">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-            {description && <p className="mt-1 text-sm text-[#aaa79e]">{description}</p>}
+            {description && <p className="mt-1 text-sm text-marble-dim">{description}</p>}
           </div>
           <Button aria-label="Close dialog" size="icon" variant="ghost" onClick={onClose}>
             <X size={17} />

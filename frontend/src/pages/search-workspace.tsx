@@ -5,7 +5,7 @@ export function SearchWorkspace() {
   const [draft, setDraft] = useState("")
   return (
     <section className="mx-auto max-w-3xl px-6 py-12">
-      <p className="mb-3 text-sm font-medium text-[#d8d3c7]">Conversation</p>
+      <p className="mb-3 text-sm font-medium text-marble-muted">Conversation</p>
       <h1 className="mb-6 text-3xl font-semibold">What are you looking for?</h1>
       <ConversationComposer value={draft} onChange={setDraft} onSubmit={(text) => setDraft(text)} />
       <div className="mt-6 flex flex-wrap gap-2">

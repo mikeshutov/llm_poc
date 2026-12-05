@@ -21,8 +21,8 @@ export function AgentsDialog({ open, agents, onClose }: { open: boolean; agents:
             {agents.map((agent) => (
               <Card as="article" key={agent.id} className="flex items-center justify-between p-3">
                 <div>
-                  <div className="text-sm font-semibold text-[#f4f1e9]">{agent.name}</div>
-                  <div className="text-xs text-[#aaa79e]">{agent.description}</div>
+                  <div className="text-sm font-semibold text-marble">{agent.name}</div>
+                  <div className="text-xs text-marble-dim">{agent.description}</div>
                 </div>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline">

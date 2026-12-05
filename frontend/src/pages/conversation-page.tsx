@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ConversationComposer } from "./conversation/conversation-composer"
 import { MessageList } from "./conversation/message-list"
-import type { Conversation, Message } from "../types/domain"
+import type { Conversation } from "../types/domain"
 
 type ConversationPageProps = {
   conversation: Conversation
@@ -17,15 +17,15 @@ export function ConversationPage({ conversation, onSend, onFeedback, onReplay, b
     <section className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-4xl flex-col px-5 py-8 sm:px-10">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#d8d3c7]">Conversation</p>
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-marble-muted">Conversation</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">{conversation.title}</h1>
         </div>
       </div>
       {showIntro && (
-        <div className="mb-8 rounded-xl border border-[#3d3b37] bg-[#302f2c] p-6">
-          <p className="text-sm font-medium text-[#d8d3c7]">LLM POC</p>
+        <div className="mb-8 rounded-xl border border-charcoal-subtle-border bg-charcoal-surface p-6">
+          <p className="text-sm font-medium text-marble-muted">LLM POC</p>
           <h2 className="mt-2 text-2xl font-semibold">What are you looking for?</h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-[#aaa79e]">
+          <p className="mt-3 max-w-xl text-sm leading-6 text-marble-dim">
             Ask questions, explore ideas, and get a clear response tailored to your needs.
           </p>
         </div>
@@ -34,7 +34,7 @@ export function ConversationPage({ conversation, onSend, onFeedback, onReplay, b
         {conversation.messages.length ? (
           <MessageList messages={conversation.messages} onFeedback={onFeedback} onReplay={onReplay} />
         ) : (
-          <div className="flex min-h-40 items-center justify-center text-sm text-[#aaa79e]">
+          <div className="flex min-h-40 items-center justify-center text-sm text-marble-dim">
             Start a conversation below.
           </div>
         )}
@@ -47,18 +47,8 @@ export function ConversationPage({ conversation, onSend, onFeedback, onReplay, b
             onSend(text, file)
           }}
         />
-        <p className="mt-2 text-center text-[11px] text-[#77736b]">Enter to send · Shift+Enter for a new line</p>
+        <p className="mt-2 text-center text-[11px] text-marble-faint">Enter to send Â· Shift+Enter for a new line</p>
       </div>
     </section>
   )
-}
-
-export function buildUserMessage(text: string, file?: File): Message {
-  return {
-    id: `message-${Date.now()}`,
-    role: "user",
-    content: text,
-    createdAt: new Date().toISOString(),
-    attachments: file ? [{ name: file.name, type: file.type, status: "ready" }] : undefined,
-  }
 }

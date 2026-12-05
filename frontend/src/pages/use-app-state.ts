@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { demoConversations, demoUser } from "../api/mock"
-import { buildUserMessage } from "./conversation-page"
 import type { Agent, Conversation, Job, Message, UserProfile } from "../types/domain"
 
 export type AppDialog = "profile" | "agents" | "jobs" | "model" | "new-user" | null
@@ -16,6 +15,16 @@ export const initialAgents: Agent[] = [
 export const initialJobs: Job[] = [
   { id: "job-1", name: "Weekly summary", schedule: "Every Monday at 9:00 AM", enabled: false },
 ]
+
+function buildUserMessage(text: string, file?: File): Message {
+  return {
+    id: `message-${Date.now()}`,
+    role: "user",
+    content: text,
+    createdAt: new Date().toISOString(),
+    attachments: file ? [{ name: file.name, type: file.type, status: "ready" }] : undefined,
+  }
+}
 
 export function useAppState() {
   const [conversations, setConversations] = useState<Conversation[]>(demoConversations)
@@ -79,7 +88,7 @@ export function useAppState() {
     appendMessage({
       id: `thinking-${Date.now()}`,
       role: "thinking",
-      content: "Thinking…",
+      content: "Thinkingâ€¦",
       createdAt: new Date().toISOString(),
     })
     window.setTimeout(() => {
@@ -93,7 +102,7 @@ export function useAppState() {
                   {
                     id: `message-${Date.now()}`,
                     role: "assistant",
-                    content: `I’m ready to help with “${text}”. Once the FastAPI turn endpoint is connected, this response will include live agent progress and evidence.`,
+                    content: `Iâ€™m ready to help with â€œ${text}â€. Once the FastAPI turn endpoint is connected, this response will include live agent progress and evidence.`,
                     createdAt: new Date().toISOString(),
                     roundtripId: `turn-${Date.now()}`,
                     sources: [],

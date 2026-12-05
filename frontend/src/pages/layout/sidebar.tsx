@@ -32,28 +32,28 @@ export function Sidebar({
       />
       <aside
         className={classNames(
-          "fixed inset-y-0 left-0 z-30 flex w-[280px] flex-col border-r border-border bg-[#292927] px-4 py-5 transition-transform lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-30 flex w-[280px] flex-col border-r border-border bg-charcoal px-4 py-5 transition-transform lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
         <div className="mb-6 flex items-center justify-between px-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f4f1e9] text-[#292927]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-marble text-charcoal">
               <Sparkles size={16} />
             </div>
-            <span className="text-[15px] font-semibold tracking-tight text-[#f4f1e9]">LLM POC</span>
+            <span className="text-[15px] font-semibold tracking-tight text-marble">LLM POC</span>
           </div>
           <Button aria-label="Close sidebar" className="lg:hidden" size="icon" variant="ghost" onClick={onClose}>
             <X size={17} />
           </Button>
         </div>
         <Button
-          className="mb-5 w-full justify-start gap-2.5 bg-[#f4f1e9] text-[#292927] shadow-sm hover:bg-white"
+          className="mb-5 w-full justify-start gap-2.5 bg-marble text-charcoal shadow-sm hover:bg-marble-bright"
           onClick={onNewSearch}
         >
           <Plus size={16} /> New conversation
         </Button>
-        <div className="mb-3 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#aaa79e]">
+        <div className="mb-3 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
           Conversations
         </div>
         <nav aria-label="Conversations" className="space-y-1 overflow-y-auto">
@@ -63,8 +63,8 @@ export function Sidebar({
               className={classNames(
                 "group flex items-center rounded-lg transition-colors",
                 activeConversation === conversation.id
-                  ? "bg-[#f4f1e9] text-[#292927] shadow-sm"
-                  : "text-[#aaa79e] hover:bg-white/10 hover:text-[#f4f1e9]",
+                  ? "bg-marble text-charcoal shadow-sm"
+                  : "text-marble-dim hover:bg-marble-bright/10 hover:text-marble",
               )}
             >
               <button
@@ -72,7 +72,7 @@ export function Sidebar({
                 onClick={() => onSelectConversation(conversation.id)}
               >
                 <div className="truncate text-[13px] font-medium">{conversation.title}</div>
-                <div className="mt-1 text-[11px] text-[#77736b]">{conversation.updatedAt}</div>
+                <div className="mt-1 text-[11px] text-marble-faint">{conversation.updatedAt}</div>
               </button>
               <div className="hidden pr-1 group-hover:flex">
                 <Button

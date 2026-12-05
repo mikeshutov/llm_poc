@@ -19,7 +19,7 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
       <div className="space-y-7">
         {messages.map((message) =>
           message.role === "thinking" ? (
-            <div key={message.id} className="text-sm italic text-[#aaa79e]">
+            <div key={message.id} className="text-sm italic text-marble-dim">
               {message.content}
             </div>
           ) : (
@@ -27,11 +27,11 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
               key={message.id}
               className={
                 message.role === "user"
-                  ? "ml-auto max-w-2xl rounded-2xl rounded-br-md bg-[#3a3936] px-4 py-3 text-sm text-[#f4f1e9]"
+                  ? "ml-auto max-w-2xl rounded-2xl rounded-br-md bg-charcoal-raised px-4 py-3 text-sm text-marble"
                   : "max-w-3xl"
               }
             >
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#aaa79e]">
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
                 {message.role === "user" ? "You" : "Assistant"}
               </div>
               {message.role === "user" ? (
@@ -40,7 +40,7 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
                 <>
                   <AssistantResult blocks={message.resultBlocks} content={message.content} />
                   {message.followUp && (
-                    <div className="mt-4 rounded-lg border-l-2 border-[#8b6d4c] bg-[#ece8df] px-3 py-2 text-sm text-[#44413b]">
+                    <div className="mt-4 rounded-lg border-l-2 border-warm-accent bg-marble-surface px-3 py-2 text-sm text-marble-text">
                       {message.followUp}
                     </div>
                   )}

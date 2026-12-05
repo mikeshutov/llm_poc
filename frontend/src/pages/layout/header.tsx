@@ -40,13 +40,13 @@ export function Header({
           variant="ghost"
           onClick={() => setMenuOpen((open) => !open)}
         >
-          <div className="h-7 w-7 rounded-full bg-[#d9c8b8]" />
+          <div className="h-7 w-7 rounded-full bg-avatar" />
           <span className="hidden text-sm font-medium sm:block">{selectedUser?.displayName ?? "Guest"}</span>
           <ChevronDown size={14} />
         </Button>
         {menuOpen && (
           <div
-            className="absolute right-0 top-11 z-40 w-56 rounded-lg border border-[#4a4741] bg-[#302f2c] p-2 text-[#f4f1e9] shadow-xl shadow-black/30"
+            className="absolute right-0 top-11 z-40 w-56 rounded-lg border border-charcoal-border bg-charcoal-surface p-2 text-marble shadow-xl shadow-black/30"
             role="menu"
           >
             <MenuItem
@@ -59,14 +59,14 @@ export function Header({
             />
             <div className="px-1">
               <label
-                className="block px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#aaa79e]"
+                className="block px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim"
                 htmlFor="user-switcher"
               >
                 Switch user
               </label>
               <select
                 aria-label="Select user"
-                className="w-full rounded-md border border-[#4a4741] bg-[#292927] px-2 py-2 text-xs text-[#f4f1e9]"
+                className="w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 text-xs text-marble"
                 id="user-switcher"
                 value={selectedUserId}
                 onChange={(event) => {
@@ -81,7 +81,7 @@ export function Header({
                 ))}
               </select>
             </div>
-            <div className="my-2 border-t border-[#4a4741]" />
+            <div className="my-2 border-t border-charcoal-border" />
             <MenuItem
               icon={<UserRound size={14} />}
               label="Profile details"
@@ -116,7 +116,7 @@ export function Header({
 function MenuItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <button
-      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-[#403e39]"
+      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-charcoal-hover"
       role="menuitem"
       onClick={onClick}
     >

@@ -13,11 +13,11 @@ export function JobsDialog({ open, jobs, onClose }: { open: boolean; jobs: Job[]
         {jobs.map((job) => (
           <Card as="article" key={job.id} className="flex items-center justify-between p-3">
             <div>
-              <div className="text-sm font-semibold text-[#f4f1e9]">{job.name}</div>
-              <div className="text-xs text-[#aaa79e]">{job.schedule}</div>
+              <div className="text-sm font-semibold text-marble">{job.name}</div>
+              <div className="text-xs text-marble-dim">{job.schedule}</div>
             </div>
             <div className="flex items-center gap-2">
-              <span className={job.enabled ? "text-xs text-emerald-300" : "text-xs text-[#aaa79e]"}>
+              <span className={job.enabled ? "text-xs text-emerald-300" : "text-xs text-marble-dim"}>
                 {job.enabled ? "Enabled" : "Disabled"}
               </span>
               <Button size="sm" variant="outline">

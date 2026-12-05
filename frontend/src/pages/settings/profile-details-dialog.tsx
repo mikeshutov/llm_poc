@@ -83,8 +83,8 @@ export function ProfileDetailsDialog({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card className="p-4">
-      <div className="text-2xl font-semibold text-[#f4f1e9]">{value}</div>
-      <div className="mt-1 text-xs text-[#aaa79e]">{label}</div>
+      <div className="text-2xl font-semibold text-marble">{value}</div>
+      <div className="mt-1 text-xs text-marble-dim">{label}</div>
     </Card>
   )
 }
