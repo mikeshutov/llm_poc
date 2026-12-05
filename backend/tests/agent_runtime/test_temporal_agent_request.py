@@ -23,7 +23,7 @@ from personalization.profile.models import GeoMetadata
         "current_datetime": "2026-01-01T12:00:00-05:00", "current_weekday": "Thursday",
         "timezone": "America/Toronto", "location": {"city": "Toronto"},
     }),
-    AgentRequestReference("conversation", "roundtrip"),
+    AgentRequestReference("conversation", "roundtrip", "execution"),
 ])
 def test_request_payloads_roundtrip_through_temporal_converter(value):
     async def verify():
@@ -49,7 +49,10 @@ def test_activity_forwards_request_and_returns_persisted_ids(
 ):
     roundtrip = conversation_roundtrip_factory()
     service = MagicMock(return_value=(object(), roundtrip))
+    state_repository = MagicMock()
+    state_repository.get_main_state_id.return_value = "execution-id"
     monkeypatch.setattr(activities, "run_request_orchestrator_for_query", service)
+    monkeypatch.setattr(activities, "AgentStateRepository", lambda: state_repository)
     request = AgentRequestInput(str(roundtrip.conversation_id).upper(), "user", "Question", 2, geometadata)
 
     result = ActivityEnvironment().run(activities.run_agent_request, request)
@@ -61,8 +64,25 @@ def test_activity_forwards_request_and_returns_persisted_ids(
         context_limit=2,
         geometadata=GeoMetadata.model_validate(geometadata) if geometadata is not None else None,
     )
-    assert result == AgentRequestReference(str(roundtrip.conversation_id), str(roundtrip.id))
-    assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id"}
+    assert result == AgentRequestReference(str(roundtrip.conversation_id), str(roundtrip.id), "execution-id")
+    assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id"}
+    state_repository.get_main_state_id.assert_called_once()
+
+
+def test_activity_requires_persisted_agent_state(conversation_roundtrip_factory, monkeypatch):
+    roundtrip = conversation_roundtrip_factory()
+    monkeypatch.setattr(
+        activities, "run_request_orchestrator_for_query", MagicMock(return_value=(object(), roundtrip)),
+    )
+    repository = MagicMock()
+    repository.get_main_state_id.return_value = None
+    monkeypatch.setattr(activities, "AgentStateRepository", lambda: repository)
+
+    with pytest.raises(RuntimeError, match="Agent state was not persisted"):
+        ActivityEnvironment().run(
+            activities.run_agent_request,
+            AgentRequestInput(str(roundtrip.conversation_id), "user", "Question"),
+        )
 
 
 def test_invalid_geometadata_does_not_execute_request(monkeypatch):
@@ -88,7 +108,7 @@ def test_activity_propagates_service_failure_without_retry(monkeypatch, error):
 
 def test_workflow_invokes_one_activity_with_safe_policy(monkeypatch):
     request = AgentRequestInput("conversation", "user", "Question")
-    reference = AgentRequestReference("conversation", "roundtrip")
+    reference = AgentRequestReference("conversation", "roundtrip", "execution")
     execute = AsyncMock(return_value=reference)
     monkeypatch.setattr(workflows.workflow, "execute_activity", execute)
 

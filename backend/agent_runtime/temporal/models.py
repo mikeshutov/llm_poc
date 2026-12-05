@@ -15,3 +15,4 @@ class AgentRequestInput:
 class AgentRequestReference:
     conversation_id: str
     roundtrip_id: str
+    execution_id: str
