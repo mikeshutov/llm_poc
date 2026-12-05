@@ -9,7 +9,7 @@ import pdfplumber
 from docx import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from common.config import CHUNK_ENCODING, FILES_DIR, IMAGE_MIME_PREFIX, UTF8_ENCODING
+from common.config import CHUNK_ENCODING, IMAGE_MIME_PREFIX, UTF8_ENCODING
 from assets.repository.asset_chunk_repository import AssetChunkRepository
 from assets.repository.asset_repository import AssetRepository
 from assets.files.storage import scoped_file_path

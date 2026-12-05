@@ -3,7 +3,7 @@ from __future__ import annotations
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from integrations.edhrec import EDHREC_COMMANDER_URL_TEMPLATE, EdhrecClient, EdhrecCommanderPage, EdhrecComboLink
+from integrations.edhrec import EDHREC_COMMANDER_URL_TEMPLATE, EdhrecClient, EdhrecComboLink
 from integrations.scryfall import ScryfallCard, ScryfallClient, ScryfallClientError
 from retrieval.evidence import EvidenceUrl, EvidenceUrlType, EvidenceView, ToolResult
 from capabilities.registry.constants import TOOL_NAME_GET_COMMANDER_DETAILS
