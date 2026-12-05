@@ -1,7 +1,13 @@
 from temporalio import activity
 
 from agent_runtime.service import run_request_orchestrator_for_query
-from agent_runtime.temporal.models import AgentRequestInput, AgentRequestReference
+from agent_runtime.temporal.models import (
+    AgentRequestAgentResult,
+    AgentRequestInput,
+    AgentRequestResult,
+    AgentRequestResultBlock,
+    AgentRequestReference,
+)
 from agent_runtime.persistence.repository import AgentStateRepository
 from personalization.profile.models import GeoMetadata
 from uuid import UUID
@@ -28,19 +34,25 @@ def run_agent_request(request: AgentRequestInput) -> AgentRequestReference:
         conversation_id=str(roundtrip.conversation_id),
         roundtrip_id=str(roundtrip.id),
         execution_id=str(execution_id),
-        result={
-            "agent_result": {
-                "tool_call_ids": [str(value) for value in orchestrator_result.agent_result.tool_call_ids],
-                "relevant_evidence_ids": [
+        result=AgentRequestResult(
+            agent_result=AgentRequestAgentResult(
+                tool_call_ids=[str(value) for value in orchestrator_result.agent_result.tool_call_ids],
+                relevant_evidence_ids=[
                     str(value) for value in orchestrator_result.agent_result.relevant_evidence_ids
                 ],
-                "answer_status": orchestrator_result.agent_result.answer_status.value,
-                "execution_status": orchestrator_result.agent_result.execution_status.value,
-            },
-            "result_blocks": [block.model_dump(mode="json") for block in orchestrator_result.result_blocks],
-            "answer": list(orchestrator_result.answer),
-            "next_question": orchestrator_result.next_question,
-            "roundtrip_summary": orchestrator_result.roundtrip_summary,
-            "roundtrip_latency_ms": orchestrator_result.roundtrip_latency_ms,
-        },
+                answer_status=orchestrator_result.agent_result.answer_status.value,
+                execution_status=orchestrator_result.agent_result.execution_status.value,
+            ),
+            result_blocks=[
+                AgentRequestResultBlock(
+                    content=block.content,
+                    evidence_ids=list(block.evidence_ids),
+                )
+                for block in orchestrator_result.result_blocks
+            ],
+            answer=list(orchestrator_result.answer),
+            next_question=orchestrator_result.next_question,
+            roundtrip_summary=orchestrator_result.roundtrip_summary,
+            roundtrip_latency_ms=orchestrator_result.roundtrip_latency_ms,
+        ),
     )

@@ -12,6 +12,8 @@ from temporalio.converter import DataConverter
 from temporalio.testing import ActivityEnvironment
 
 from agent_runtime.temporal.activities import agent_request as activities
+from agent_runtime.temporal import client as temporal_client
+from agent_runtime.temporal.constants import AGENT_REQUEST_WORKFLOW_ID_FORMAT
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.temporal.models import AgentRequestInput, AgentRequestReference
 from agent_runtime.temporal.workflows import agent_request as workflows
@@ -39,6 +41,29 @@ def test_request_defaults():
     request = AgentRequestInput("conversation", "user", "Question")
     assert request.context_limit == 5
     assert request.geometadata is None
+
+
+def test_execute_agent_request_uses_shared_temporal_client(monkeypatch):
+    request = AgentRequestInput("conversation", "user", "Question")
+    reference = AgentRequestReference("conversation", "roundtrip", "execution")
+    client = MagicMock()
+    client.execute_workflow = AsyncMock(return_value=reference)
+    connect = AsyncMock(return_value=client)
+    monkeypatch.setattr(temporal_client.TemporalClient, "connect", connect)
+
+    result = asyncio.run(temporal_client.execute_agent_request(request))
+
+    assert result is reference
+    connect.assert_awaited_once_with()
+    client.execute_workflow.assert_awaited_once()
+    assert client.execute_workflow.call_args.args[1] == request
+    workflow_id = client.execute_workflow.call_args.kwargs["workflow_id"]
+    assert workflow_id.startswith("agent-request-user-conversation-")
+    assert workflow_id == AGENT_REQUEST_WORKFLOW_ID_FORMAT.format(
+        user_id="user",
+        conversation_id="conversation",
+        request_id=workflow_id.rsplit("-", 1)[-1],
+    )
 
 
 @pytest.mark.parametrize("geometadata", [None, {
@@ -69,7 +94,7 @@ def test_activity_forwards_request_and_returns_persisted_ids(
     assert result.roundtrip_id == str(roundtrip.id)
     assert result.execution_id == "execution-id"
     assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id", "result"}
-    assert result.result["answer"] == ["answer"]
+    assert result.result.answer == ["answer"]
     state_repository.get_main_state_id.assert_called_once()
 
 

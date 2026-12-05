@@ -13,7 +13,9 @@ backend/
       activities/                # Agent request Activities
       workflows/                 # Agent request workflows
       models.py                  # Temporal request/reference payloads
-      client.py                  # Start, wait, cancel, terminate, signal, query
+      client.py                  # Agent-specific Temporal request adapter
+  temporal/
+    client.py                    # Shared TemporalClient for all jobs
     temporal_agent_runner.py     # Registers workflows and starts the worker
 ```
 
@@ -46,10 +48,10 @@ main.py
   -> Temporal result returned to main.py
 ```
 
-The client standardizes `start_agent_request`, `wait_for_workflow`,
-`cancel_workflow`, `terminate_workflow`, `signal_workflow`, and
-`query_workflow`. The prompt path uses start plus wait; lifecycle methods are
-available for callers that need workflow control.
+The shared `temporal.client.TemporalClient` initializes the Temporal connection
+from settings and standardizes starting, waiting, cancelling, terminating,
+signalling, and querying any workflow. The agent runtime adapter adds the
+agent-specific request and result conversion on top of it.
 
 To run the worker locally, stop the Docker worker and run:
 
