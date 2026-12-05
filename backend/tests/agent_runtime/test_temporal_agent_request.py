@@ -12,6 +12,9 @@ from temporalio.converter import DataConverter
 from temporalio.testing import ActivityEnvironment
 
 from agent_runtime.temporal.activities import agent_request as activities
+from agent_runtime.temporal import client as temporal_client
+from agent_runtime.temporal.constants import AGENT_REQUEST_WORKFLOW_ID_FORMAT
+from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.temporal.models import AgentRequestInput, AgentRequestReference
 from agent_runtime.temporal.workflows import agent_request as workflows
 from personalization.profile.models import GeoMetadata
@@ -40,6 +43,29 @@ def test_request_defaults():
     assert request.geometadata is None
 
 
+def test_execute_agent_request_uses_shared_temporal_client(monkeypatch):
+    request = AgentRequestInput("conversation", "user", "Question")
+    reference = AgentRequestReference("conversation", "roundtrip", "execution")
+    client = MagicMock()
+    client.execute_workflow = AsyncMock(return_value=reference)
+    connect = AsyncMock(return_value=client)
+    monkeypatch.setattr(temporal_client.TemporalClient, "connect", connect)
+
+    result = asyncio.run(temporal_client.execute_agent_request(request))
+
+    assert result is reference
+    connect.assert_awaited_once_with()
+    client.execute_workflow.assert_awaited_once()
+    assert client.execute_workflow.call_args.args[1] == request
+    workflow_id = client.execute_workflow.call_args.kwargs["workflow_id"]
+    assert workflow_id.startswith("agent-request-user-conversation-")
+    assert workflow_id == AGENT_REQUEST_WORKFLOW_ID_FORMAT.format(
+        user_id="user",
+        conversation_id="conversation",
+        request_id=workflow_id.rsplit("-", 1)[-1],
+    )
+
+
 @pytest.mark.parametrize("geometadata", [None, {
     "current_datetime": "2026-01-01T12:00:00-05:00", "current_weekday": "Thursday",
     "timezone": "America/Toronto", "location": {"city": "Toronto"},
@@ -48,7 +74,7 @@ def test_activity_forwards_request_and_returns_persisted_ids(
     conversation_roundtrip_factory, monkeypatch, geometadata,
 ):
     roundtrip = conversation_roundtrip_factory()
-    service = MagicMock(return_value=(object(), roundtrip))
+    service = MagicMock(return_value=(OrchestratorResult(answer=["answer"]), roundtrip))
     state_repository = MagicMock()
     state_repository.get_main_state_id.return_value = "execution-id"
     monkeypatch.setattr(activities, "run_request_orchestrator_for_query", service)
@@ -64,8 +90,11 @@ def test_activity_forwards_request_and_returns_persisted_ids(
         context_limit=2,
         geometadata=GeoMetadata.model_validate(geometadata) if geometadata is not None else None,
     )
-    assert result == AgentRequestReference(str(roundtrip.conversation_id), str(roundtrip.id), "execution-id")
-    assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id"}
+    assert result.conversation_id == str(roundtrip.conversation_id)
+    assert result.roundtrip_id == str(roundtrip.id)
+    assert result.execution_id == "execution-id"
+    assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id", "result"}
+    assert result.result.answer == ["answer"]
     state_repository.get_main_state_id.assert_called_once()
 
 

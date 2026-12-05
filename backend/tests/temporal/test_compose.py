@@ -19,12 +19,27 @@ def test_temporal_services_have_ordered_setup_and_isolated_databases():
     assert yaml.safe_load((ROOT / "services/temporal/dynamicconfig.yaml").read_text()) == {}
     assert services["temporal"]["image"] == "temporalio/server:1.32.2"
     assert services["temporal-schema-setup"]["image"] == "temporalio/admin-tools:1.32.2"
-    assert services["temporal-ui"]["image"] == "temporalio/ui:2.56.1"
+    assert services["temporal-ui"]["image"] == "temporalio/ui:2.58.1"
     for name in ("temporal", "temporal-ui"):
         assert all(port.startswith("127.0.0.1:") for port in services[name]["ports"])
     assert "profiles" not in services["temporal-agent-runner"]
     assert "@db:5432/products" in services["temporal-agent-runner"]["environment"]["DATABASE_URL"]
+    assert services["temporal-agent-runner"]["depends_on"]["reranker"]["condition"] == "service_healthy"
+    assert services["temporal-agent-runner"]["depends_on"]["attribute-classifier"]["condition"] == "service_healthy"
+    assert services["temporal-agent-runner"]["depends_on"]["completion-evaluator"]["condition"] == "service_healthy"
+    assert services["temporal-agent-runner"]["environment"]["RERANKER_SERVICE_URL"] == "http://reranker:8080"
+    assert services["temporal-agent-runner"]["environment"]["ATTRIBUTE_CLASSIFIER_SERVICE_URL"] == "http://attribute-classifier:8081"
+    assert services["temporal-agent-runner"]["environment"]["COMPLETION_EVALUATOR_SERVICE_URL"] == "http://completion-evaluator:8082"
+    runner_environment = services["temporal-agent-runner"]["environment"]
+    assert runner_environment["BRAVE_SEARCH_API_KEY"] == "${BRAVE_SEARCH_API_KEY:-}"
+    assert runner_environment["LANGSMITH_TRACING"] == "${LANGSMITH_TRACING:-}"
+    assert runner_environment["LANGSMITH_ENDPOINT"] == "${LANGSMITH_ENDPOINT:-}"
+    assert runner_environment["LANGSMITH_API_KEY"] == "${LANGSMITH_API_KEY:-}"
+    assert runner_environment["LANGSMITH_PROJECT"] == "${LANGSMITH_PROJECT:-}"
     assert services["temporal-agent-runner"]["healthcheck"]["test"][-1] == "temporal.primitives.health"
+    assert services["reranker"]["healthcheck"]["test"][0:3] == ["CMD", "python", "-c"]
+    assert services["attribute-classifier"]["healthcheck"]["test"][0:3] == ["CMD", "python", "-c"]
+    assert services["completion-evaluator"]["healthcheck"]["test"][0:3] == ["CMD", "python", "-c"]
     dockerfile = (ROOT / "services/temporal/Dockerfile").read_text()
     assert '"agent_runtime.temporal_agent_runner"' in dockerfile
 
