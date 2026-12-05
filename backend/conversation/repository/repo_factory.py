@@ -1,6 +1,8 @@
-import streamlit as st
+from functools import lru_cache
+
 from conversation.repository.conversation_repository import ConversationRepository
 
-@st.cache_resource
+
+@lru_cache(maxsize=1)
 def get_conversation_repo() -> ConversationRepository:
     return ConversationRepository()

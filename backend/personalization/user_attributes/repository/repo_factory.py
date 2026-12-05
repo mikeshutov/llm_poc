@@ -1,8 +1,8 @@
-import streamlit as st
+from functools import lru_cache
 
 from personalization.user_attributes.repository.user_attribute_repository import UserAttributeRepository
 
 
-@st.cache_resource
+@lru_cache(maxsize=1)
 def get_user_attribute_repo() -> UserAttributeRepository:
     return UserAttributeRepository()

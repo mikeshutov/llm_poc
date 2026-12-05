@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import mimetypes
+import os
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from markdown_it import MarkdownIt
 
@@ -13,7 +15,24 @@ from common.config import FILES_DIR
 
 
 FILES_ROOT = Path(FILES_DIR).resolve()
-app = FastAPI(title="Application API")
+app = FastAPI(
+    title="Application API",
+    version="1.0.0",
+    description="Versioned REST contract for the React client. Endpoint ownership and authentication are documented per operation.",
+)
+
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv("API_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
@@ -61,3 +80,16 @@ def serve_file(file_path: str) -> Response:
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+from api.routers import agents, auth, conversations, files, identity, memories, system, turns, workspace
+
+app.include_router(system.router)
+app.include_router(auth.router)
+app.include_router(identity.router)
+app.include_router(conversations.router)
+app.include_router(turns.router)
+app.include_router(files.router)
+app.include_router(agents.router)
+app.include_router(memories.router)
+app.include_router(workspace.router)

@@ -1,4 +1,3 @@
-import streamlit as st
 from pydantic import BaseModel, Field
 
 from agent_runtime.constants import NodeName
@@ -101,6 +100,8 @@ class RerankerCallLogPayload(BaseModel):
 
 
 def debug_render_message(content, content_title: str) -> None:
+    import streamlit as st
+
     with st.chat_message("assistant", avatar=":material/edit:"):
         with st.expander(content_title):
             if isinstance(content, (dict, list)):
@@ -247,6 +248,8 @@ def _build_log_payload(entry: dict) -> tuple[str, dict]:
 
 
 def _render_log_entries(entries: list[dict]) -> None:
+    import streamlit as st
+
     for index, entry in enumerate(entries):
         title, payload = _build_log_payload(entry)
         message = str(entry.get("message") or "").strip()
@@ -270,6 +273,8 @@ def _render_log_entries(entries: list[dict]) -> None:
 
 
 def render_agent_logs(agent_logs: dict[str, list[dict]] | None) -> None:
+    import streamlit as st
+
     if not agent_logs:
         return
     entries = [entry for grouped in agent_logs.values() for entry in grouped]
