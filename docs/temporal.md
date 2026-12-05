@@ -13,6 +13,9 @@ backend/
       activities/                # Agent request Activities
       workflows/                 # Agent request workflows
       models.py                  # Temporal request/reference payloads
+      client.py                  # Agent-specific Temporal request adapter
+  temporal/
+    client.py                    # Shared TemporalClient for all jobs
     temporal_agent_runner.py     # Registers workflows and starts the worker
 ```
 
@@ -32,24 +35,23 @@ TEMPORAL_NAMESPACE=llm-poc
 TEMPORAL_TASK_QUEUE=agent-runtime
 ```
 
-`agent_runtime.temporal_agent_runner` registers:
-
-- `SmokeWorkflow` and its database-check Activity.
-- `AgentRequestWorkflow` and its `run_agent_request` Activity.
-
-An agent request runs as follows:
+`agent_runtime.temporal_agent_runner` registers the smoke workflow and the
+agent-request workflow. Prompts run through this path:
 
 ```text
-client submits AgentRequestWorkflow
-        |
-workflow schedules run_agent_request
-        |
-Activity runs the existing agent request service
-        |
-AgentState is persisted by the application
-        |
-Activity returns conversation, roundtrip, and execution IDs
+main.py
+  -> temporal.client
+  -> AgentRequestWorkflow
+  -> run_agent_request Activity
+  -> existing agent request service
+  -> persisted AgentState and roundtrip
+  -> Temporal result returned to main.py
 ```
+
+The shared `temporal.client.TemporalClient` initializes the Temporal connection
+from settings and standardizes starting, waiting, cancelling, terminating,
+signalling, and querying any workflow. The agent runtime adapter adds the
+agent-specific request and result conversion on top of it.
 
 To run the worker locally, stop the Docker worker and run:
 

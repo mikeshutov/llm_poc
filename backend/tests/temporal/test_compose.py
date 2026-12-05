@@ -19,7 +19,7 @@ def test_temporal_services_have_ordered_setup_and_isolated_databases():
     assert yaml.safe_load((ROOT / "services/temporal/dynamicconfig.yaml").read_text()) == {}
     assert services["temporal"]["image"] == "temporalio/server:1.32.2"
     assert services["temporal-schema-setup"]["image"] == "temporalio/admin-tools:1.32.2"
-    assert services["temporal-ui"]["image"] == "temporalio/ui:2.56.1"
+    assert services["temporal-ui"]["image"] == "temporalio/ui:2.58.1"
     for name in ("temporal", "temporal-ui"):
         assert all(port.startswith("127.0.0.1:") for port in services[name]["ports"])
     assert "profiles" not in services["temporal-agent-runner"]

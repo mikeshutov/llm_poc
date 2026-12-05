@@ -150,14 +150,17 @@ def test_health_requires_this_worker_to_be_polling(settings, monkeypatch, identi
 
 def test_smoke_client_starts_workflow_and_prints_result(settings, monkeypatch, capsys):
     handle = SimpleNamespace(id="smoke-test", first_execution_run_id="run-test", result=AsyncMock(return_value=SmokeResult("ok", "products")))
-    client = SimpleNamespace(start_workflow=AsyncMock(return_value=handle))
-    monkeypatch.setattr(smoke.Client, "connect", AsyncMock(return_value=client))
-    monkeypatch.setattr(smoke, "load_settings", lambda: settings)
+    client = SimpleNamespace(
+        start_workflow=AsyncMock(return_value=handle),
+        wait_for_workflow=AsyncMock(return_value=SmokeResult("ok", "products")),
+    )
+    monkeypatch.setattr(smoke.TemporalClient, "connect", AsyncMock(return_value=client))
     args = argparse.Namespace(message="ok", delay_seconds=0, workflow_id="smoke-test", wait_timeout=10)
 
     asyncio.run(smoke.run_smoke(args))
 
-    assert client.start_workflow.call_args.kwargs["id"] == "smoke-test"
+    assert client.start_workflow.call_args.kwargs["workflow_id"] == "smoke-test"
+    client.wait_for_workflow.assert_awaited_once_with(handle)
     assert '"run_id": "run-test"' in capsys.readouterr().out
 
 
