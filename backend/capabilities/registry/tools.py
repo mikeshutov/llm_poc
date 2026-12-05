@@ -112,7 +112,6 @@ from capabilities.registry.constants import TOOL_RESULT_TYPE_RULES
 from capabilities.registry.constants import TOOL_RESULT_TYPE_STRUCTURED_FACTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_TIME
 from capabilities.registry.constants import TOOL_RESULT_TYPE_TONE
-from capabilities.registry.constants import TOOL_RESULT_TYPE_USER_ATTRIBUTE
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WEATHER
 from common.cache.policy import ToolCachePolicy
 from capabilities.retry.policy import RetryPolicy

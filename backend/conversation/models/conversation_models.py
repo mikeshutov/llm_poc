@@ -8,7 +8,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from enum import StrEnum
 
-from llm.conversation_model_config import ConversationModelConfig
 from personalization.tone.models import TonePreferences
 
 

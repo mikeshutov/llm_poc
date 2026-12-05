@@ -18,7 +18,7 @@ from assets.repository.asset_chunk_repository import AssetChunkRepository
 from assets.repository.asset_repository import AssetRepository
 from assets.files.storage import scoped_file_path
 from assets.files.urls import static_file_url
-from assets.files.file_types import DOCUMENT_FILE_TYPES, DOCUMENT_FILE_TYPES_DESCRIPTION
+from assets.files.file_types import DOCUMENT_FILE_TYPES_DESCRIPTION
 from assets.files.writer import normalize_file_format, write_file
 from agent_runtime.context import current_agent_state
 from retrieval.evidence import ToolResult

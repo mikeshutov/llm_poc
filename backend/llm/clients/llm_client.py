@@ -1,6 +1,6 @@
 import base64
 from time import perf_counter
-from typing import Any, Optional, Sequence
+from typing import Optional, Sequence
 
 from openai import OpenAI
 

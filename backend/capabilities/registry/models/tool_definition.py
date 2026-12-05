@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from pydantic import BaseModel
 
 from common.cache.policy import ToolCachePolicy
 from capabilities.registry.discovery_metadata import get_tool_discovery_metadata

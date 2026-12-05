@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
-from common.http import HttpClient, HttpClientError, DEFAULT_TTL
+from common.http import HttpClient, HttpClientError
 from integrations.coingecko.models import CoinMarket
 
 COINGECKO_API_BASE_URL = "https://api.coingecko.com/api/v3"

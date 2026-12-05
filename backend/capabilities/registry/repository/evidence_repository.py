@@ -7,7 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from db.connection import get_connection
-from retrieval.evidence import EvidenceUrl, EvidenceView
+from retrieval.evidence import EvidenceView
 
 
 class EvidenceRepository:
