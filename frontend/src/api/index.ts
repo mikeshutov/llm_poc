@@ -1,1 +1,8 @@
 export { ApiError, apiRequest } from "./client"
+export { conversationApi } from "./conversations"
+export { turnApi } from "./turns"
+export { fileApi } from "./files"
+export { identityApi } from "./identity"
+export { agentApi } from "./agents"
+export { authApi } from "./auth"
+export { systemApi } from "./system"
