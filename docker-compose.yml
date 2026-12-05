@@ -97,7 +97,7 @@ services:
     restart: "no"
 
   temporal-ui:
-    image: temporalio/ui:2.56.1
+    image: temporalio/ui:2.58.1
     depends_on:
       temporal:
         condition: service_healthy
@@ -124,6 +124,13 @@ services:
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-llm-poc}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-agent-runtime}
       DATABASE_URL: ${TEMPORAL_WORKER_DATABASE_URL:-postgresql://app:app@db:5432/products}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-m", "temporal.primitives.health"]
       interval: 15s

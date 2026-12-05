@@ -12,6 +12,7 @@ from temporalio.converter import DataConverter
 from temporalio.testing import ActivityEnvironment
 
 from agent_runtime.temporal.activities import agent_request as activities
+from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.temporal.models import AgentRequestInput, AgentRequestReference
 from agent_runtime.temporal.workflows import agent_request as workflows
 from personalization.profile.models import GeoMetadata
@@ -48,7 +49,7 @@ def test_activity_forwards_request_and_returns_persisted_ids(
     conversation_roundtrip_factory, monkeypatch, geometadata,
 ):
     roundtrip = conversation_roundtrip_factory()
-    service = MagicMock(return_value=(object(), roundtrip))
+    service = MagicMock(return_value=(OrchestratorResult(answer=["answer"]), roundtrip))
     state_repository = MagicMock()
     state_repository.get_main_state_id.return_value = "execution-id"
     monkeypatch.setattr(activities, "run_request_orchestrator_for_query", service)
@@ -64,8 +65,11 @@ def test_activity_forwards_request_and_returns_persisted_ids(
         context_limit=2,
         geometadata=GeoMetadata.model_validate(geometadata) if geometadata is not None else None,
     )
-    assert result == AgentRequestReference(str(roundtrip.conversation_id), str(roundtrip.id), "execution-id")
-    assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id"}
+    assert result.conversation_id == str(roundtrip.conversation_id)
+    assert result.roundtrip_id == str(roundtrip.id)
+    assert result.execution_id == "execution-id"
+    assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id", "result"}
+    assert result.result["answer"] == ["answer"]
     state_repository.get_main_state_id.assert_called_once()
 
 

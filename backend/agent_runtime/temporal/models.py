@@ -16,3 +16,4 @@ class AgentRequestReference:
     conversation_id: str
     roundtrip_id: str
     execution_id: str
+    result: dict[str, Any] | None = None

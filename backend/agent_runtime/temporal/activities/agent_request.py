@@ -14,7 +14,7 @@ def run_agent_request(request: AgentRequestInput) -> AgentRequestReference:
         GeoMetadata.model_validate(request.geometadata)
         if request.geometadata is not None else None
     )
-    _, roundtrip = run_request_orchestrator_for_query(
+    orchestrator_result, roundtrip = run_request_orchestrator_for_query(
         conversation_id=request.conversation_id,
         user_query=request.query,
         user_id=request.user_id,
@@ -28,4 +28,19 @@ def run_agent_request(request: AgentRequestInput) -> AgentRequestReference:
         conversation_id=str(roundtrip.conversation_id),
         roundtrip_id=str(roundtrip.id),
         execution_id=str(execution_id),
+        result={
+            "agent_result": {
+                "tool_call_ids": [str(value) for value in orchestrator_result.agent_result.tool_call_ids],
+                "relevant_evidence_ids": [
+                    str(value) for value in orchestrator_result.agent_result.relevant_evidence_ids
+                ],
+                "answer_status": orchestrator_result.agent_result.answer_status.value,
+                "execution_status": orchestrator_result.agent_result.execution_status.value,
+            },
+            "result_blocks": [block.model_dump(mode="json") for block in orchestrator_result.result_blocks],
+            "answer": list(orchestrator_result.answer),
+            "next_question": orchestrator_result.next_question,
+            "roundtrip_summary": orchestrator_result.roundtrip_summary,
+            "roundtrip_latency_ms": orchestrator_result.roundtrip_latency_ms,
+        },
     )

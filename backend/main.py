@@ -6,7 +6,7 @@ from uuid import UUID
 from dotenv import load_dotenv
 import streamlit as st
 
-from agent_runtime.service import run_request_orchestrator_for_query
+from agent_runtime.temporal.client import run_request_orchestrator_for_query_temporal
 from agents.seeder import seed_system_agents
 from capabilities.registry.seeder import seed_tools
 from common.config import ANONYMOUS_OWNER, CONTENT_KEY, ROLE_KEY, ROLE_USER
@@ -143,7 +143,7 @@ def run_live_turn(user_query: str, attached_file: dict | None = None) -> None:
         )
 
     with st.spinner("Thinking..."):
-        agent_result, roundtrip = run_request_orchestrator_for_query(
+        agent_result, roundtrip = run_request_orchestrator_for_query_temporal(
             conversation_id=st.session_state.conversation_id,
             user_query=final_user_query,
             user_id=st.session_state.get("selected_user_id"),
