@@ -1,7 +1,10 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8090").replace(/\/$/, "")
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
     super(message)
     this.name = "ApiError"
   }
@@ -19,7 +22,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...options.headers,
     },
-    body: options.body === undefined || isFormData ? options.body as BodyInit | undefined : JSON.stringify(options.body),
+    body:
+      options.body === undefined || isFormData ? (options.body as BodyInit | undefined) : JSON.stringify(options.body),
   })
 
   if (!response.ok) {
@@ -35,7 +39,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 async function readErrorMessage(response: Response): Promise<string> {
   try {
-    const payload = await response.json() as { detail?: string; message?: string }
+    const payload = (await response.json()) as { detail?: string; message?: string }
     return payload.detail ?? payload.message ?? response.statusText
   } catch {
     return response.statusText

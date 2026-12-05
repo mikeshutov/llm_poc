@@ -19,11 +19,25 @@ export const demoConversations: Conversation[] = [
       {
         id: "message-2",
         role: "assistant",
-        content: "A useful way to evaluate a new idea is to start with the outcome you want, then test the assumptions that matter most. I can help break that into a practical plan.",
+        content:
+          "A useful way to evaluate a new idea is to start with the outcome you want, then test the assumptions that matter most. I can help break that into a practical plan.",
         createdAt: now,
         roundtripId: "turn-1",
-        resultBlocks: [{ id: "result-1", kind: "markdown", content: "Start by writing down the desired outcome, the constraints, and the evidence that would change your mind." }],
-        sources: [{ sourceId: "source-1", title: "Example reference", excerpt: "A source will appear here when the backend returns evidence." }],
+        resultBlocks: [
+          {
+            id: "result-1",
+            kind: "markdown",
+            content:
+              "Start by writing down the desired outcome, the constraints, and the evidence that would change your mind.",
+          },
+        ],
+        sources: [
+          {
+            sourceId: "source-1",
+            title: "Example reference",
+            excerpt: "A source will appear here when the backend returns evidence.",
+          },
+        ],
         metadata: { model: "demo-model", duration: "1.2s" },
       },
     ],

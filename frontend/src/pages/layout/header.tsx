@@ -3,17 +3,125 @@ import { Button } from "../../components/ui/button"
 import { useState, type ReactNode } from "react"
 import type { UserProfile } from "../../types/domain"
 
-type HeaderProps = { users: UserProfile[]; selectedUserId: string; onOpenSidebar: () => void; onSelectUser: (id: string) => void; onNewUser: () => void; onOpenProfile: () => void; onOpenAgents: () => void; onOpenJobs: () => void }
+type HeaderProps = {
+  users: UserProfile[]
+  selectedUserId: string
+  onOpenSidebar: () => void
+  onSelectUser: (id: string) => void
+  onNewUser: () => void
+  onOpenProfile: () => void
+  onOpenAgents: () => void
+  onOpenJobs: () => void
+}
 
-export function Header({ users, selectedUserId, onOpenSidebar, onSelectUser, onNewUser, onOpenProfile, onOpenAgents, onOpenJobs }: HeaderProps) {
+export function Header({
+  users,
+  selectedUserId,
+  onOpenSidebar,
+  onSelectUser,
+  onNewUser,
+  onOpenProfile,
+  onOpenAgents,
+  onOpenJobs,
+}: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const selectedUser = users.find((user) => user.userId === selectedUserId) ?? users[0]
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
-      <Button aria-label="Open sidebar" className="lg:hidden" size="icon" variant="ghost" onClick={onOpenSidebar}><Menu size={19} /></Button>
-      <div className="relative ml-auto"><Button aria-label={`Open user menu for ${selectedUser?.displayName ?? "Guest"}`} aria-expanded={menuOpen} aria-haspopup="menu" className="gap-2" variant="ghost" onClick={() => setMenuOpen((open) => !open)}><div className="h-7 w-7 rounded-full bg-[#d9c8b8]" /><span className="hidden text-sm font-medium sm:block">{selectedUser?.displayName ?? "Guest"}</span><ChevronDown size={14} /></Button>{menuOpen && <div className="absolute right-0 top-11 z-40 w-56 rounded-lg border border-[#4a4741] bg-[#302f2c] p-2 text-[#f4f1e9] shadow-xl shadow-black/30" role="menu"><MenuItem icon={<UserRound size={14} />} label="New user" onClick={() => { onNewUser(); setMenuOpen(false) }} /><div className="px-1"><label className="block px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#aaa79e]" htmlFor="user-switcher">Switch user</label><select aria-label="Select user" className="w-full rounded-md border border-[#4a4741] bg-[#292927] px-2 py-2 text-xs text-[#f4f1e9]" id="user-switcher" value={selectedUserId} onChange={(event) => { onSelectUser(event.target.value); setMenuOpen(false) }}>{users.map((user) => <option key={user.userId} value={user.userId}>{user.displayName}</option>)}</select></div><div className="my-2 border-t border-[#4a4741]" /><MenuItem icon={<UserRound size={14} />} label="Profile details" onClick={() => { onOpenProfile(); setMenuOpen(false) }} /><MenuItem icon={<Users size={14} />} label="User agents" onClick={() => { onOpenAgents(); setMenuOpen(false) }} /><MenuItem icon={<BriefcaseBusiness size={14} />} label="Jobs" onClick={() => { onOpenJobs(); setMenuOpen(false) }} /></div>}</div>
+      <Button aria-label="Open sidebar" className="lg:hidden" size="icon" variant="ghost" onClick={onOpenSidebar}>
+        <Menu size={19} />
+      </Button>
+      <div className="relative ml-auto">
+        <Button
+          aria-label={`Open user menu for ${selectedUser?.displayName ?? "Guest"}`}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          className="gap-2"
+          variant="ghost"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <div className="h-7 w-7 rounded-full bg-[#d9c8b8]" />
+          <span className="hidden text-sm font-medium sm:block">{selectedUser?.displayName ?? "Guest"}</span>
+          <ChevronDown size={14} />
+        </Button>
+        {menuOpen && (
+          <div
+            className="absolute right-0 top-11 z-40 w-56 rounded-lg border border-[#4a4741] bg-[#302f2c] p-2 text-[#f4f1e9] shadow-xl shadow-black/30"
+            role="menu"
+          >
+            <MenuItem
+              icon={<UserRound size={14} />}
+              label="New user"
+              onClick={() => {
+                onNewUser()
+                setMenuOpen(false)
+              }}
+            />
+            <div className="px-1">
+              <label
+                className="block px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#aaa79e]"
+                htmlFor="user-switcher"
+              >
+                Switch user
+              </label>
+              <select
+                aria-label="Select user"
+                className="w-full rounded-md border border-[#4a4741] bg-[#292927] px-2 py-2 text-xs text-[#f4f1e9]"
+                id="user-switcher"
+                value={selectedUserId}
+                onChange={(event) => {
+                  onSelectUser(event.target.value)
+                  setMenuOpen(false)
+                }}
+              >
+                {users.map((user) => (
+                  <option key={user.userId} value={user.userId}>
+                    {user.displayName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="my-2 border-t border-[#4a4741]" />
+            <MenuItem
+              icon={<UserRound size={14} />}
+              label="Profile details"
+              onClick={() => {
+                onOpenProfile()
+                setMenuOpen(false)
+              }}
+            />
+            <MenuItem
+              icon={<Users size={14} />}
+              label="User agents"
+              onClick={() => {
+                onOpenAgents()
+                setMenuOpen(false)
+              }}
+            />
+            <MenuItem
+              icon={<BriefcaseBusiness size={14} />}
+              label="Jobs"
+              onClick={() => {
+                onOpenJobs()
+                setMenuOpen(false)
+              }}
+            />
+          </div>
+        )}
+      </div>
     </header>
   )
 }
 
-function MenuItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) { return <button className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-[#403e39]" role="menuitem" onClick={onClick}>{icon}{label}</button> }
+function MenuItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-[#403e39]"
+      role="menuitem"
+      onClick={onClick}
+    >
+      {icon}
+      {label}
+    </button>
+  )
+}

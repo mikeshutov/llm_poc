@@ -4,7 +4,16 @@ import { Sidebar } from "./sidebar"
 import { testConversation } from "../../test/fixtures"
 
 const conversations = [{ ...testConversation, id: "conversation-1", title: "Explore a new topic", updatedAt: "Today" }]
-const props = { conversations, activeConversation: "conversation-1", open: false, onClose: vi.fn(), onNewSearch: vi.fn(), onSelectConversation: vi.fn(), onDeleteConversation: vi.fn(), onOpenModelConfig: vi.fn() }
+const props = {
+  conversations,
+  activeConversation: "conversation-1",
+  open: false,
+  onClose: vi.fn(),
+  onNewSearch: vi.fn(),
+  onSelectConversation: vi.fn(),
+  onDeleteConversation: vi.fn(),
+  onOpenModelConfig: vi.fn(),
+}
 
 describe("Sidebar", () => {
   it("renders conversations and conversation actions", () => {

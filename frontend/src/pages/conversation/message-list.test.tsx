@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from "vitest"
 import { MessageList } from "./message-list"
 import { testAssistantMessage } from "../../test/fixtures"
 
-const messages = [{ ...testAssistantMessage, content: "Here is an answer.", sources: [{ sourceId: "source-1", title: "Reference", excerpt: "Supporting context." }] }]
+const messages = [
+  {
+    ...testAssistantMessage,
+    content: "Here is an answer.",
+    sources: [{ sourceId: "source-1", title: "Reference", excerpt: "Supporting context." }],
+  },
+]
 
 describe("MessageList", () => {
   it("opens sources and records feedback", async () => {
