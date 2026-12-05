@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import mimetypes
 import os
+from http import HTTPStatus
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
@@ -47,10 +48,10 @@ def serve_file(file_path: str) -> Response:
     try:
         candidate.relative_to(FILES_ROOT)
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail="File not found") from exc
+        raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail="File not found") from exc
 
     if not candidate.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail="File not found")
 
     if candidate.suffix.casefold() == ".md":
         content = candidate.read_text(encoding="utf-8-sig")

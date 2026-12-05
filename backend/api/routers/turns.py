@@ -1,18 +1,19 @@
 from typing import Annotated
+from http import HTTPStatus
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.schemas.domains import Feedback, FeedbackCreate, Question, QuestionAnswer, Source, Turn, TurnCreate
-from api.stubs import not_implemented
+from api.common.exceptions import not_implemented
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
 def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, after: str | None = None) -> PaginationParams:
     return PaginationParams(limit=limit, before=before, after=after)
 
-@router.post("/conversations/{conversation_id}/turns", response_model=Turn, status_code=202, summary="Start an agent turn", description="Starts a turn in a conversation owned by the authenticated user.")
+@router.post("/conversations/{conversation_id}/turns", response_model=Turn, status_code=HTTPStatus.ACCEPTED, summary="Start an agent turn", description="Starts a turn in a conversation owned by the authenticated user.")
 def create_turn(conversation_id: UUID, request: TurnCreate) -> None:
     not_implemented("Turn creation")
 
@@ -52,7 +53,7 @@ def get_feedback(turn_id: UUID) -> None:
 def put_feedback(turn_id: UUID, request: FeedbackCreate) -> None:
     not_implemented("Feedback update")
 
-@router.post("/turns/{turn_id}/replay", response_model=Turn, status_code=202, summary="Start a replay")
+@router.post("/turns/{turn_id}/replay", response_model=Turn, status_code=HTTPStatus.ACCEPTED, summary="Start a replay")
 def replay_turn(turn_id: UUID) -> None:
     not_implemented("Turn replay")
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.schemas.domains import Memory
-from api.stubs import not_implemented
+from api.common.exceptions import not_implemented
 
 router = APIRouter(prefix="/api/v1/memories", tags=["Memories"], dependencies=[Depends(get_current_user_id)])
 

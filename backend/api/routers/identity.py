@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from api.dependencies import get_current_user_id
 from api.schemas.domains import UserProfile, UserProfileUpdate
-from api.stubs import not_implemented
+from api.common.exceptions import not_implemented
 
 router = APIRouter(prefix="/api/v1/me", tags=["Identity"], dependencies=[Depends(get_current_user_id)])
 

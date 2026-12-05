@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from api.stubs import not_implemented
+from api.common.exceptions import not_implemented
 
 router = APIRouter(prefix="/api/v1", tags=["System"])
 

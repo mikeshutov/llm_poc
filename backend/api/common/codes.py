@@ -1,0 +1,11 @@
+"""Stable machine-readable API error codes."""
+
+BAD_REQUEST = "bad_request"
+UNAUTHORIZED = "unauthorized"
+FORBIDDEN = "forbidden"
+NOT_FOUND = "not_found"
+CONFLICT = "conflict"
+UNPROCESSABLE_ENTITY = "unprocessable_entity"
+INTERNAL_SERVER_ERROR = "internal_server_error"
+NOT_IMPLEMENTED = "not_implemented"
+SERVICE_UNAVAILABLE = "service_unavailable"

@@ -1,10 +1,11 @@
 from typing import Annotated
+from http import HTTPStatus
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.schemas.domains import Conversation, ConversationCreate, ConversationUpdate, Message, ModelConfig
-from api.stubs import not_implemented
+from api.common.exceptions import not_implemented
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["Conversations"], dependencies=[Depends(get_current_user_id)])
 
@@ -15,7 +16,7 @@ def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, 
 def list_conversations(page: Annotated[PaginationParams, Depends(pagination)]) -> None:
     not_implemented("Conversation listing")
 
-@router.post("", response_model=Conversation, status_code=201, summary="Create conversation", description="Creates a conversation owned by the authenticated user.")
+@router.post("", response_model=Conversation, status_code=HTTPStatus.CREATED, summary="Create conversation", description="Creates a conversation owned by the authenticated user.")
 def create_conversation(request: ConversationCreate) -> None:
     not_implemented("Conversation creation")
 
@@ -27,7 +28,7 @@ def get_conversation(conversation_id: UUID) -> None:
 def update_conversation(conversation_id: UUID, request: ConversationUpdate) -> None:
     not_implemented("Conversation update")
 
-@router.delete("/{conversation_id}", status_code=204, summary="Delete conversation", description="Deletes a conversation owned by the authenticated user.")
+@router.delete("/{conversation_id}", status_code=HTTPStatus.NO_CONTENT, summary="Delete conversation", description="Deletes a conversation owned by the authenticated user.")
 def delete_conversation(conversation_id: UUID) -> None:
     not_implemented("Conversation deletion")
 

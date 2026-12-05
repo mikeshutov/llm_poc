@@ -1,11 +1,12 @@
 from typing import Annotated
+from http import HTTPStatus
 from uuid import UUID
 from fastapi import APIRouter, Depends, File, UploadFile, Query
 from fastapi.responses import FileResponse
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.schemas.domains import Asset
-from api.stubs import not_implemented
+from api.common.exceptions import not_implemented
 
 router = APIRouter(prefix="/api/v1/files", tags=["Files"], dependencies=[Depends(get_current_user_id)])
 
@@ -16,7 +17,7 @@ def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, 
 def list_files(page: Annotated[PaginationParams, Depends(pagination)]) -> None:
     not_implemented("File listing")
 
-@router.post("", response_model=Asset, status_code=201, summary="Upload a file", description="Uploads a file owned by the authenticated user and returns its asset ID.")
+@router.post("", response_model=Asset, status_code=HTTPStatus.CREATED, summary="Upload a file", description="Uploads a file owned by the authenticated user and returns its asset ID.")
 def upload_file(file: UploadFile = File(...)) -> None:
     not_implemented("File upload")
 
@@ -28,6 +29,6 @@ def download_file(asset_id: UUID) -> None:
 def get_file(asset_id: UUID) -> None:
     not_implemented("File metadata")
 
-@router.delete("/{asset_id}", status_code=204, summary="Delete file")
+@router.delete("/{asset_id}", status_code=HTTPStatus.NO_CONTENT, summary="Delete file")
 def delete_file(asset_id: UUID) -> None:
     not_implemented("File deletion")
