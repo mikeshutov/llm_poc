@@ -13,6 +13,8 @@ from temporal.examples.smoke import activities, client as smoke, workflow as wor
 from temporal.examples.smoke.models import SmokeRequest, SmokeResult
 from temporal.primitives import health, worker
 from agent_runtime import temporal_agent_runner as runner
+from agent_runtime.temporal.activities.agent_request import run_agent_request
+from agent_runtime.temporal.workflows.agent_request import AgentRequestWorkflow
 
 
 @pytest.fixture
@@ -47,10 +49,11 @@ def test_runner_registers_concrete_jobs(settings, monkeypatch):
 
     assert run.await_count == 1
     assert run.call_args.args == (settings,)
-    assert run.call_args.kwargs["workflows"] == [workflows.SmokeWorkflow]
+    assert run.call_args.kwargs["workflows"] == [workflows.SmokeWorkflow, AgentRequestWorkflow]
     registered = run.call_args.kwargs["activities"]
-    assert len(registered) == 1
+    assert len(registered) == 2
     assert registered[0].__self__.database_url == settings.database_url
+    assert registered[1] is run_agent_request
 
 
 def test_activity_checks_application_database_read_only(database_connection_factory, monkeypatch):
