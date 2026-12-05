@@ -82,14 +82,6 @@ def serve_file(file_path: str) -> Response:
     )
 
 
-from api.routers import agents, auth, conversations, files, identity, memories, system, turns, workspace
+from api.router import router as api_router
 
-app.include_router(system.router)
-app.include_router(auth.router)
-app.include_router(identity.router)
-app.include_router(conversations.router)
-app.include_router(turns.router)
-app.include_router(files.router)
-app.include_router(agents.router)
-app.include_router(memories.router)
-app.include_router(workspace.router)
+app.include_router(api_router)
