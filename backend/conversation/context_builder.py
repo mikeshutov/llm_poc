@@ -4,6 +4,8 @@ from uuid import UUID
 from conversation.models.conversation_models import (
     ConversationMessage,
     ConversationContext,
+    ConversationMessageKind,
+    ConversationMessageVisibility,
 )
 from common.config import UTF8_ENCODING
 from conversation.repository.repo_factory import get_conversation_repo
@@ -17,18 +19,19 @@ MAX_CONTEXT_BYTES = 120_000
 def _project_context_message(message: ConversationMessage) -> dict:
     kind = message.kind
     visibility = message.visibility
+    is_tool_message = kind in {ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT}
     if message.is_subagent:
         return {}
-    if visibility != "visible" and kind not in {"tool_call", "tool_result"}:
+    if visibility != ConversationMessageVisibility.VISIBLE and not is_tool_message:
         return {}
-    if kind in {"tool_call", "tool_result"}:
+    if is_tool_message:
         payload = dict(message.payload or {})
-        if kind == "tool_result":
+        if kind == ConversationMessageKind.TOOL_RESULT:
             payload = filter_evidence(
                 payload, None if message.visible_evidence_ids is None else set(message.visible_evidence_ids),
             )
         output = payload.pop("output_payload", None)
-        if kind == "tool_result" and isinstance(output, dict):
+        if kind == ConversationMessageKind.TOOL_RESULT and isinstance(output, dict):
             payload["result"] = output.get("result")
     else:
         payload = {
@@ -39,6 +42,8 @@ def _project_context_message(message: ConversationMessage) -> dict:
     return {
         "id": message.id,
         "roundtrip_id": message.roundtrip_id,
+        "conversation_id": message.conversation_id,
+        "message_index": message.message_index,
         "sequence": message.sequence,
         "kind": message.kind,
         "visibility": message.visibility,
@@ -49,6 +54,7 @@ def _project_context_message(message: ConversationMessage) -> dict:
         "parent_message_id": message.parent_message_id,
         "created_at": str(message.created_at),
         "embedding": None,
+        "visible_evidence_ids": message.visible_evidence_ids,
     }
 
 
@@ -88,13 +94,14 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             if projected:
                 messages.append(projected)
 
+    messages.sort(key=lambda message: message["message_index"])
     # Remove the oldest exchange as a unit, never just one half of a pair.
     while messages and (
         len(messages) > MAX_CONTEXT_MESSAGES
         or len(json.dumps(messages, default=str).encode(UTF8_ENCODING)) > MAX_CONTEXT_BYTES
     ):
         omitted = messages.pop(0)
-        if omitted["kind"] == "tool_call":
+        if omitted["kind"] == ConversationMessageKind.TOOL_CALL:
             messages = [message for message in messages if message["parent_message_id"] != omitted["id"]]
 
     return ConversationContext(

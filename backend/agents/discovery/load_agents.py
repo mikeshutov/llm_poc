@@ -27,7 +27,7 @@ def load_agents(main_state: MainState) -> MainState:
             continue
         main_state.agent_profiles.append(profile)
         existing_names.add(profile.name)
-    main_state.initialize_agent_states()
+    main_state.register_tools()
 
     user_id = (main_state.execution_context.user_profile.user_id or "").strip()
     if not user_id:
@@ -106,7 +106,7 @@ def load_agents(main_state: MainState) -> MainState:
             continue
         main_state.agent_profiles.append(profile)
         existing_names.add(profile.name)
-    main_state.initialize_agent_states()
+    main_state.register_tools()
     record_node_log(
         node_name=NodeName.LOAD_AGENTS,
         stage="discovery",

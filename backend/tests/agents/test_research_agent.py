@@ -73,7 +73,6 @@ def test_research_uses_strategy_memory_instructions() -> None:
 
 def test_research_delegation_guidance_is_optional_and_profile_driven(agent_state_factory) -> None:
     state = agent_state_factory(profile=RESEARCH_PROFILE, task="Research a topic")
-    state.available_agent_states = {}
 
     prompt, _ = build_planner_prompt(state)
 

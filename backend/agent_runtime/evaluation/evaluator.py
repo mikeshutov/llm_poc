@@ -32,6 +32,8 @@ from agent_runtime.evaluation.prompts.evaluator_prompt import build_evaluator_pr
 from agent_runtime.evaluation.completion import try_completion_evaluation
 from agent_runtime.evidence_refs import resolve_evidence_refs
 from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resolve_stage_provider_name
+from agent_runtime.persistence.lifecycle import persisted_operation
+from agent_runtime.persistence.errors import AgentStatePersistenceError
 
 def _dedupe_evidence_ids(values: list[str]) -> list[UUID]:
     seen: set[UUID] = set()
@@ -90,6 +92,7 @@ def _apply_evaluation(
 
 
 @traceable(name="Evaluator Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
+@persisted_operation(NodeName.EVALUATOR, message="Checking the results")
 def run_evaluator(state: AgentState) -> AgentState:
     execution_context = state.execution_context
     tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]
@@ -102,6 +105,8 @@ def run_evaluator(state: AgentState) -> AgentState:
         # NLI is only a fast-path completion check. A negative/uncertain result
         # must fall through so the LLM can make the authoritative status decision.
         completion_satisfied = try_completion_evaluation(state, evidence_steps)
+    except AgentStatePersistenceError:
+        raise
     except Exception as exc:
         record_node_log(
             roundtrip_id=execution_context.roundtrip_id,
@@ -187,6 +192,8 @@ def run_evaluator(state: AgentState) -> AgentState:
 
     try:
         evaluation = EvaluationResult.model_validate(resolve_evidence_refs(json.loads(raw), state.evidence_refs))
+    except AgentStatePersistenceError:
+        raise
     except Exception as exc:
         state.result = state.result.copy(relevant_evidence_ids=[], answer_status=AnswerStatus.FAILED)
         state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_TERMINAL

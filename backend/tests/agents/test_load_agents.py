@@ -47,7 +47,7 @@ def test_load_agents_adds_system_agents_before_user_agent_discovery(main_state_f
         CODING_PROFILE,
         DELEGATE_PROFILE,
     ]
-    assert set(state.agent_states) == {
+    assert {profile.name for profile in state.agent_profiles} == {
         "profile_management",
         "document_writing",
         "coding",
@@ -102,7 +102,7 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
             agent_profiles=[],
         )
         load_agents(main)
-        child = main.agent_states["db_helper"]
+        child = GLOBAL_TOOL_REGISTRY.get("db_helper", user_id=owner)
         assert child.agent_profile.kind == AgentKind.USER_AGENT
         assert child.agent_profile.execution_strategy == strategy
         assert child.agent_profile.max_turns == 4
@@ -112,7 +112,6 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
             profile=agent_profile_factory(name="coordinator", scope="main_agent"),
             execution_context=context,
         )
-        parent.available_agent_states = main.agent_states
         parent.inputs.discovered_capabilities = CapabilityDiscoveryResult(agents=[AvailableAgent(agent="db_helper")])
         parents.append(parent)
 

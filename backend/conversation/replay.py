@@ -4,7 +4,7 @@ from uuid import UUID
 
 from common.config import SUMMARY_BATCH_SIZE, SUMMARY_TRIGGER_SIZE
 from conversation.constants import SOURCE_REPLAY
-from conversation.models.conversation_models import ConversationMetadata
+from conversation.models.conversation_models import ConversationMetadata, ConversationRoundtripStatus
 from conversation.models.replay_models import PopulatedReplayConversation, PreparedReplayConversation
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.summary_service import rebuild_conversation_summaries
@@ -158,7 +158,7 @@ def replay_target_completed(
     ):
         if (
             roundtrip.message_index != prepared_replay.source_message_index
-            or roundtrip.status != "completed"
+            or roundtrip.status != ConversationRoundtripStatus.COMPLETED
         ):
             continue
         if any(

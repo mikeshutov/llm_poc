@@ -21,6 +21,7 @@ from conversation.models.conversation_models import (
     ConversationSummary,
     ConversationMessageKind,
     ConversationMessageVisibility,
+    ConversationRoundtripStatus,
     NodeLog,
     RoundtripFeedback,
     RoundtripMemory,
@@ -58,28 +59,40 @@ class ConversationRepository:
     ) -> ConversationMessage:
         message_embedding = None
         embedding_text = (content or "").strip()
-        if embedding_text and str(visibility) == "visible" and str(kind) in {"user", "assistant", "synthesis"}:
+        if embedding_text and visibility == ConversationMessageVisibility.VISIBLE and kind in {
+            ConversationMessageKind.USER, ConversationMessageKind.ASSISTANT, ConversationMessageKind.SYNTHESIS,
+        }:
             try:
                 from llm.clients.embeddings import embed_text
                 message_embedding = embed_text(embedding_text)
             except Exception:
                 message_embedding = None
         with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT id FROM conversation_roundtrip WHERE id = %s FOR UPDATE", (roundtrip_id,))
             cur.execute(
                 """
+                WITH conversation_index AS (
+                    UPDATE conversation SET next_message_index = next_message_index + 1
+                    WHERE id = (SELECT conversation_id FROM conversation_roundtrip WHERE id = %s)
+                    RETURNING id, next_message_index - 1 AS message_index
+                ), local_index AS (
+                    UPDATE conversation_roundtrip rt
+                    SET next_message_sequence = next_message_sequence + 1
+                    FROM conversation_index ci WHERE rt.id = %s AND rt.conversation_id = ci.id
+                    RETURNING rt.id, rt.conversation_id, rt.next_message_sequence - 1 AS sequence,
+                              ci.message_index
+                )
                 INSERT INTO conversation_message (
-                    roundtrip_id, sequence, kind, visibility, role, content,
+                    roundtrip_id, conversation_id, message_index, sequence, kind, visibility, role, content,
                     payload, metadata, parent_message_id, is_subagent, subagent_name, visible_evidence_ids, embedding
                 )
-                SELECT %s, COALESCE(MAX(sequence), -1) + 1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, (%s)::vector
-                FROM conversation_message
-                WHERE roundtrip_id = %s
-                RETURNING id, roundtrip_id, sequence, kind, visibility, role,
+                SELECT id, conversation_id, message_index, sequence, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, (%s)::vector
+                FROM local_index
+                RETURNING id, roundtrip_id, conversation_id, message_index, sequence, kind, visibility, role,
                           content, payload, metadata, parent_message_id, is_subagent,
                           subagent_name, visible_evidence_ids, created_at, embedding
                 """,
                 (
+                    roundtrip_id,
                     roundtrip_id,
                     kind.value if isinstance(kind, ConversationMessageKind) else str(kind),
                     visibility.value if isinstance(visibility, ConversationMessageVisibility) else str(visibility),
@@ -92,7 +105,6 @@ class ConversationRepository:
                     subagent_name,
                     visible_evidence_ids,
                     message_embedding,
-                    roundtrip_id,
                 ),
             )
             row = cur.fetchone()
@@ -190,7 +202,7 @@ class ConversationRepository:
     ) -> list[ConversationMessage]:
         with self._conn.cursor(row_factory=dict_row) as cur:
             query = """
-                SELECT id, roundtrip_id, sequence, kind, visibility, role,
+                SELECT id, roundtrip_id, conversation_id, message_index, sequence, kind, visibility, role,
                        content, payload, metadata, parent_message_id, is_subagent,
                        subagent_name, visible_evidence_ids, created_at, embedding
                 FROM conversation_message
@@ -198,7 +210,8 @@ class ConversationRepository:
             """
             params: list[Any] = [roundtrip_id]
             if not include_internal:
-                query += " AND visibility = 'visible'"
+                query += " AND visibility = %s"
+                params.append(ConversationMessageVisibility.VISIBLE.value)
             if exclude_subagents:
                 query += " AND NOT is_subagent"
             query += " ORDER BY sequence ASC"
@@ -213,22 +226,45 @@ class ConversationRepository:
         exclude_subagents: bool = False,
     ) -> list[ConversationMessage]:
         with self._conn.cursor(row_factory=dict_row) as cur:
-            visibility_clause = "" if include_internal else " AND cm.visibility = 'visible'"
+            visibility_clause = "" if include_internal else " AND cm.visibility = %s"
             subagent_clause = "" if not exclude_subagents else " AND NOT cm.is_subagent"
             cur.execute(
                 f"""
-                SELECT cm.id, cm.roundtrip_id, cm.sequence, cm.kind, cm.visibility,
+                SELECT cm.id, cm.roundtrip_id, cm.conversation_id, cm.message_index, cm.sequence, cm.kind, cm.visibility,
                        cm.role, cm.content, cm.payload, cm.metadata,
                        cm.parent_message_id, cm.is_subagent, cm.subagent_name,
                        cm.visible_evidence_ids, cm.created_at, cm.embedding
                 FROM conversation_message cm
                 JOIN conversation_roundtrip rt ON rt.id = cm.roundtrip_id
                 WHERE rt.conversation_id = %s{visibility_clause}{subagent_clause}
-                ORDER BY rt.message_index ASC, cm.sequence ASC
+                ORDER BY cm.message_index ASC
                 """,
-                (conversation_id,),
+                (conversation_id,) if include_internal else (conversation_id, ConversationMessageVisibility.VISIBLE.value),
             )
             return [ConversationMessage(**row) for row in cur.fetchall()]
+
+    def list_user_messages_after(self, conversation_id: UUID, message_cursor: int) -> list[ConversationMessage]:
+        """Read unincorporated user input without acknowledging it or moving a cursor."""
+        with self._conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """SELECT * FROM conversation_message
+                   WHERE conversation_id = %s AND message_index > %s AND role = %s
+                   ORDER BY message_index ASC""",
+                (conversation_id, message_cursor, ROLE_USER),
+            )
+            return [ConversationMessage(**row) for row in cur.fetchall()]
+
+    def get_triggering_message_index(self, roundtrip_id: UUID) -> int:
+        with self._conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """SELECT message_index FROM conversation_message
+                   WHERE roundtrip_id = %s AND role = %s
+                   ORDER BY message_index ASC LIMIT 1""", (roundtrip_id, ROLE_USER),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError("Roundtrip has no triggering user message")
+            return row["message_index"]
 
     def _hydrate_roundtrip(self, row: dict[str, Any]) -> ConversationRoundtrip:
         return ConversationRoundtrip(**row)
@@ -272,18 +308,20 @@ class ConversationRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
+                WITH turn_index AS (
+                    UPDATE conversation SET next_roundtrip_index = next_roundtrip_index + 1
+                    WHERE id = %s RETURNING id, next_roundtrip_index - 1 AS message_index
+                )
                 INSERT INTO conversation_roundtrip (conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, metadata)
-                SELECT %s, COALESCE(MAX(message_index), -1) + 1, 'pending', %s, (%s)::vector, %s
-                FROM conversation_roundtrip
-                WHERE conversation_id = %s
+                SELECT id, message_index, %s, %s, (%s)::vector, %s FROM turn_index
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
                 """,
                 (
                     conversation_id,
+                    ConversationRoundtripStatus.PENDING.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
                     Jsonb({**(metadata or {}), **({"model": model} if model else {})}),
-                    conversation_id,
                 ),
             )
             row = cur.fetchone()
@@ -309,7 +347,7 @@ class ConversationRepository:
             cur.execute(
                 """
                 UPDATE conversation_roundtrip
-                SET status = 'completed',
+                SET status = %s,
                     roundtrip_summary = COALESCE(%s, roundtrip_summary),
                     roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
                     updated_at = now()
@@ -317,6 +355,7 @@ class ConversationRepository:
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
                 """,
                 (
+                    ConversationRoundtripStatus.COMPLETED.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
                     roundtrip_id,
@@ -496,47 +535,26 @@ class ConversationRepository:
     ) -> list[ConversationRoundtrip]:
         with self._conn.cursor(row_factory=dict_row) as cur:
             order_direction = "DESC" if newest_first else "ASC"
-            if after_message_index is None:
-                cur.execute(
-                    f"""
-                    SELECT
-                        rt.id,
-                        rt.conversation_id,
-                        rt.message_index,
-                        rt.status,
-                        rt.roundtrip_summary,
-                        rt.roundtrip_summary_embedding,
-                        rt.created_at,
-                        rt.metadata
-                    FROM conversation_roundtrip rt
-                    WHERE rt.conversation_id = %s
-                      AND rt.status = 'completed'
-                    ORDER BY rt.message_index {order_direction}
-                    LIMIT %s
-                    """,
-                    (conversation_id, limit),
-                )
-            else:
-                cur.execute(
-                    f"""
-                    SELECT
-                        rt.id,
-                        rt.conversation_id,
-                        rt.message_index,
-                        rt.status,
-                        rt.roundtrip_summary,
-                        rt.roundtrip_summary_embedding,
-                        rt.created_at,
-                        rt.metadata
-                    FROM conversation_roundtrip rt
-                    WHERE rt.conversation_id = %s
-                      AND rt.message_index > %s
-                      AND rt.status = 'completed'
-                    ORDER BY rt.message_index {order_direction}
-                    LIMIT %s
-                    """,
-                    (conversation_id, after_message_index, limit),
-                )
+            index_filter = ""
+            params: list[Any] = [conversation_id]
+            if after_message_index is not None:
+                index_filter = "AND rt.message_index > %s"
+                params.append(after_message_index)
+            params.extend([ConversationRoundtripStatus.COMPLETED.value, limit])
+            cur.execute(
+                f"""
+                SELECT rt.id, rt.conversation_id, rt.message_index, rt.status,
+                       rt.roundtrip_summary, rt.roundtrip_summary_embedding,
+                       rt.created_at, rt.metadata
+                FROM conversation_roundtrip rt
+                WHERE rt.conversation_id = %s
+                  {index_filter}
+                  AND rt.status = %s
+                ORDER BY rt.message_index {order_direction}
+                LIMIT %s
+                """,
+                params,
+            )
             rows = cur.fetchall()
             roundtrips = [self._hydrate_roundtrip(r) for r in rows]
             if newest_first:
@@ -563,10 +581,10 @@ class ConversationRepository:
                 FROM conversation_roundtrip rt
                 WHERE rt.conversation_id = %s
                   AND rt.message_index <= %s
-                  AND rt.status = 'completed'
+                  AND rt.status = %s
                 ORDER BY rt.message_index ASC
                 """,
-                (conversation_id, message_index),
+                (conversation_id, message_index, ConversationRoundtripStatus.COMPLETED.value),
             )
             rows = cur.fetchall()
             return [self._hydrate_roundtrip(r) for r in rows]
@@ -622,6 +640,10 @@ class ConversationRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
+                WITH turn_index AS (
+                    UPDATE conversation SET next_roundtrip_index = GREATEST(next_roundtrip_index, %s + 1)
+                    WHERE id = %s RETURNING id
+                )
                 INSERT INTO conversation_roundtrip (
                     conversation_id,
                     message_index,
@@ -632,12 +654,14 @@ class ConversationRepository:
                     updated_at,
                     metadata
                 )
-                VALUES (%s, %s, 'completed', %s, (%s)::vector, %s, %s, %s)
+                SELECT id, %s, %s, %s, (%s)::vector, %s, %s, %s FROM turn_index
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
                 """,
                 (
+                    source_roundtrip.message_index,
                     conversation_id,
                     source_roundtrip.message_index,
+                    ConversationRoundtripStatus.COMPLETED.value,
                     source_roundtrip.roundtrip_summary,
                     source_roundtrip.roundtrip_summary_embedding,
                     source_roundtrip.created_at,

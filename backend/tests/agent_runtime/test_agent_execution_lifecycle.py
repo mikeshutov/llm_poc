@@ -18,14 +18,14 @@ def test_delegation_discovers_before_execution_and_returns_selected_findings_wit
 ):
     evidence = evidence_factory(summary="Verified source")
     parent = delegated_agent_state_factory(task="Research one subquestion", evidence_ids=[evidence.id])
-    template = parent.available_agent_states["delegate"]
+    profile = GLOBAL_TOOL_REGISTRY.get("delegate").agent_profile
     events = []
 
     def discover(state, *, include_agents, query, allowed_tool_names):
         events.append("discovery")
         assert current_agent_state.get() is state
         assert not include_agents
-        assert allowed_tool_names == template.agent_profile.tool_names
+        assert allowed_tool_names == profile.tool_names
         assert query == state.inputs.task == "Research one subquestion"
         return CapabilityDiscoveryResult(tools=[AvailableTool(name="math_calculate", category="math")])
 
@@ -55,7 +55,7 @@ def test_delegation_discovers_before_execution_and_returns_selected_findings_wit
     assert "Verified delegated findings." in result.result["checkpoints"]
     assert result.evidence == []
     assert result.plan_step_id == parent.node_states.planner.plan.steps[0].db_id
-    assert template.inputs.task == ""
+    assert GLOBAL_TOOL_REGISTRY.get("delegate").agent_profile is profile
     assert current_agent_state.get() is None
     assert list(runtime_workspace.iterdir()) == []
 
@@ -73,7 +73,7 @@ def test_parallel_delegations_isolate_mutable_run_state(
     delegated_agent_state_factory, evidence_factory, plan_factory, plan_step_factory, monkeypatch,
 ):
     parent = delegated_agent_state_factory()
-    template = parent.available_agent_states["delegate"]
+    profile = GLOBAL_TOOL_REGISTRY.get("delegate").agent_profile
     sources = [evidence_factory(summary=f"Finding {index}") for index in range(2)]
     tasks = [f"Investigate question {index}" for index in range(2)]
     parent.begin_plan(plan_factory(steps=[
@@ -110,12 +110,11 @@ def test_parallel_delegations_isolate_mutable_run_state(
     run_executor(parent)
 
     first, second = (children[task] for task in tasks)
-    assert first is not second and first is not template and second is not template
-    for attribute in ("inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs", "checkpoints"):
+    assert first is not second
+    for attribute in ("execution", "progress", "inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs", "checkpoints"):
         assert getattr(first, attribute) is not getattr(second, attribute)
-    assert template.inputs.task == ""
-    assert template.direct_tool_results == []
-    assert template.evidence_refs == {}
+    assert GLOBAL_TOOL_REGISTRY.get("delegate").agent_profile is profile
+    assert len(parent.substates) == 2
     assert all(result.state.status == "completed" for result in parent.direct_tool_results)
     assert all(result.evidence == [] for result in parent.direct_tool_results)
     assert [result.result["relevant_evidence"] for result in parent.direct_tool_results] == [

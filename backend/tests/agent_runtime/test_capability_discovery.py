@@ -91,8 +91,8 @@ def test_runtime_discovery_registers_database_system_and_user_agents(monkeypatch
     discovered = capability_discovery(state)
 
     assert {agent.agent for agent in discovered.agents} == {system_agent.name, user_agent.name}
-    assert state.available_agent_states[system_agent.name].agent_profile.kind == AgentKind.BUILTIN
-    assert state.available_agent_states[user_agent.name].agent_profile.kind == AgentKind.USER_AGENT
+    assert GLOBAL_TOOL_REGISTRY.get(system_agent.name).agent_profile.kind == AgentKind.BUILTIN
+    assert GLOBAL_TOOL_REGISTRY.get(user_agent.name, user_id="alice").agent_profile.kind == AgentKind.USER_AGENT
     assert GLOBAL_TOOL_REGISTRY.get(system_agent.name).name == system_agent.name
     assert GLOBAL_TOOL_REGISTRY.get(user_agent.name, user_id="alice").name == user_agent.name
 

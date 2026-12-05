@@ -9,7 +9,6 @@ from typing import Any
 
 from llm.clients.embeddings import embed_text
 from agent_runtime.models.agent_state import AgentState
-from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_profile import AgentKind, AgentName
 from capabilities.discovery.models import (
     AvailableAgent,
@@ -228,10 +227,14 @@ def _discover_agent_profiles(
     state: AgentState,
     query_embedding: list[float] | None,
 ) -> list[Any]:
-    from capabilities.registry.global_registry import REGISTERED_AGENTS
+    from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, AgentTool, register_default_tools
 
-    profiles_by_name = {profile.name: profile for profile in REGISTERED_AGENTS}
-    profiles_by_name.update({name: target.agent_profile for name, target in (state.available_agent_states or {}).items()})
+    register_default_tools()
+    profiles_by_name = {
+        tool.name: tool.agent_profile
+        for tool in GLOBAL_TOOL_REGISTRY.list_tools(user_id=state.execution_context.user_profile.user_id)
+        if isinstance(tool, AgentTool)
+    }
     try:
         repository = get_agent_repo()
         for agent in repository.list_system_agents():
@@ -355,19 +358,8 @@ def capability_discovery(
         selected_agent_names = {agent.agent for agent in result.agents}
         from capabilities.registry.global_registry import register_agent_tools
 
-        if state.available_agent_states is None:
-            state.available_agent_states = {}
         selected_profiles = [profile for profile in agent_profiles if profile.name in selected_agent_names]
         register_agent_tools(selected_profiles, user_id=state.execution_context.user_profile.user_id)
-        for profile in selected_profiles:
-            if profile.name in state.available_agent_states:
-                continue
-            state.available_agent_states[profile.name] = AgentState.new(
-                agent_profile=profile,
-                inputs=AgentInputs.new(request_task=state.inputs.request_task),
-                execution_context=state.execution_context,
-                llm=state.llm,
-            )
     record_node_log(
         node_name=NodeName.CAPABILITY_DISCOVERY,
         stage="enrich_state",

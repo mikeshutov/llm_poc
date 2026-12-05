@@ -2,7 +2,7 @@ from uuid import uuid4
 
 import pytest
 
-from agent_runtime.constants import PLAN_EDGE, SYNTHESIZE_EDGE
+from agent_runtime.constants import NodeName
 from agent_runtime.evaluation.evaluator import _apply_evaluation
 from agent_runtime.evaluation.router import evaluator_router
 from agent_runtime.execution.tool_executor import run_executor
@@ -117,7 +117,7 @@ def test_evidence_sufficiency_does_not_bypass_completion_checkpoint(checkpoint_s
 
     assert not state.can_complete
     assert state.result.answer_status == (AnswerStatus.FAILED if exhausted else AnswerStatus.PENDING)
-    assert evaluator_router(state) == (SYNTHESIZE_EDGE if exhausted else PLAN_EDGE)
+    assert evaluator_router(state) == (NodeName.SYNTHESIZE.value if exhausted else NodeName.PLANNER.value)
 
 
 def test_nonfinal_checkpoint_is_progress_not_empty_execution(
@@ -132,7 +132,7 @@ def test_nonfinal_checkpoint_is_progress_not_empty_execution(
 
     assert not state.checkpoints.task_completed
     assert state.node_states.planner.no_result_attempts == 0
-    assert execution_result_router(state) == PLAN_EDGE
+    assert execution_result_router(state) == NodeName.PLANNER.value
 
 
 def test_recording_checkpoint_preserves_all_evidence_and_messages(

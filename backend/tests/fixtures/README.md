@@ -76,13 +76,20 @@ LangChain call/result pair. `conversation_tool_exchange_factory` builds persiste
 messages, accepts roundtrip, sequence, evidence visibility and subagent fields, and supports
 `call_overrides`/`result_overrides`. Both copy mutable inputs.
 
-`delegated_agent_state_factory(child=..., child_profile=..., task=..., evidence_ids=...)`
-builds a coordinator plan with a child sharing its execution context.
+`delegated_agent_state_factory(child_profile=..., task=..., evidence_ids=...)`
+builds a coordinator plan and registers the child profile as a tool. No child
+execution is created until that tool is called.
 `context_repository_factory(roundtrips=[...], messages=[...])` supports multi-turn
 history. `message_tool_repository_factory(repository=...)` injects a conversation
 repository into the real tool-message repository without bypassing its constructor.
 
 ## Scope and isolation
+
+`agent_question_factory(status=..., **overrides)` builds typed pending, answered,
+or cancelled question records. `agent_question_repository_factory(question=...,
+questions=[...])` supplies a mocked repository and cursor. `persisted_execution_tree`
+is an opt-in database fixture for a saved root, child, and grandchild; it only uses
+the explicitly configured isolated test database.
 
 All fixtures are function-scoped. Tool-registry isolation is automatic; workspace,
 repository, HTTP, and provider substitution is opt-in. Repository factories that

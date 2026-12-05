@@ -9,34 +9,42 @@ from langchain_core.messages import ToolMessage
 
 from agent_runtime.compaction import filter_evidence
 from agent_runtime.models.agent_checkpoint import CheckpointState
+from agent_runtime.constants import NodeName
+from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
-from llm.conversation_model_config import ConversationModelConfig
+from llm.conversation_model_config import ConversationModelConfig, PLANNER_STAGE
 from agent_runtime.models.agent_profile import AgentProfile
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
 from agent_runtime.models.synthesized_result import SynthesisResult
 from .agent_execution_context import AgentExecutionContext
-from .agent_result import AgentResult
+from .agent_result import AgentResult, AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
 from capabilities.registry.repository import message_repository
+from agent_runtime.persistence.repository import AgentStateRepository
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 
 @dataclass
 class AgentState:
+    """Agent working data with separate execution bookkeeping and user progress."""
+
     agent_profile: AgentProfile
     inputs: AgentInputs = field(default_factory=AgentInputs)
-    available_agent_states: dict[str, "AgentState"] | None = None
-    direct_tool_results: list[ToolResult] = field(default_factory=list)
-    executed_request_signatures: list[str] = field(default_factory=list)
-    evidence_refs: dict[str, str] = field(default_factory=dict)
     execution_context: AgentExecutionContext = field(default_factory=AgentExecutionContext)
+    execution: ExecutionState = field(default_factory=ExecutionState)
+    progress: ExecutionProgress = field(default_factory=ExecutionProgress)
+    substates: dict[UUID, "AgentState"] = field(default_factory=dict)
     node_states: AgentNodeStates = field(default_factory=AgentNodeStates)
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
     checkpoints: CheckpointState = field(default_factory=CheckpointState)
     checkpoint_history_index: int = 0
+    direct_tool_results: list[ToolResult] = field(default_factory=list)
+    executed_request_signatures: list[str] = field(default_factory=list)
+    evidence_refs: dict[str, str] = field(default_factory=dict)
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().main_agent.planner.provider,
@@ -63,7 +71,7 @@ class AgentState:
         planner_selection = resolve_stage_model_selection(
             execution_context=resolved_execution_context,
             agent=resolved_agent_scope,
-            stage="planner",
+            stage=PLANNER_STAGE,
             agent_profile=agent_profile,
         )
         return cls(
@@ -84,6 +92,40 @@ class AgentState:
         self.node_states.planner.plan = None if plan is None else plan.model_copy(deep=True)
         self.node_states.planner.needs_replan = needs_replan
         self.node_states.planner.plan_count += 1
+
+    def save_state(self) -> None:
+        """Persist only this execution; children own their revisions and snapshots."""
+        AgentStateRepository().save(self)
+
+    @classmethod
+    def load_state(cls, execution_id: UUID | str) -> "AgentState":
+        # Registry initialization depends on AgentState; resolve only at load time.
+        from capabilities.registry.global_registry import (
+            GLOBAL_TOOL_REGISTRY, register_default_tools, register_agent_tools,
+        )
+
+        register_default_tools()
+        return AgentStateRepository().load(
+            UUID(str(execution_id)), state_type=cls, resolve_tool=GLOBAL_TOOL_REGISTRY.get,
+            register_profiles=register_agent_tools,
+        )
+
+    def update_progress(self, node: NodeName | None, *, message: str) -> None:
+        self.progress.node = node
+        self.progress.message = message
+        if self.execution.revision:
+            self.save_state()
+
+    def finish_execution(self, *, failed: bool = False) -> None:
+        failed = (
+            failed or self.result.answer_status == AnswerStatus.FAILED
+            or self.result.execution_status == ExecutionStatus.FAILED
+        )
+        self.execution.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
+        self.update_progress(
+            None,
+            message="Unable to complete your request" if failed else "Request complete",
+        )
 
     @property
     def max_turns(self) -> int:

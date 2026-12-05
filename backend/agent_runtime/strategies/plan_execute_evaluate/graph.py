@@ -7,7 +7,7 @@ from langgraph.graph import END, StateGraph
 
 from agent_runtime.strategies.plan_execute_evaluate.validator import validator
 from agent_runtime.strategies.plan_execute_evaluate.result_validator import execution_result_router, run_execution_result_validator
-from agent_runtime.constants import EVALUATE_EDGE, EXECUTE_TOOLS_EDGE, PLAN_EDGE, SYNTHESIZE_EDGE, NodeName
+from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.evaluation import evaluator_router, run_evaluator
 from agent_runtime.execution.tool_executor import run_executor
@@ -22,25 +22,25 @@ class PlannerExecutorEvaluatorStrategy:
 
     def _compile_graph(self):
         builder = StateGraph(AgentState)
-        builder.add_node(PLAN_EDGE, run_planner)
-        builder.add_node(EVALUATE_EDGE, run_evaluator)
-        builder.add_node(EXECUTE_TOOLS_EDGE, run_executor)
+        builder.add_node(NodeName.PLANNER.value, run_planner)
+        builder.add_node(NodeName.EVALUATOR.value, run_evaluator)
+        builder.add_node(NodeName.EXECUTOR.value, run_executor)
         builder.add_node(NodeName.VALIDATE_EXECUTION_RESULT.value, run_execution_result_validator)
-        builder.set_entry_point(PLAN_EDGE)
-        builder.add_conditional_edges(PLAN_EDGE, validator, {
-            EXECUTE_TOOLS_EDGE: EXECUTE_TOOLS_EDGE,
-            EVALUATE_EDGE: EVALUATE_EDGE,
-            SYNTHESIZE_EDGE: END,
+        builder.set_entry_point(NodeName.PLANNER.value)
+        builder.add_conditional_edges(NodeName.PLANNER.value, validator, {
+            NodeName.EXECUTOR.value: NodeName.EXECUTOR.value,
+            NodeName.EVALUATOR.value: NodeName.EVALUATOR.value,
+            NodeName.SYNTHESIZE.value: END,
         })
-        builder.add_conditional_edges(EVALUATE_EDGE, evaluator_router, {
-            PLAN_EDGE: PLAN_EDGE,
-            SYNTHESIZE_EDGE: END,
+        builder.add_conditional_edges(NodeName.EVALUATOR.value, evaluator_router, {
+            NodeName.PLANNER.value: NodeName.PLANNER.value,
+            NodeName.SYNTHESIZE.value: END,
         })
-        builder.add_edge(EXECUTE_TOOLS_EDGE, NodeName.VALIDATE_EXECUTION_RESULT.value)
+        builder.add_edge(NodeName.EXECUTOR.value, NodeName.VALIDATE_EXECUTION_RESULT.value)
         builder.add_conditional_edges(NodeName.VALIDATE_EXECUTION_RESULT.value, execution_result_router, {
-            PLAN_EDGE: PLAN_EDGE,
-            EVALUATE_EDGE: EVALUATE_EDGE,
-            SYNTHESIZE_EDGE: END,
+            NodeName.PLANNER.value: NodeName.PLANNER.value,
+            NodeName.EVALUATOR.value: NodeName.EVALUATOR.value,
+            NodeName.SYNTHESIZE.value: END,
             END: END,
         })
         return builder.compile()

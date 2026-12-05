@@ -102,13 +102,11 @@ def run_main_request_strategy(main_state: MainState) -> MainState:
     execution_state = initialize_request_agent_state(main_state)
     execution_state.inputs.discovered_capabilities = main_state.discovered_capabilities
     execution_state.inputs.discovered_attribute_types = list(main_state.discovered_attribute_types)
-    execution_state.available_agent_states = main_state.agent_states
     with bind_agent_context(execution_state):
         execution_state = TOP_LEVEL_STRATEGY.run(
             execution_state, thread_id=execution_state.execution_context.conversation_id or "",
         )
     main_state.discovered_capabilities = execution_state.inputs.discovered_capabilities
-    main_state.agent_states = execution_state.available_agent_states or {}
     main_state.main_agent_state = execution_state
     main_state.relevant_evidence_ids = list(execution_state.result.relevant_evidence_ids)
     main_state.plan = execution_state.node_states.planner.plan

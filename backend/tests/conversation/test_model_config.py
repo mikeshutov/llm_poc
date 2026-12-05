@@ -30,8 +30,7 @@ from personalization.profile.models import UserProfile
 from rendering.sidebar import build_model_config_rows
 from agents.main.request import TOP_LEVEL_PROFILE
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
-from agent_runtime.models.agent_result import AgentResult
-from agent_runtime.models.orchestrator_result import OrchestratorResult
+from common.config import ANONYMOUS_OWNER
 from agent_runtime.service import run_request_orchestrator_for_query
 
 
@@ -456,89 +455,26 @@ def test_llm_factory_build_llm_for_stage_uses_mistral_openai_compatible_endpoint
     assert planner_llm.kwargs['base_url'] == 'https://api.mistral.ai/v1'
 
 
-def test_run_request_orchestrator_records_resolved_model_config_snapshot(conversation_model_config_repository_factory, request_conversation_repository_factory) -> None:
-    conversation_id = uuid4()
-    config = ConversationModelConfig.build_default()
-    fake_repo = request_conversation_repository_factory()
-    fake_repo.conversation_id = conversation_id
-    fake_model_config_repo = conversation_model_config_repository_factory(config, conversation_id)
-    captured_context_kwargs: dict[str, object] = {}
-
-    def fake_build_roundtrip_context(conversation_id_arg, limit=5):
-        captured_context_kwargs['conversation_id'] = conversation_id_arg
-        captured_context_kwargs['limit'] = limit
-        return ConversationContext()
-
-    with patch('agent_runtime.service.get_conversation_repo', return_value=fake_repo), patch(
-        'agent_runtime.service.get_conversation_model_config_repo',
-        return_value=fake_model_config_repo,
-    ), patch(
-        'agent_runtime.service.build_roundtrip_context',
-        side_effect=fake_build_roundtrip_context,
-    ), patch(
-        'agent_runtime.service.build_user_profile',
-        return_value=UserProfile(),
-    ), patch(
-        'agent_runtime.service.MainState.initialize_agent_states',
-        return_value=None,
-    ), patch(
-        'agent_runtime.service.run_agent',
-        return_value=OrchestratorResult(agent_result=AgentResult(), answer=['done']),
-    ), patch(
-        'agent_runtime.service.embed_text',
-        return_value=[0.1, 0.2, 0.3],
-    ):
-        run_request_orchestrator_for_query(str(conversation_id), 'hello world', user_id='anonymous')
+def test_run_request_orchestrator_records_resolved_model_config_snapshot(request_service_factory) -> None:
+    harness = request_service_factory()
+    fake_repo = harness.repository
+    config = harness.model_config
+    conversation_id = fake_repo.conversation_id
+    run_request_orchestrator_for_query(str(conversation_id), 'hello world', user_id=ANONYMOUS_OWNER)
 
     assert fake_repo.pending_calls[0]['model'] == config.main_agent.planner.model
     assert fake_repo.pending_calls[0]['metadata']['resolved_model_config'] == config.model_dump(mode='json')
-    assert captured_context_kwargs == {
-        'conversation_id': str(conversation_id),
-        'limit': 5,
-    }
+    harness.build_context.assert_called_once_with(str(conversation_id), limit=5)
     assert 'llm_usage' not in fake_repo.update_calls[0]['payload']
     assert 'agent_logs' not in fake_repo.update_calls[0]['payload']
     assert isinstance(fake_repo.update_calls[0]['payload'].roundtrip_latency_ms, int)
     assert fake_repo.update_calls[0]['payload'].roundtrip_latency_ms >= 0
 
 
-def test_run_request_orchestrator_passes_geometadata_to_user_profile_builder(conversation_model_config_repository_factory, request_conversation_repository_factory) -> None:
-    conversation_id = uuid4()
-    config = ConversationModelConfig.build_default()
-    fake_repo = request_conversation_repository_factory()
-    fake_repo.conversation_id = conversation_id
-    fake_model_config_repo = conversation_model_config_repository_factory(config, conversation_id)
-    captured_profile_kwargs: dict[str, object] = {}
-
-    def fake_build_user_profile(**kwargs):
-        captured_profile_kwargs.update(kwargs)
-        return UserProfile(
-            user_id='anonymous',
-            geometadata=kwargs.get('geometadata'),
-        )
-
-    with patch('agent_runtime.service.get_conversation_repo', return_value=fake_repo), patch(
-        'agent_runtime.service.get_conversation_model_config_repo',
-        return_value=fake_model_config_repo,
-    ), patch(
-        'agent_runtime.service.build_roundtrip_context',
-        return_value=ConversationContext(),
-    ), patch(
-        'agent_runtime.service.build_user_profile',
-        side_effect=fake_build_user_profile,
-    ), patch(
-        'agent_runtime.service.MainState.initialize_agent_states',
-        return_value=None,
-    ), patch(
-        'agent_runtime.service.run_agent',
-        return_value=OrchestratorResult(agent_result=AgentResult(), answer=['done']),
-    ), patch(
-        'agent_runtime.service.embed_text',
-        return_value=[0.1, 0.2, 0.3],
-    ):
-        run_request_orchestrator_for_query(str(conversation_id), 'hello world', user_id='anonymous')
-
-    assert captured_profile_kwargs['geometadata'] is None
+def test_run_request_orchestrator_passes_geometadata_to_user_profile_builder(request_service_factory) -> None:
+    harness = request_service_factory()
+    run_request_orchestrator_for_query(str(harness.repository.conversation_id), 'hello world', user_id=ANONYMOUS_OWNER)
+    assert harness.build_profile.call_args.kwargs['geometadata'] is None
 
 
 def test_build_model_config_rows_exposes_effective_models_overrides_and_pricing() -> None:

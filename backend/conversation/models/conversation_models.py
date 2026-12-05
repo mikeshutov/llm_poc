@@ -46,11 +46,17 @@ class ConversationMessageKind(StrEnum):
     ASSISTANT = "assistant"
     TOOL_CALL = "tool_call"
     TOOL_RESULT = "tool_result"
+    SYNTHESIS = "synthesis"
 
 
 class ConversationMessageVisibility(StrEnum):
     VISIBLE = "visible"
     INTERNAL = "internal"
+
+
+class ConversationRoundtripStatus(StrEnum):
+    PENDING = "pending"
+    COMPLETED = "completed"
 
 
 @dataclass(frozen=True)
@@ -77,6 +83,8 @@ class NodeLog:
 class ConversationMessage:
     id: UUID
     roundtrip_id: UUID
+    conversation_id: UUID
+    message_index: int
     sequence: int
     kind: str
     visibility: str
@@ -124,10 +132,11 @@ class ConversationRoundtrip:
     roundtrip_summary_embedding: Optional[list[float]] = None
     created_at: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
-    status: str = "pending"
+    status: ConversationRoundtripStatus = ConversationRoundtripStatus.PENDING
 
     def __post_init__(self) -> None:
         self.metadata = dict(self.metadata) if isinstance(self.metadata, dict) else {}
+        self.status = ConversationRoundtripStatus(self.status)
 
 
 @dataclass(frozen=False)

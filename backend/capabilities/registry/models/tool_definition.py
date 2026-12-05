@@ -38,6 +38,7 @@ class Tool:
     version: int = 3
     cache_policy: ToolCachePolicy | None = None
     can_run_concurrently: bool = False
+    progress_message: str | None = None
 
     @property
     def name(self) -> str:

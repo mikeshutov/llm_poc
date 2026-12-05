@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from agent_runtime.constants import PLAN_EDGE, SYNTHESIZE_EDGE
+from agent_runtime.constants import NodeName
 from agent_runtime.evaluation.router import evaluator_router
 from agent_runtime.evaluation.evaluator import _apply_evaluation
 from agent_runtime.evaluation.prompts.evaluator_prompt import build_evaluator_prompt
@@ -95,7 +95,7 @@ def test_research_completion_is_not_blocked_by_sibling_completion_calls(
     monkeypatch.setattr("agent_runtime.strategies.plan_execute_evaluate.graph.run_planner", plan)
     monkeypatch.setattr("agent_runtime.strategies.plan_execute_evaluate.graph.run_evaluator", unexpected_evaluation)
 
-    completed = PlannerExecutorEvaluatorStrategy(execute_router=lambda state: PLAN_EDGE).run(
+    completed = PlannerExecutorEvaluatorStrategy(execute_router=lambda state: NodeName.PLANNER.value).run(
         new_state(RESEARCH_PROFILE), thread_id="completion-test",
     )
 
@@ -111,7 +111,7 @@ def test_sufficient_evidence_requires_a_final_state_save(agent_state_factory, ev
     state = agent_state_factory(profile=RESEARCH_PROFILE)
     state.node_states.evaluator.evaluation_status = evaluation
 
-    assert evaluator_router(state) == PLAN_EDGE
+    assert evaluator_router(state) == NodeName.PLANNER.value
 
 
 @pytest.mark.parametrize("evaluation", ["SATISFIED", "PARTIAL_BUT_SUFFICIENT"])
@@ -122,7 +122,7 @@ def test_turn_limit_without_final_save_is_not_success(agent_state_factory, evalu
     state.result = state.result.copy(answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS)
     _apply_evaluation(state, EvaluationResult(status=evaluation, relevant_evidence=selected_evidence()), [])
 
-    assert evaluator_router(state) == SYNTHESIZE_EDGE
+    assert evaluator_router(state) == NodeName.SYNTHESIZE.value
     assert state.result.answer_status == AnswerStatus.FAILED
     assert state.result.execution_status == ExecutionStatus.FAILED
 
@@ -132,7 +132,7 @@ def test_agents_without_memory_keep_evaluator_completion(agent_state_factory):
     state = agent_state_factory(profile=profile)
     state.node_states.evaluator.evaluation_status = "SATISFIED"
 
-    assert evaluator_router(state) == SYNTHESIZE_EDGE
+    assert evaluator_router(state) == NodeName.SYNTHESIZE.value
 
 
 @pytest.mark.parametrize("evaluation", ["RETRYABLE", "TERMINAL", "SATISFIED"])
@@ -283,7 +283,7 @@ def test_research_graph_saves_final_memory_after_evaluator_says_sufficient(
     monkeypatch.setattr("agent_runtime.strategies.plan_execute_evaluate.graph.run_evaluator", evaluate)
     monkeypatch.setattr("agent_runtime.execution.tool_executor.call_tool", execute)
 
-    completed = PlannerExecutorEvaluatorStrategy(execute_router=lambda state: PLAN_EDGE).run(state, thread_id="test")
+    completed = PlannerExecutorEvaluatorStrategy(execute_router=lambda state: NodeName.PLANNER.value).run(state, thread_id="test")
 
     if save_fails:
         assert events == ["search", "evaluate", "save", "evaluate"]

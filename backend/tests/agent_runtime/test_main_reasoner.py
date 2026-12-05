@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+
+from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY, available_agent_tools
+
 import pytest
 
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
@@ -25,7 +28,7 @@ from agents.main.request import run_main_request_strategy
 from agents.delegate.profile import DELEGATE_PROFILE
 
 
-def test_request_strategy_preserves_initialized_agents(
+def test_request_strategy_preserves_registered_agent_tools(
     main_state_factory, agent_profile_factory, monkeypatch,
 ):
     profiles = [
@@ -34,11 +37,12 @@ def test_request_strategy_preserves_initialized_agents(
         agent_profile_factory(name="discovered_helper"),
     ]
     state = main_state_factory(task="Answer the request", agent_profiles=profiles)
-    agents = dict(state.agent_states)
-    agents["discovered_helper"].inputs.task = "Existing delegated task"
+    agents = {profile.name: GLOBAL_TOOL_REGISTRY.get(profile.name) for profile in profiles}
 
     def run(self, active, *, thread_id):
-        assert active.available_agent_states == agents
+        assert active.substates == {}
+        visible = {tool.name: tool for tool in available_agent_tools(active)}
+        assert all(visible[name] is tool for name, tool in agents.items() if tool.agent_profile.delegatable)
         return active
 
     monkeypatch.setattr(MainReasonerStrategy, "run", run)
@@ -46,9 +50,7 @@ def test_request_strategy_preserves_initialized_agents(
     run_main_request_strategy(state)
 
     assert state.agent_profiles == profiles
-    assert state.agent_states == agents
-    assert all(state.agent_states[name] is agent for name, agent in agents.items())
-    assert agents["discovered_helper"].inputs.task == "Existing delegated task"
+    assert all(GLOBAL_TOOL_REGISTRY.get(name) is tool for name, tool in agents.items())
 
 
 def test_normalize_generated_file_links_uses_file_evidence_url(evidence_factory) -> None:
@@ -235,7 +237,7 @@ def test_main_reasoner_represents_agents_as_tool_shaped_capabilities(
         execution_context=state.execution_context,
         llm=object(),
     )
-    state.available_agent_states = {"delegate": delegated}
+    register_agent_tools([delegated.agent_profile], user_id=state.execution_context.user_profile.user_id)
     state.inputs.discovered_capabilities = CapabilityDiscoveryResult(
         agents=[AvailableAgent(agent="delegate", description=delegated.agent_profile.description)]
     )
@@ -424,7 +426,6 @@ def test_user_management_static_tool_runs_profile_agent(
     from agent_runtime.execution.tool_executor import run_executor
 
     agent_state.agent_profile = TOP_LEVEL_PROFILE
-    agent_state.available_agent_states = main_state.agent_states
     step = plan_step_factory(
         id="E1", tool="user_management", plan="Remember the preference.",
         args={"task": "Remember that I like spicy food."},
@@ -437,6 +438,6 @@ def test_user_management_static_tool_runs_profile_agent(
     assert output.tool_name == "user_management"
     assert set(output.result) == {"checkpoints", "relevant_evidence", "artifact_paths"}
     assert output.state.status == "needs_input"
-    assert main_state.agent_states["profile_management"].inputs.task == ""
+    assert len(agent_state.substates) == 1
 
 

@@ -19,12 +19,3 @@ class NodeName(StrEnum):
     CAPABILITY_DISCOVERY = "capability_discovery"
     COMPLETION_EVALUATOR = "completion_evaluator"
     RERANKER = "reranker"
-
-
-# Graph edges
-LOAD_AGENTS_EDGE = NodeName.LOAD_AGENTS.value
-ENRICH_STATE_EDGE = NodeName.ENRICH_STATE.value
-SYNTHESIZE_EDGE = NodeName.SYNTHESIZE.value
-PLAN_EDGE = NodeName.PLANNER.value
-EXECUTE_TOOLS_EDGE = NodeName.EXECUTOR.value
-EVALUATE_EDGE = NodeName.EVALUATOR.value

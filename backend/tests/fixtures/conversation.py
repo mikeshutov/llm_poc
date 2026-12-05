@@ -1,10 +1,21 @@
 from copy import deepcopy
+from dataclasses import dataclass
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+import agent_runtime.service as request_service
+from agent_runtime.models.agent_inputs import AgentInputs
+from agent_runtime.models.agent_result import AgentResult
+from agent_runtime.models.agent_state import AgentState
+from agent_runtime.models.orchestrator_result import OrchestratorResult
+from llm.conversation_model_config import ConversationModelConfig
+from personalization.profile.models import UserProfile
+from common.config import ANONYMOUS_OWNER
 
 from conversation.models.conversation_models import (
     Conversation, ConversationMessage, ConversationRoundtrip, ConversationSummary,
+    ConversationRoundtripStatus, ConversationContext,
 )
 from conversation.repository.conversation_repository import ConversationRepository
 
@@ -63,7 +74,7 @@ def recording_conversation_repository_factory():
 def conversation_message_factory():
     def create(**overrides):
         return ConversationMessage(**deepcopy({
-            "id": uuid4(), "roundtrip_id": uuid4(), "sequence": 0,
+            "id": uuid4(), "roundtrip_id": uuid4(), "conversation_id": uuid4(), "message_index": 0, "sequence": 0,
             "kind": "user", "visibility": "visible", "role": "user",
             "content": "", "payload": {}, "metadata": {},
             "parent_message_id": None, "created_at": "", **overrides,
@@ -104,7 +115,7 @@ def conversation_roundtrip_factory():
         return ConversationRoundtrip(**deepcopy({
             "id": uuid4(), "conversation_id": uuid4(), "message_index": 1,
             "roundtrip_summary": "", "roundtrip_summary_embedding": None,
-            "created_at": "2026-01-01", "metadata": {}, "status": "completed", **overrides,
+            "created_at": "2026-01-01", "metadata": {}, "status": ConversationRoundtripStatus.COMPLETED, **overrides,
         }))
 
     return create
@@ -174,6 +185,10 @@ class RequestConversationRepository:
         self.conversation_id = uuid4()
         self.roundtrip_id = uuid4()
 
+    def get_triggering_message_index(self, roundtrip_id):
+        assert roundtrip_id == self.roundtrip_id
+        return 0
+
     def get_conversation(self, conversation_id):
         assert conversation_id == self.conversation_id
         return Conversation(
@@ -204,7 +219,7 @@ class RequestConversationRepository:
             roundtrip_summary_embedding=None,
             created_at='2026-08-08T00:00:00Z',
             metadata=metadata or {},
-            status='pending',
+            status=ConversationRoundtripStatus.PENDING,
         )
 
     def update_roundtrip(self, roundtrip_id, response, payload, roundtrip_summary=None, roundtrip_summary_embedding=None):
@@ -224,7 +239,7 @@ class RequestConversationRepository:
             roundtrip_summary_embedding=roundtrip_summary_embedding,
             created_at='2026-08-08T00:00:00Z',
             metadata=self.pending_calls[0]['metadata'],
-            status='completed',
+            status=ConversationRoundtripStatus.COMPLETED,
         )
 
 
@@ -245,3 +260,54 @@ def request_conversation_repository_factory():
 @pytest.fixture
 def conversation_model_config_repository_factory():
     return ConversationModelConfigRepositoryStub
+
+
+@dataclass
+class RequestServiceHarness:
+    repository: RequestConversationRepository
+    state: AgentState
+    model_config: ConversationModelConfig
+    build_context: Mock
+    build_profile: Mock
+    run_agent: Mock
+    saves: list[dict]
+
+
+@pytest.fixture
+def request_service_factory(
+    monkeypatch, request_conversation_repository_factory, conversation_model_config_repository_factory,
+    execution_state_factory, record_agent_saves,
+):
+    """Isolate request orchestration while retaining its real context/cursor/save wiring."""
+    def create(*, config=None, context=None, user_profile=None, result=None, message_cursor=0):
+        repository = request_conversation_repository_factory()
+        state = execution_state_factory()
+        config = ConversationModelConfig.build_default() if config is None else config
+        build_context = Mock(return_value=ConversationContext() if context is None else context)
+        build_profile = Mock(return_value=(
+            UserProfile(user_id=ANONYMOUS_OWNER) if user_profile is None else user_profile
+        ))
+        result = OrchestratorResult(agent_result=AgentResult(), answer=["done"]) if result is None else result
+        run_agent = Mock(return_value=result)
+
+        def initialize(main_state):
+            state.inputs = AgentInputs.new(task=main_state.task, request_task=main_state.task)
+            state.execution_context = main_state.execution_context
+            main_state.main_agent_state = state
+            return state
+
+        monkeypatch.setattr(repository, "get_triggering_message_index", Mock(return_value=message_cursor))
+        monkeypatch.setattr(request_service, "get_conversation_repo", lambda: repository)
+        model_repository = conversation_model_config_repository_factory(config, repository.conversation_id)
+        monkeypatch.setattr(request_service, "get_conversation_model_config_repo", lambda: model_repository)
+        monkeypatch.setattr(request_service, "build_roundtrip_context", build_context)
+        monkeypatch.setattr(request_service, "build_user_profile", build_profile)
+        monkeypatch.setattr(request_service, "initialize_request_agent_state", initialize)
+        monkeypatch.setattr(request_service, "run_agent", run_agent)
+        monkeypatch.setattr(request_service, "embed_text", Mock(return_value=[0.1, 0.2, 0.3]))
+        return RequestServiceHarness(
+            repository=repository, state=state, model_config=config,
+            build_context=build_context, build_profile=build_profile,
+            run_agent=run_agent, saves=record_agent_saves(),
+        )
+    return create
