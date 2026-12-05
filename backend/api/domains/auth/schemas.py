@@ -1,3 +1,18 @@
-from api.schemas.domains import DevProfile, DevSession, DevSessionRequest
+from typing import Literal
 
-__all__ = ["DevProfile", "DevSession", "DevSessionRequest"]
+from pydantic import BaseModel, Field
+
+
+class DevProfile(BaseModel):
+    user_id: str
+    display_name: str | None = None
+
+
+class DevSessionRequest(BaseModel):
+    user_id: str = Field(min_length=1)
+
+
+class DevSession(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int

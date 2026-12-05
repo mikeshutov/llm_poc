@@ -1,4 +1,12 @@
-from api.schemas.common import Page, PaginationParams
-from api.schemas.domains import Asset
+from typing import Literal
+from uuid import UUID
 
-__all__ = ["Asset", "Page", "PaginationParams"]
+from pydantic import BaseModel
+
+
+class Asset(BaseModel):
+    asset_id: UUID
+    filename: str
+    content_type: str | None = None
+    size_bytes: int | None = None
+    status: Literal["pending", "ready", "failed", "deleted"]
