@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from llm.conversation_model_config import EVALUATOR_STAGE, ModelSelection, PLANNER_STAGE
+from llm.conversation_model_config import EVALUATOR_STAGE, PLANNER_STAGE
 from capabilities.registry.tools import TOOL_CATEGORIES
 from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 from agent_runtime.planning.prompts.planner_rules import DEFAULT_PLANNER_PROMPT_INSTRUCTION
@@ -78,7 +78,6 @@ class AgentProfile:
     static_tools: list[Any] = field(default_factory=list)
     tools_by_name: dict[str, Any] = field(init=False, default_factory=dict)
     tool_categories: dict[str, Any] = field(init=False, default_factory=dict)
-    stage_model_selections: dict[str, ModelSelection] = field(default_factory=dict)
     delegatable: bool = True
     can_delegate_agents: bool = True
     default_available_agent_names: set[str] = field(default_factory=set)
@@ -106,16 +105,6 @@ class AgentProfile:
 
         self.tool_categories = resolved_categories
         self.tools_by_name = tools_by_name
-
-    def model_selection_for_stage(self, stage: str) -> ModelSelection | None:
-        # Built-in profiles use the conversation-level model configuration.
-        # Only user agents carry explicit, per-agent model overrides.
-        if self.kind != AgentKind.USER_AGENT:
-            return None
-        selection = self.stage_model_selections.get(stage)
-        if selection is not None:
-            return selection
-        return None
 
     def allowed_category_names(self) -> set[str]:
         if self.allowed_categories:

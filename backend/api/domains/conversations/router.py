@@ -40,6 +40,12 @@ def _owned_conversation(conversation_id: UUID, user_id: str):
 def _message_metadata(message) -> dict:
     metadata = dict(message.metadata or {})
     if message.role == ROLE_ASSISTANT:
+        roundtrip = get_conversation_repo().get_roundtrip(message.roundtrip_id) if message.roundtrip_id else None
+        if roundtrip is not None:
+            if roundtrip.model_provider and not metadata.get("provider"):
+                metadata["provider"] = roundtrip.model_provider
+            if roundtrip.model and not metadata.get("model"):
+                metadata["model"] = roundtrip.model
         usage = build_llm_usage_payload(fetch_llm_trace_for_roundtrip(str(message.roundtrip_id)))
         if usage:
             metadata["usage"] = usage.get("summary", {})
@@ -109,26 +115,24 @@ def list_messages(
 @router.get("/{conversation_id}/model-config", response_model=ModelConfig, summary="Get model configuration")
 def get_model_config(conversation_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> ModelConfig:
     _owned_conversation(conversation_id, user_id)
-    entries = get_conversation_model_config_repo().resolve(conversation_id)
-    selection = entries.main_agent.planner
-    return ModelConfig(provider=selection.provider, model=selection.model, overrides={
-        f"{entry.agent}.{entry.stage}": {"provider": entry.provider, "model": entry.model}
-        for entry in get_conversation_model_config_repo().list(conversation_id)
-    })
+    repo = get_conversation_model_config_repo()
+    selection = repo.resolve(conversation_id)
+    return ModelConfig(
+        provider=selection.provider,
+        model=selection.model,
+        inherited=repo.get_override(conversation_id) is None,
+    )
 
 @router.put("/{conversation_id}/model-config", response_model=ModelConfig, summary="Update model configuration")
 def update_model_config(conversation_id: UUID, request: ModelConfig, user_id: Annotated[str, Depends(get_current_user_id)]) -> ModelConfig:
     _owned_conversation(conversation_id, user_id)
     repo = get_conversation_model_config_repo()
     if request.provider and request.model:
-        repo.upsert(conversation_id, "main_agent", "planner", request.provider, request.model)
-    for key, value in request.overrides.items():
-        if not isinstance(value, dict) or "." not in key:
-            continue
-        agent, stage = key.split(".", 1)
-        provider, model = value.get("provider"), value.get("model")
-        if provider and model:
-            repo.upsert(conversation_id, agent, stage, provider, model)
+        repo.set_override(conversation_id, request.provider, request.model)
+    elif request.provider is None and request.model is None:
+        repo.clear_override(conversation_id)
+    else:
+        raise ValueError("provider and model must be supplied together")
     return get_model_config(conversation_id, user_id)
 
 

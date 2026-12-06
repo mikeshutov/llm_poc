@@ -202,12 +202,13 @@ class RequestConversationRepository:
             summary_embedding=None,
         )
 
-    def create_pending_roundtrip(self, conversation_id, user_prompt, model=None, roundtrip_summary=None, roundtrip_summary_embedding=None, metadata=None):
+    def create_pending_roundtrip(self, conversation_id, user_prompt, model_provider=None, model=None, roundtrip_summary=None, roundtrip_summary_embedding=None, metadata=None):
         self.pending_calls.append(
             {
                 'conversation_id': conversation_id,
                 'user_prompt': user_prompt,
                 'model': model,
+                'model_provider': model_provider,
                 'metadata': metadata,
             }
         )
@@ -219,6 +220,8 @@ class RequestConversationRepository:
             roundtrip_summary_embedding=None,
             created_at='2026-08-08T00:00:00Z',
             metadata=metadata or {},
+            model_provider=model_provider,
+            model=model,
             status=ConversationRoundtripStatus.PENDING,
         )
 
@@ -239,6 +242,8 @@ class RequestConversationRepository:
             roundtrip_summary_embedding=roundtrip_summary_embedding,
             created_at='2026-08-08T00:00:00Z',
             metadata=self.pending_calls[0]['metadata'],
+            model_provider=self.pending_calls[0]['model_provider'],
+            model=self.pending_calls[0]['model'],
             status=ConversationRoundtripStatus.COMPLETED,
         )
 

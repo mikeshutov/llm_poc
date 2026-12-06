@@ -2,20 +2,11 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
 from decimal import Decimal
+from dataclasses import dataclass
 from typing import ClassVar
-from uuid import UUID
 
 from pydantic import BaseModel
-
-MAIN_AGENT_MODEL_SCOPE = "main_agent"
-PROFILE_AGENT_MODEL_SCOPE = "profile_agent"
-SHARED_MODEL_SCOPE = "shared"
-
-PLANNER_STAGE = "planner"
-SYNTHESIS_STAGE = "synthesis"
-EVALUATOR_STAGE = "evaluator"
 
 OPENAI_PROVIDER = "openai"
 ANTHROPIC_PROVIDER = "anthropic"
@@ -24,6 +15,12 @@ XAI_PROVIDER = "xai"
 MISTRAL_PROVIDER = "mistral"
 COHERE_PROVIDER = "cohere"
 DEEPSEEK_PROVIDER = "deepseek"
+MAIN_AGENT_MODEL_SCOPE = "main_agent"
+PROFILE_AGENT_MODEL_SCOPE = "profile_agent"
+SHARED_MODEL_SCOPE = "shared"
+PLANNER_STAGE = "planner"
+SYNTHESIS_STAGE = "synthesis"
+EVALUATOR_STAGE = "evaluator"
 
 
 def _configured_model(environment_variable: str, default: str) -> str:
@@ -31,11 +28,8 @@ def _configured_model(environment_variable: str, default: str) -> str:
 
 
 DEFAULT_MINI_MODEL = "gpt-5.6-luna"
-DEFAULT_MAIN_AGENT_MODEL = _configured_model("LLM_MODEL", DEFAULT_MINI_MODEL)
-DEFAULT_MAIN_AGENT_PLANNER_MODEL = _configured_model("MAIN_AGENT_PLANNER_MODEL", DEFAULT_MAIN_AGENT_MODEL)
-DEFAULT_MAIN_AGENT_SYNTHESIS_MODEL = _configured_model("MAIN_AGENT_SYNTHESIS_MODEL", DEFAULT_MAIN_AGENT_MODEL)
-DEFAULT_PROFILE_AGENT_PLANNER_MODEL = _configured_model("PROFILE_AGENT_PLANNER_MODEL", DEFAULT_MINI_MODEL)
-DEFAULT_SHARED_EVALUATOR_MODEL = DEFAULT_MINI_MODEL
+DEFAULT_MODEL_PROVIDER = _configured_model("LLM_PROVIDER", OPENAI_PROVIDER)
+DEFAULT_MODEL = _configured_model("LLM_MODEL", DEFAULT_MINI_MODEL)
 
 
 class ModelPricing(BaseModel):
@@ -49,61 +43,9 @@ class ModelSelection(BaseModel):
     model: str
 
 
-@dataclass(frozen=True)
-class ConversationModelConfigSpec:
-    agent: str
-    stage: str
-    label: str
-    default_provider: str
-    default_model: str
-
-    @property
-    def path(self) -> str:
-        return f"{self.agent}.{self.stage}"
-
-
-CONVERSATION_MODEL_CONFIG_SPECS: tuple[ConversationModelConfigSpec, ...] = (
-    ConversationModelConfigSpec(
-        agent=MAIN_AGENT_MODEL_SCOPE,
-        stage=PLANNER_STAGE,
-        label="MainAgent / planner",
-        default_provider=OPENAI_PROVIDER,
-        default_model=DEFAULT_MAIN_AGENT_PLANNER_MODEL,
-    ),
-    ConversationModelConfigSpec(
-        agent=MAIN_AGENT_MODEL_SCOPE,
-        stage=SYNTHESIS_STAGE,
-        label="MainAgent / synthesis",
-        default_provider=OPENAI_PROVIDER,
-        default_model=DEFAULT_MAIN_AGENT_SYNTHESIS_MODEL,
-    ),
-    ConversationModelConfigSpec(
-        agent=PROFILE_AGENT_MODEL_SCOPE,
-        stage=PLANNER_STAGE,
-        label="ProfileAgent / planner",
-        default_provider=OPENAI_PROVIDER,
-        default_model=DEFAULT_PROFILE_AGENT_PLANNER_MODEL,
-    ),
-    ConversationModelConfigSpec(
-        agent=SHARED_MODEL_SCOPE,
-        stage=EVALUATOR_STAGE,
-        label="Shared / evaluator",
-        default_provider=OPENAI_PROVIDER,
-        default_model=DEFAULT_SHARED_EVALUATOR_MODEL,
-    ),
-)
-
-
-def get_model_config_spec(agent: str, stage: str) -> ConversationModelConfigSpec:
-    for spec in CONVERSATION_MODEL_CONFIG_SPECS:
-        if spec.agent == agent and spec.stage == stage:
-            return spec
-    raise KeyError(f"Unsupported conversation model config key: {agent}.{stage}")
-
-
-@dataclass(frozen=False)
+@dataclass
 class ConversationModelConfigEntry:
-    conversation_id: UUID
+    conversation_id: object
     agent: str
     stage: str
     provider: str
@@ -112,20 +54,7 @@ class ConversationModelConfigEntry:
     updated_at: str = ""
 
 
-class MainAgentConversationModelConfig(BaseModel):
-    planner: ModelSelection
-    synthesis: ModelSelection
-
-
-class ProfileAgentConversationModelConfig(BaseModel):
-    planner: ModelSelection
-
-
-class SharedConversationModelConfig(BaseModel):
-    evaluator: ModelSelection
-
-
-class ConversationModelConfig(BaseModel):
+class ConversationModelConfig(ModelSelection):
     SNAPSHOT_MODEL_SUFFIX_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"^(?P<base>.+)-\d{4}-\d{2}-\d{2}$")
     PROVIDER_DISPLAY_NAMES: ClassVar[dict[str, str]] = {
         OPENAI_PROVIDER: "OpenAI",
@@ -178,28 +107,54 @@ class ConversationModelConfig(BaseModel):
         },
     }
 
-    main_agent: MainAgentConversationModelConfig
-    profile_agent: ProfileAgentConversationModelConfig
-    shared: SharedConversationModelConfig
-
     @classmethod
     def build_default(cls) -> ConversationModelConfig:
-        return cls(
-            main_agent=MainAgentConversationModelConfig(
-                planner=ModelSelection(provider=OPENAI_PROVIDER, model=DEFAULT_MAIN_AGENT_PLANNER_MODEL),
-                synthesis=ModelSelection(provider=OPENAI_PROVIDER, model=DEFAULT_MAIN_AGENT_SYNTHESIS_MODEL),
-            ),
-            profile_agent=ProfileAgentConversationModelConfig(
-                planner=ModelSelection(provider=OPENAI_PROVIDER, model=DEFAULT_PROFILE_AGENT_PLANNER_MODEL),
-            ),
-            shared=SharedConversationModelConfig(
-                evaluator=ModelSelection(provider=OPENAI_PROVIDER, model=DEFAULT_SHARED_EVALUATOR_MODEL),
-            ),
-        )
+        return cls(provider=DEFAULT_MODEL_PROVIDER, model=DEFAULT_MODEL)
+
+    @classmethod
+    def default_model(cls) -> str:
+        return DEFAULT_MODEL
 
     @classmethod
     def default_main_agent_planner_model(cls) -> str:
-        return DEFAULT_MAIN_AGENT_PLANNER_MODEL
+        return DEFAULT_MODEL
+
+    @property
+    def main_agent(self) -> ConversationModelConfig:
+        return self
+
+    @property
+    def profile_agent(self) -> ConversationModelConfig:
+        return self
+
+    @property
+    def shared(self) -> ConversationModelConfig:
+        return self
+
+    @property
+    def planner(self) -> ConversationModelConfig:
+        return self
+
+    @property
+    def synthesis(self) -> ConversationModelConfig:
+        return self
+
+    @property
+    def evaluator(self) -> ConversationModelConfig:
+        return self
+
+    def set_value(self, _agent: str, _stage: str, provider: str, model: str) -> None:
+        self.provider = provider
+        self.model = model
+
+    def resolve(self, *_args, **_kwargs) -> str:
+        return self.model
+
+    def resolve_provider(self, *_args, **_kwargs) -> str:
+        return self.provider
+
+    def resolve_selection(self, *_args, **_kwargs) -> ModelSelection:
+        return ModelSelection(provider=self.provider, model=self.model)
 
     @classmethod
     def provider_display_name(cls, provider: str) -> str:
@@ -207,64 +162,23 @@ class ConversationModelConfig(BaseModel):
 
     @classmethod
     def normalize_model_pricing_key(cls, model_name: str) -> str:
-        normalized_name = model_name.strip()
-        match = cls.SNAPSHOT_MODEL_SUFFIX_PATTERN.match(normalized_name)
-        if match:
-            return match.group("base")
-        return normalized_name
+        match = cls.SNAPSHOT_MODEL_SUFFIX_PATTERN.match(model_name.strip())
+        return match.group("base") if match else model_name.strip()
 
     @classmethod
     def resolve_model_pricing(cls, provider: str, model_name: str | None = None) -> ModelPricing:
         if model_name is None:
             model_name = provider
             provider = OPENAI_PROVIDER
-        provider_registry = cls.MODEL_PRICING_REGISTRY.get(provider, {})
-        pricing = provider_registry.get(model_name)
-        if pricing is None:
-            pricing = provider_registry.get(cls.normalize_model_pricing_key(model_name))
+        registry = cls.MODEL_PRICING_REGISTRY.get(provider, {})
+        pricing = registry.get(model_name) or registry.get(cls.normalize_model_pricing_key(model_name))
         if pricing is None:
             raise KeyError(f"Unsupported model pricing key: {provider}.{model_name}")
         return pricing
 
     @classmethod
     def model_names_by_provider(cls) -> dict[str, list[str]]:
-        grouped: dict[str, list[str]] = {}
-        for provider, provider_registry in cls.MODEL_PRICING_REGISTRY.items():
-            grouped[provider] = sorted(provider_registry.keys())
-        return dict(sorted(grouped.items(), key=lambda item: cls.provider_display_name(item[0])))
+        return {provider: sorted(models) for provider, models in cls.MODEL_PRICING_REGISTRY.items()}
 
-    def _config_for_agent(self, agent: str) -> MainAgentConversationModelConfig | ProfileAgentConversationModelConfig | SharedConversationModelConfig:
-        if agent == MAIN_AGENT_MODEL_SCOPE:
-            return self.main_agent
-        if agent == PROFILE_AGENT_MODEL_SCOPE:
-            return self.profile_agent
-        if agent == SHARED_MODEL_SCOPE:
-            return self.shared
-        raise KeyError(f"Unsupported conversation model config key: {agent}")
-
-    def set_value(self, agent: str, stage: str, provider: str, model: str) -> None:
-        get_model_config_spec(agent, stage)
-        setattr(
-            self._config_for_agent(agent),
-            stage,
-            ModelSelection(provider=provider, model=model),
-        )
-
-    def resolve_selection(self, agent: str, stage: str) -> ModelSelection:
-        get_model_config_spec(agent, stage)
-        selection = getattr(self._config_for_agent(agent), stage)
-        if isinstance(selection, ModelSelection):
-            return selection
-        if isinstance(selection, str):
-            return ModelSelection(provider=OPENAI_PROVIDER, model=selection)
-        raise TypeError(f"Unsupported model selection value for {agent}.{stage}: {type(selection)!r}")
-
-    def resolve(self, agent: str, stage: str) -> str:
-        return self.resolve_selection(agent, stage).model
-
-    def resolve_provider(self, agent: str, stage: str) -> str:
-        return self.resolve_selection(agent, stage).provider
-
-    def resolve_pricing(self, agent: str, stage: str) -> ModelPricing:
-        selection = self.resolve_selection(agent, stage)
-        return self.resolve_model_pricing(selection.provider, selection.model)
+    def resolve_pricing(self, *_args, **_kwargs) -> ModelPricing:
+        return self.resolve_model_pricing(self.provider, self.model)

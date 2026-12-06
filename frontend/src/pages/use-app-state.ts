@@ -23,11 +23,14 @@ function toUser(profile: components["schemas"]["UserProfile"]): UserProfile {
           humor: profile.tone.humor ?? undefined,
         }
       : undefined,
+    defaultModelProvider: profile.default_model_provider ?? undefined,
+    defaultModel: profile.default_model ?? undefined,
   }
 }
 
 function toMessage(message: components["schemas"]["Message"]): Message {
   const metadata = message.metadata as {
+    provider?: string
     model?: string
     usage?: {
       input_tokens?: number
@@ -48,6 +51,7 @@ function toMessage(message: components["schemas"]["Message"]): Message {
     createdAt: message.created_at ?? new Date().toISOString(),
     metadata: usage
       ? {
+          provider: metadata.provider,
           model: metadata.model,
           inputTokens: usage.input_tokens,
           cachedInputTokens: usage.cached_input_tokens,
@@ -57,7 +61,7 @@ function toMessage(message: components["schemas"]["Message"]): Message {
           estimatedCost: usage.computed_total_cost,
         }
       : metadata.model
-        ? { model: metadata.model }
+        ? { provider: metadata.provider, model: metadata.model }
         : undefined,
     resultBlocks: toResultBlocks(payload),
     sources: toSources(payload),
@@ -137,12 +141,19 @@ function toSources(payload: Record<string, unknown>) {
   })
 }
 
-function toConversation(conversation: components["schemas"]["Conversation"], messages: Message[] = []): Conversation {
+function toConversation(
+  conversation: components["schemas"]["Conversation"],
+  messages: Message[] = [],
+  modelConfig?: components["schemas"]["ModelConfig"],
+): Conversation {
   return {
     id: conversation.conversation_id,
     title: conversation.title ?? "New conversation",
     updatedAt: conversation.updated_at ?? conversation.created_at ?? new Date().toISOString(),
     messages,
+    modelProvider: modelConfig?.provider ?? undefined,
+    model: modelConfig?.model ?? undefined,
+    modelInherited: modelConfig?.inherited,
   }
 }
 
@@ -171,6 +182,7 @@ function toAssistantMessage(turn: components["schemas"]["Turn"], sources: TurnSo
     resultBlocks: toResultBlocks(turn.payload ?? {}, turn.result_blocks ?? []),
     metadata: turn.usage
       ? {
+          provider: turn.provider ?? undefined,
           model: turn.model ?? undefined,
           inputTokens: turn.usage.input_tokens,
           cachedInputTokens: turn.usage.cached_input_tokens,
@@ -181,6 +193,7 @@ function toAssistantMessage(turn: components["schemas"]["Turn"], sources: TurnSo
         }
       : turn.model || turn.duration_ms
         ? {
+            provider: turn.provider ?? undefined,
             model: turn.model ?? undefined,
             totalLatencyMs: turn.duration_ms ?? undefined,
           }
@@ -233,8 +246,11 @@ export function useAppState() {
     ])
     const loadedConversations = await Promise.all(
       conversationPage.items.map(async (conversation) => {
-        const messages = await conversationApi.messages(conversation.conversation_id)
-        return toConversation(conversation, messages.items.map(toMessage))
+        const [messages, modelConfig] = await Promise.all([
+          conversationApi.messages(conversation.conversation_id),
+          conversationApi.modelConfig(conversation.conversation_id),
+        ])
+        return toConversation(conversation, messages.items.map(toMessage), modelConfig)
       }),
     )
     setUsers((current) => {
@@ -278,7 +294,7 @@ export function useAppState() {
 
   const createConversation = async () => {
     const created = await conversationApi.create({ title: "New conversation", metadata: {} })
-    const conversation = toConversation(created)
+    const conversation = toConversation(created, [], await conversationApi.modelConfig(created.conversation_id))
     setConversations((current) => [conversation, ...current])
     setActiveId(conversation.id)
     setSidebarOpen(false)
@@ -504,6 +520,50 @@ export function useAppState() {
     )
   }
 
+  const saveConversationModel = async (conversationId: string, config: components["schemas"]["ModelConfig"]) => {
+    const saved = await conversationApi.updateModelConfig(conversationId, config)
+    setConversations((current) =>
+      current.map((conversation) =>
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              modelProvider: saved.provider ?? undefined,
+              model: saved.model ?? undefined,
+              modelInherited: saved.inherited,
+            }
+          : conversation,
+      ),
+    )
+    return saved
+  }
+
+  const saveUserModel = async (provider: string | null, model: string | null) => {
+    const profile = await identityApi.update({ default_model_provider: provider, default_model: model })
+    const loadedUser = toUser(profile)
+    setUsers((current) => current.map((user) => (user.userId === loadedUser.userId ? loadedUser : user)))
+    const currentConversations = conversations
+    const refreshedModels = await Promise.all(
+      currentConversations.map(
+        async (conversation) => [conversation.id, await conversationApi.modelConfig(conversation.id)] as const,
+      ),
+    )
+    const modelByConversation = new Map(refreshedModels)
+    setConversations((current) =>
+      current.map((conversation) => {
+        const config = modelByConversation.get(conversation.id)
+        return config && conversation.modelInherited
+          ? {
+              ...conversation,
+              modelProvider: config.provider ?? undefined,
+              model: config.model ?? undefined,
+              modelInherited: config.inherited,
+            }
+          : conversation
+      }),
+    )
+    return loadedUser
+  }
+
   return {
     conversations,
     activeId,
@@ -526,5 +586,7 @@ export function useAppState() {
     sendMessage,
     replayMessage,
     updateFeedback,
+    saveConversationModel,
+    saveUserModel,
   }
 }

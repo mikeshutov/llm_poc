@@ -16,7 +16,7 @@ from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
 from agent_runtime.strategies.react.decision import build_decision_prompt
-from agents.models.agent import AgentModelConfig, AgentType
+from agents.models.agent import AgentType
 from agents.registry import agent_registry
 from capabilities.discovery.models import AvailableAgent, CapabilityDiscoveryResult
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, REGISTERED_AGENTS
@@ -71,7 +71,6 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
             description=f"{owner}'s helper loaded from the database",
             execution_strategy=strategy, planner_instruction=f"Follow {owner}'s instructions.",
             allowed_categories=[TOOL_CATEGORY_MATH], max_turns=4,
-            model_configs=[AgentModelConfig(stage="planner", provider="openai", model="gpt-4o-mini")],
         )
         for owner in ("alice", "bob")
     }
@@ -107,7 +106,6 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
         assert child.agent_profile.execution_strategy == strategy
         assert child.agent_profile.max_turns == 4
         assert child.agent_profile.allowed_categories == {TOOL_CATEGORY_MATH}
-        assert child.agent_profile.stage_model_selections["planner"].model == "gpt-4o-mini"
         parent = agent_state_factory(
             profile=agent_profile_factory(name="coordinator", scope="main_agent"),
             execution_context=context,

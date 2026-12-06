@@ -12,8 +12,8 @@ from agent_runtime.models.agent_checkpoint import CheckpointState
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
-from llm.chat_models import build_chat_model, resolve_stage_model_selection
-from llm.conversation_model_config import ConversationModelConfig, PLANNER_STAGE
+from llm.chat_models import build_chat_model
+from llm.conversation_model_config import ConversationModelConfig
 from agent_runtime.models.agent_profile import AgentProfile, PromptState
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
@@ -47,8 +47,8 @@ class AgentState:
     evidence_refs: dict[str, str] = field(default_factory=dict)
     llm: Any = field(
         default_factory=lambda: build_chat_model(
-            provider=ConversationModelConfig.build_default().main_agent.planner.provider,
-            model_name=ConversationModelConfig.default_main_agent_planner_model(),
+            provider=ConversationModelConfig.build_default().provider,
+            model_name=ConversationModelConfig.build_default().model,
         ),
         repr=False,
     )
@@ -67,21 +67,14 @@ class AgentState:
             if execution_context is None
             else execution_context
         )
-        resolved_agent_scope = agent_profile.scope
-        planner_selection = resolve_stage_model_selection(
-            execution_context=resolved_execution_context,
-            agent=resolved_agent_scope,
-            stage=PLANNER_STAGE,
-            agent_profile=agent_profile,
-        )
         return cls(
             inputs=AgentInputs.new(task=task) if inputs is None else inputs,
             execution_context=resolved_execution_context,
             agent_profile=agent_profile,
             llm=(
                 build_chat_model(
-                    provider=planner_selection.provider,
-                    model_name=planner_selection.model,
+                    provider=resolved_execution_context.model_config.provider,
+                    model_name=resolved_execution_context.model_config.model,
                 )
                 if llm is None
                 else llm

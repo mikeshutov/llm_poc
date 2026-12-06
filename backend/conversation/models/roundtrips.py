@@ -20,6 +20,8 @@ class ConversationRoundtrip:
     roundtrip_summary_embedding: Optional[list[float]] = None
     created_at: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
+    model_provider: str | None = None
+    model: str | None = None
     status: ConversationRoundtripStatus = ConversationRoundtripStatus.PENDING
 
     def __post_init__(self) -> None:
