@@ -39,6 +39,7 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
       <div className="markdown-content max-w-none text-sm text-marble">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
+          urlTransform={(url) => resolveApiResourceUrl(url) ?? ""}
           components={{
             a: ({ href, children }) => (
               <a

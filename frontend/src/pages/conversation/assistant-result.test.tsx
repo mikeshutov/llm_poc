@@ -47,7 +47,7 @@ describe("AssistantResult", () => {
     render(
       <AssistantResult
         content="Fallback"
-        blocks={[{ id: "markdown", kind: "markdown", content: "[Download report](/api/files/report.md)" }]}
+        blocks={[{ id: "markdown", kind: "markdown", content: "[Download report](sandbox:/api/files/report.md)" }]}
       />,
     )
 
