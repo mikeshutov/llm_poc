@@ -40,8 +40,13 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
-            a: ({ href, children, ...props }) => (
-              <a {...props} href={resolveApiResourceUrl(href)} target="_blank" rel="noreferrer">
+            a: ({ href, children }) => (
+              <a
+                href={resolveApiResourceUrl(href)}
+                target="_blank"
+                rel="noreferrer"
+                className="text-warm-accent-dark underline"
+              >
                 {children}
               </a>
             ),

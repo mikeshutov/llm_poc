@@ -43,6 +43,19 @@ describe("AssistantResult", () => {
     expect(screen.getByText("const answer = true")).toBeInTheDocument()
   })
 
+  it("renders markdown links with their URL instead of leaking renderer props", () => {
+    render(
+      <AssistantResult
+        content="Fallback"
+        blocks={[{ id: "markdown", kind: "markdown", content: "[Download report](/api/files/report.md)" }]}
+      />,
+    )
+
+    const link = screen.getByRole("link", { name: "Download report" })
+    expect(link).toHaveAttribute("href", "/api/files/report.md")
+    expect(link).not.toHaveAttribute("node")
+  })
+
   it("renders evidence links, meal cards, and rulings", () => {
     render(
       <AssistantResult
