@@ -1,14 +1,20 @@
 from typing import Annotated
 from http import HTTPStatus
+import asyncio
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import StreamingResponse
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
-from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, Source, Turn, TurnCreate
+from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, Source, Turn, TurnCreate, TurnUsageSummary
 from api.services import not_found, iso
+from common.logging import fetch_llm_trace_for_roundtrip
+from llm.usage import build_llm_usage_payload
+from agent_runtime.temporal.client import start_agent_request
+from agent_runtime.temporal.models import AgentRequestInput
 from conversation.models.conversation_models import ConversationRoundtripStatus
 from conversation.repository.repo_factory import get_conversation_repo
+from conversation.replay import execute_replay, prepare_replay
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
@@ -21,25 +27,63 @@ def _roundtrip_turn(roundtrip) -> Turn:
     assistant_message = next((message for message in reversed(messages) if message.role == "assistant"), None)
     status = "completed" if roundtrip.status == ConversationRoundtripStatus.COMPLETED else "queued"
     payload = assistant_message.payload if assistant_message else {}
+    usage = build_llm_usage_payload(fetch_llm_trace_for_roundtrip(str(roundtrip.id)))
+    usage_summary = usage.get("summary") if usage else None
+    duration_ms = None
+    if isinstance(payload, dict):
+        raw_duration = payload.get("roundtrip_latency_ms")
+        if raw_duration is None and isinstance(payload.get("data"), dict):
+            raw_duration = payload["data"].get("roundtrip_latency_ms")
+        if isinstance(raw_duration, (int, float)):
+            duration_ms = int(raw_duration)
+    model = (roundtrip.metadata or {}).get("model")
     return Turn(
         turn_id=roundtrip.id,
         conversation_id=roundtrip.conversation_id,
         status=status,
         answer=assistant_message.content if assistant_message else None,
         result_blocks=payload.get("result_blocks", []) if isinstance(payload, dict) else [],
+        payload=payload if isinstance(payload, dict) else {},
         next_question=(roundtrip.metadata or {}).get("next_question"),
+        model=model,
+        duration_ms=duration_ms,
+        usage=TurnUsageSummary.model_validate(usage_summary) if isinstance(usage_summary, dict) else None,
         created_at=iso(roundtrip.created_at),
         completed_at=iso(assistant_message.created_at) if assistant_message else None,
     )
 
 
 @router.post("/conversations/{conversation_id}/turns", response_model=Turn, status_code=HTTPStatus.ACCEPTED, summary="Start an agent turn", description="Starts a turn in a conversation owned by the authenticated user.")
-def create_turn(conversation_id: UUID, request: TurnCreate, user_id: Annotated[str, Depends(get_current_user_id)]) -> Turn:
+def create_turn(
+    conversation_id: UUID,
+    request: TurnCreate,
+    background_tasks: BackgroundTasks,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+) -> Turn:
     conversation = get_conversation_repo().get_conversation(conversation_id)
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
     roundtrip = get_conversation_repo().create_pending_roundtrip(conversation_id, request.query, metadata=request.metadata)
+    background_tasks.add_task(
+        _start_temporal_turn,
+        AgentRequestInput(
+            conversation_id=str(conversation_id),
+            user_id=user_id,
+            query=request.query,
+            geometadata=request.metadata.get("geometadata"),
+            roundtrip_id=str(roundtrip.id),
+        ),
+    )
     return _roundtrip_turn(roundtrip)
+
+
+def _start_temporal_turn(request: AgentRequestInput) -> None:
+    try:
+        asyncio.run(start_agent_request(request))
+    except Exception as exc:
+        # The turn remains queued so it can be retried/inspected while the
+        # operational error is visible in the API process logs.
+        print(f"Unable to start Temporal agent workflow: {exc}")
 
 @router.get("/conversations/{conversation_id}/turns", response_model=Page[Turn], summary="List turn history")
 def list_turns(conversation_id: UUID, page: Annotated[PaginationParams, Depends(pagination)], user_id: Annotated[str, Depends(get_current_user_id)]) -> Page[Turn]:
@@ -76,10 +120,38 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
         raise not_found("Turn")
     messages = get_conversation_repo().list_messages(turn_id, include_internal=False, exclude_subagents=True)
     sources = []
+    seen: set[str] = set()
     for message in messages:
-        for item in (message.payload or {}).get("sources", []):
-            if isinstance(item, dict) and item.get("source_id"):
-                sources.append(Source.model_validate(item))
+        payload = message.payload or {}
+        evidence_by_id = payload.get("evidence_by_id", {})
+        if not isinstance(evidence_by_id, dict):
+            continue
+        used_ids = payload.get("used_evidence_ids")
+        ordered_ids = used_ids if isinstance(used_ids, list) else list(evidence_by_id)
+        for evidence_id in ordered_ids:
+            if not isinstance(evidence_id, str) or evidence_id in seen:
+                continue
+            item = evidence_by_id.get(evidence_id)
+            if not isinstance(item, dict):
+                continue
+            data = item.get("data") if isinstance(item.get("data"), dict) else {}
+            urls = data.get("urls") if isinstance(data.get("urls"), list) else []
+            first_url = next(
+                (
+                    value if isinstance(value, str) else value.get("url")
+                    for value in urls
+                    if isinstance(value, str) or (isinstance(value, dict) and value.get("url"))
+                ),
+                None,
+            )
+            sources.append(Source(
+                source_id=evidence_id,
+                title=str(data.get("title") or item.get("summary") or evidence_id),
+                url=first_url,
+                excerpt=str(item.get("summary") or ""),
+                metadata={"source": item.get("source"), "type": item.get("type")},
+            ))
+            seen.add(evidence_id)
     return sources
 
 @router.get("/turns/{turn_id}/questions", response_model=list[Question], summary="Get pending agent questions")
@@ -111,15 +183,31 @@ def put_feedback(turn_id: UUID, request: FeedbackCreate, user_id: Annotated[str,
     return Feedback(turn_id=turn_id, rating=1 if saved.met_expectation else -1, comment=saved.reason)
 
 @router.post("/turns/{turn_id}/replay", response_model=Turn, status_code=HTTPStatus.ACCEPTED, summary="Start a replay")
-def replay_turn(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Turn:
-    source = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
-    if source is None:
+def replay_turn(
+    turn_id: UUID,
+    background_tasks: BackgroundTasks,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+) -> Turn:
+    try:
+        prepared_replay = prepare_replay(turn_id, user_id)
+        populated_replay = execute_replay(prepared_replay)
+    except ValueError:
         raise not_found("Turn")
-    messages = get_conversation_repo().list_messages(turn_id, include_internal=False, exclude_subagents=True)
-    prompt = next((message.content for message in messages if message.role == "user"), None)
-    if not prompt:
-        raise not_found("Turn prompt")
-    replay = get_conversation_repo().create_pending_roundtrip(source.conversation_id, prompt, metadata={"replay_of": str(turn_id)})
+
+    replay = get_conversation_repo().create_pending_roundtrip(
+        UUID(populated_replay.conversation_id),
+        populated_replay.user_prompt,
+        metadata={"replay_of": str(turn_id)},
+    )
+    background_tasks.add_task(
+        _start_temporal_turn,
+        AgentRequestInput(
+            conversation_id=populated_replay.conversation_id,
+            user_id=user_id,
+            query=populated_replay.user_prompt,
+            roundtrip_id=str(replay.id),
+        ),
+    )
     return _roundtrip_turn(replay)
 
 @router.get("/turns/{turn_id}/logs", response_model=Page[dict], summary="Get execution logs")

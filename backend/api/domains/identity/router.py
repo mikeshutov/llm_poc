@@ -17,6 +17,7 @@ def get_me(user_id: Annotated[str, Depends(get_current_user_id)]) -> UserProfile
         first_name=profile.first_name,
         last_name=profile.last_name,
         preferences=profile.metadata,
+        tone=profile.tone,
     )
 
 @router.patch("", response_model=UserProfile, summary="Update user profile", description="Updates only the authenticated user's profile.")
@@ -35,4 +36,5 @@ def patch_me(request: UserProfileUpdate, user_id: Annotated[str, Depends(get_cur
         first_name=profile.first_name,
         last_name=profile.last_name,
         preferences=request.preferences if request.preferences is not None else profile.metadata,
+        tone=profile.tone,
     )

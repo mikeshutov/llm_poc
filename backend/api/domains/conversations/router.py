@@ -9,6 +9,8 @@ from api.services import not_found, page, iso
 from conversation.models.conversation_models import ConversationMetadata
 from conversation.repository.repo_factory import get_conversation_repo
 from llm.repository.repo_factory import get_conversation_model_config_repo
+from common.logging import fetch_llm_trace_for_roundtrip
+from llm.usage import build_llm_usage_payload
 from personalization.profile.repository.repo_factory import get_user_profile_repo
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["Conversations"], dependencies=[Depends(get_current_user_id)])
@@ -32,6 +34,18 @@ def _owned_conversation(conversation_id: UUID, user_id: str):
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
     return conversation
+
+
+def _message_metadata(message) -> dict:
+    metadata = dict(message.metadata or {})
+    if message.role == "assistant":
+        usage = build_llm_usage_payload(fetch_llm_trace_for_roundtrip(str(message.roundtrip_id)))
+        if usage:
+            metadata["usage"] = usage.get("summary", {})
+            calls = usage.get("calls", [])
+            if calls and isinstance(calls[-1], dict) and calls[-1].get("model"):
+                metadata.setdefault("model", calls[-1]["model"])
+    return metadata
 
 
 @router.get("", response_model=Page[Conversation], summary="List user conversations", description="Lists conversations owned by the authenticated user using cursor pagination.")
@@ -76,7 +90,19 @@ def list_messages(
 ) -> Page[Message]:
     _owned_conversation(conversation_id, user_id)
     messages = get_conversation_repo().list_messages_for_conversation(conversation_id, include_internal=False, exclude_subagents=True)
-    items = [Message(message_id=message.id, conversation_id=conversation_id, role=message.role, content=message.content, created_at=iso(message.created_at), metadata=message.metadata) for message in messages]
+    items = [
+        Message(
+            message_id=message.id,
+            roundtrip_id=message.roundtrip_id,
+            conversation_id=conversation_id,
+            role=message.role,
+            content=message.content,
+            created_at=iso(message.created_at),
+            metadata=_message_metadata(message),
+            payload=message.payload if message.role == "assistant" else {},
+        )
+        for message in messages
+    ]
     return Page[Message](**page_result(items, page.limit, lambda item: item))
 
 @router.get("/{conversation_id}/model-config", response_model=ModelConfig, summary="Get model configuration")

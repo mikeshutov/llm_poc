@@ -26,11 +26,13 @@ class ConversationUpdate(BaseModel):
 
 class Message(BaseModel):
     message_id: UUID
+    roundtrip_id: UUID | None = None
     conversation_id: UUID
     role: Literal["user", "assistant", "system", "tool"]
     content: str
     created_at: datetime | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class ModelConfig(BaseModel):

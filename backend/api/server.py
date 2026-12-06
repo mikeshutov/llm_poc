@@ -10,9 +10,12 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response
+from dotenv import load_dotenv
 from markdown_it import MarkdownIt
 
 from common.config import FILES_DIR
+
+load_dotenv()
 
 
 FILES_ROOT = Path(FILES_DIR).resolve()
@@ -24,12 +27,16 @@ app = FastAPI(
 
 cors_origins = [
     origin.strip()
-    for origin in os.getenv("API_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    for origin in os.getenv(
+        "API_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
     if origin.strip()
 ]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

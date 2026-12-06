@@ -20,13 +20,16 @@ def run_agent_request(request: AgentRequestInput) -> AgentRequestReference:
         GeoMetadata.model_validate(request.geometadata)
         if request.geometadata is not None else None
     )
-    orchestrator_result, roundtrip = run_request_orchestrator_for_query(
+    request_options = dict(
         conversation_id=request.conversation_id,
         user_query=request.query,
         user_id=request.user_id,
         context_limit=request.context_limit,
         geometadata=geometadata,
     )
+    if request.roundtrip_id is not None:
+        request_options["roundtrip_id"] = request.roundtrip_id
+    orchestrator_result, roundtrip = run_request_orchestrator_for_query(**request_options)
     execution_id = AgentStateRepository().get_main_state_id(UUID(str(roundtrip.id)))
     if execution_id is None:
         raise RuntimeError(f"Agent state was not persisted for roundtrip {roundtrip.id}")
