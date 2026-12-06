@@ -45,6 +45,11 @@ export function AppPage() {
           conversation={state.activeConversation}
           busy={state.busy}
           onSend={state.sendMessage}
+          modelLabel={state.activeConversation.model ?? "System default"}
+          onOpenModelConfig={() => {
+            state.setModelConversationId(state.activeConversation.id)
+            state.setDialog("model")
+          }}
           onFeedback={state.updateFeedback}
           onReplay={(messageId) => {
             const message = state.activeConversation.messages.find((item) => item.id === messageId)
@@ -65,11 +70,16 @@ export function AppPage() {
         open={state.dialog === "profile"}
         profile={selectedProfile}
         onClose={() => state.setDialog(null)}
+        onSaveDefault={async (provider, model) => {
+          await state.saveUserModel(provider, model)
+        }}
       />
       <AgentsDialog open={state.dialog === "agents"} agents={state.agents} onClose={() => state.setDialog(null)} />
       <JobsDialog open={state.dialog === "jobs"} jobs={initialJobs} onClose={() => state.setDialog(null)} />
       <ModelConfigDialog
         open={state.dialog === "model" && state.modelConversationId !== null}
+        conversationId={state.modelConversationId ?? ""}
+        onSave={(config) => state.saveConversationModel(state.modelConversationId ?? "", config)}
         onClose={() => {
           state.setDialog(null)
           state.setModelConversationId(null)

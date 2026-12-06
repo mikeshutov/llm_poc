@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { FileUp, Paperclip, Send, X } from "lucide-react"
+import { FileUp, Paperclip, Send, Settings2, X } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { classNames } from "../../lib/utils"
 
@@ -9,6 +9,8 @@ type ConversationComposerProps = {
   value?: string
   onChange?: (value: string) => void
   onSubmit: (text: string, file?: File) => void
+  modelLabel?: string
+  onOpenModelConfig?: () => void
 }
 
 export function ConversationComposer({
@@ -17,6 +19,8 @@ export function ConversationComposer({
   value,
   onChange,
   onSubmit,
+  modelLabel,
+  onOpenModelConfig,
 }: ConversationComposerProps) {
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<File | undefined>()
@@ -105,6 +109,12 @@ export function ConversationComposer({
           <Button aria-label="Attach file" size="icon" variant="ghost" onClick={() => inputRef.current?.click()}>
             <Paperclip size={16} />
           </Button>
+          {onOpenModelConfig && (
+            <Button aria-label="Change conversation model" size="sm" variant="ghost" onClick={onOpenModelConfig}>
+              <Settings2 size={14} />
+              <span className="ml-1 max-w-32 truncate">{modelLabel ?? "Model"}</span>
+            </Button>
+          )}
         </div>
         <Button disabled={!(value ?? text).trim() || disabled} size="sm" onClick={submit}>
           Send

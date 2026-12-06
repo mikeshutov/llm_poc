@@ -1,0 +1,67 @@
+from types import SimpleNamespace
+from uuid import uuid4
+
+import importlib
+
+router = importlib.import_module("api.domains.turns.router")
+from api.domains.turns.schemas import TurnCreate
+from conversation.models.roundtrips import ConversationRoundtrip, ConversationRoundtripStatus
+
+
+def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
+    conversation_id = uuid4()
+    roundtrip_id = uuid4()
+    model = "test-planner-model"
+
+    class FakeRepo:
+        def __init__(self):
+            self.created = None
+
+        def get_conversation(self, requested_id):
+            assert requested_id == conversation_id
+            return SimpleNamespace(user_id="user-1")
+
+        def create_pending_roundtrip(self, requested_id, query, *, model_provider=None, model=None, metadata=None):
+            self.created = {
+                "conversation_id": requested_id,
+                "query": query,
+                "model": model,
+                "model_provider": model_provider,
+                "metadata": metadata,
+            }
+            return ConversationRoundtrip(
+                id=roundtrip_id,
+                conversation_id=requested_id,
+                message_index=0,
+                metadata=metadata or {},
+                model_provider=model_provider,
+                model=model,
+                status=ConversationRoundtripStatus.PENDING,
+            )
+
+        def list_messages(self, *args, **kwargs):
+            return []
+
+    repo = FakeRepo()
+    background_tasks = SimpleNamespace(add_task=lambda *args, **kwargs: None)
+    model_config_repo = SimpleNamespace(
+        resolve=lambda requested_id: SimpleNamespace(
+            provider="openai",
+            model=model,
+        )
+    )
+
+    monkeypatch.setattr(router, "get_conversation_repo", lambda: repo)
+    monkeypatch.setattr(router, "get_conversation_model_config_repo", lambda: model_config_repo)
+    monkeypatch.setattr(router, "fetch_llm_trace_for_roundtrip", lambda _: [])
+
+    turn = router.create_turn(
+        conversation_id,
+        TurnCreate(query="find products"),
+        background_tasks,
+        "user-1",
+    )
+
+    assert repo.created["model"] == model
+    assert repo.created["model_provider"] == "openai"
+    assert turn.model == model

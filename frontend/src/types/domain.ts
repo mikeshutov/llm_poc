@@ -15,6 +15,8 @@ export type UserProfile = {
   lastName?: string
   email?: string
   tone?: TonePreferences
+  defaultModelProvider?: string
+  defaultModel?: string
 }
 
 export type Source = {
@@ -69,6 +71,7 @@ export type Message = {
   followUp?: string
   executionLogs?: Record<string, unknown>[]
   metadata?: {
+    provider?: string
     model?: string
     duration?: string
     inputTokens?: number
@@ -85,6 +88,9 @@ export type Conversation = {
   title: string
   updatedAt: string
   messages: Message[]
+  modelProvider?: string
+  model?: string
+  modelInherited?: boolean
 }
 
 export type Agent = {

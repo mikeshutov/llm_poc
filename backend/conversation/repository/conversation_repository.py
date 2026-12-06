@@ -24,7 +24,6 @@ from conversation.models.roundtrips import (
 )
 from common.data import bounded_json_value
 from db.connection import get_connection
-from llm.repository.conversation_model_config_repository import ConversationModelConfigRepository
 from personalization.tone.models import TonePreferences
 from agent_runtime.constants import NodeName
 from agent_runtime.tool_payload import serialize_tool_payload
@@ -289,13 +288,13 @@ class ConversationRepository:
             assert row is not None
             conversation = Conversation(**row)
 
-        ConversationModelConfigRepository(self._conn).ensure_defaults(conversation.id)
         return conversation
 
     def create_pending_roundtrip(
         self,
         conversation_id: UUID,
         user_prompt: str,
+        model_provider: Optional[str] = None,
         model: Optional[str] = None,
         roundtrip_summary: Optional[str] = None,
         roundtrip_summary_embedding: Optional[list[float]] = None,
@@ -308,16 +307,18 @@ class ConversationRepository:
                     UPDATE conversation SET next_roundtrip_index = next_roundtrip_index + 1
                     WHERE id = %s RETURNING id, next_roundtrip_index - 1 AS message_index
                 )
-                INSERT INTO conversation_roundtrip (conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, metadata)
-                SELECT id, message_index, %s, %s, (%s)::vector, %s FROM turn_index
-                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
+                INSERT INTO conversation_roundtrip (conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, metadata, model_provider, model)
+                SELECT id, message_index, %s, %s, (%s)::vector, %s, %s, %s FROM turn_index
+                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
                 """,
                 (
                     conversation_id,
                     ConversationRoundtripStatus.PENDING.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
-                    Jsonb({**(metadata or {}), **({"model": model} if model else {})}),
+                    Jsonb(metadata or {}),
+                    model_provider,
+                    model,
                 ),
             )
             row = cur.fetchone()
@@ -348,7 +349,7 @@ class ConversationRepository:
                     roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
                     updated_at = now()
                 WHERE id = %s
-                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
+                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
                 """,
                 (
                     ConversationRoundtripStatus.COMPLETED.value,
@@ -361,14 +362,14 @@ class ConversationRepository:
             assert row is not None
             roundtrip = ConversationRoundtrip(**row)
         synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
-        model = (roundtrip.metadata or {}).get("model")
+        model = roundtrip.model
         self.append_message(
             roundtrip_id,
             kind=ConversationMessageKind.ASSISTANT,
                 role=ROLE_ASSISTANT,
             content=response,
             payload=synthesis_payload,
-            metadata={"model": model, "stage": "synthesis"} if model else {"stage": "synthesis"},
+            metadata={"provider": roundtrip.model_provider, "model": model} if model else {},
         )
         return roundtrip
 
@@ -477,7 +478,9 @@ class ConversationRepository:
                     rt.roundtrip_summary,
                     rt.roundtrip_summary_embedding,
                     rt.created_at,
-                    rt.metadata
+                    rt.metadata,
+                    rt.model_provider,
+                    rt.model
                 FROM conversation_roundtrip rt
                 WHERE rt.id = %s
                 """,
@@ -498,7 +501,9 @@ class ConversationRepository:
                     rt.roundtrip_summary,
                     rt.roundtrip_summary_embedding,
                     rt.created_at,
-                    rt.metadata
+                    rt.metadata,
+                    rt.model_provider,
+                    rt.model
                 FROM conversation_roundtrip rt
                 JOIN conversation c ON c.id = rt.conversation_id
                 WHERE rt.id = %s
@@ -541,7 +546,7 @@ class ConversationRepository:
                 f"""
                 SELECT rt.id, rt.conversation_id, rt.message_index, rt.status,
                        rt.roundtrip_summary, rt.roundtrip_summary_embedding,
-                       rt.created_at, rt.metadata
+                       rt.created_at, rt.metadata, rt.model_provider, rt.model
                 FROM conversation_roundtrip rt
                 WHERE rt.conversation_id = %s
                   {index_filter}
@@ -573,7 +578,9 @@ class ConversationRepository:
                     rt.roundtrip_summary,
                     rt.roundtrip_summary_embedding,
                     rt.created_at,
-                    rt.metadata
+                    rt.metadata,
+                    rt.model_provider,
+                    rt.model
                 FROM conversation_roundtrip rt
                 WHERE rt.conversation_id = %s
                   AND rt.message_index <= %s
@@ -648,10 +655,12 @@ class ConversationRepository:
                     roundtrip_summary_embedding,
                     created_at,
                     updated_at,
-                    metadata
+                    metadata,
+                    model_provider,
+                    model
                 )
-                SELECT id, %s, %s, %s, (%s)::vector, %s, %s, %s FROM turn_index
-                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata
+                SELECT id, %s, %s, %s, (%s)::vector, %s, %s, %s, %s, %s FROM turn_index
+                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
                 """,
                 (
                     source_roundtrip.message_index,
@@ -663,6 +672,8 @@ class ConversationRepository:
                     source_roundtrip.created_at,
                     source_roundtrip.created_at,
                     Jsonb(source_roundtrip.metadata),
+                    source_roundtrip.model_provider,
+                    source_roundtrip.model,
                 ),
             )
             row = cur.fetchone()

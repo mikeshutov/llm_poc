@@ -14,6 +14,7 @@ from conversation.context_builder import build_roundtrip_context
 from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
 from agents.main.request import initialize_request_agent_state
+from llm.conversation_model_config import ConversationModelConfig
 
 
 def run_request_orchestrator_for_query(
@@ -41,17 +42,23 @@ def run_request_orchestrator_for_query(
             f"Conversation {conversation_id} belongs to user {conversation.user_id}, not {resolved_user_id}"
         )
 
-    resolved_model_config = model_config_repo.resolve(UUID(conversation_id))
     if roundtrip_id:
         roundtrip = repo.get_roundtrip(UUID(roundtrip_id))
         if roundtrip is None or roundtrip.conversation_id != UUID(conversation_id):
             raise ValueError(f"Roundtrip not found: {roundtrip_id}")
+        if not roundtrip.model_provider or not roundtrip.model:
+            raise ValueError(f"Roundtrip has no model selection: {roundtrip_id}")
+        resolved_model_config = ConversationModelConfig(
+            provider=roundtrip.model_provider,
+            model=roundtrip.model,
+        )
     else:
+        resolved_model_config = model_config_repo.resolve(UUID(conversation_id))
         roundtrip = repo.create_pending_roundtrip(
             UUID(conversation_id),
             user_query,
-            model=resolved_model_config.main_agent.planner.model,
-            metadata={"resolved_model_config": resolved_model_config.model_dump(mode="json")},
+            model_provider=resolved_model_config.provider,
+            model=resolved_model_config.model,
         )
 
     conversation_context = build_roundtrip_context(

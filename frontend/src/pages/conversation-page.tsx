@@ -9,10 +9,20 @@ type ConversationPageProps = {
   onSend: (text: string, file?: File) => void
   onFeedback: (messageId: string, value: "up" | "down") => void
   onReplay: (messageId: string) => void
+  modelLabel?: string
+  onOpenModelConfig?: () => void
   busy?: boolean
 }
 
-export function ConversationPage({ conversation, onSend, onFeedback, onReplay, busy = false }: ConversationPageProps) {
+export function ConversationPage({
+  conversation,
+  onSend,
+  onFeedback,
+  onReplay,
+  modelLabel,
+  onOpenModelConfig,
+  busy = false,
+}: ConversationPageProps) {
   const showIntro = conversation.messages.length === 0
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -49,6 +59,8 @@ export function ConversationPage({ conversation, onSend, onFeedback, onReplay, b
           onSubmit={(text, file) => {
             onSend(text, file)
           }}
+          modelLabel={modelLabel}
+          onOpenModelConfig={onOpenModelConfig}
         />
         <p className="mt-2 text-center text-[11px] text-marble-faint">Enter to send Â· Shift+Enter for a new line</p>
       </div>

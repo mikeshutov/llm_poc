@@ -193,7 +193,7 @@ def test_llm_factory_build_llm_for_stage_uses_conversation_model_config(tracking
             stage=PLANNER_STAGE,
             reuse_llm_for_agent_scope=state.resolve_agent_scope(),
         )
-        assert profile_planner_llm.model == 'gpt-5.6-terra'
+        assert profile_planner_llm.model == 'gpt-5.6-luna'
 
         main_planner_llm = build_llm_for_stage(
             execution_context=state.execution_context,
@@ -461,8 +461,9 @@ def test_run_request_orchestrator_records_resolved_model_config_snapshot(request
     conversation_id = fake_repo.conversation_id
     run_request_orchestrator_for_query(str(conversation_id), 'hello world', user_id=ANONYMOUS_OWNER)
 
-    assert fake_repo.pending_calls[0]['model'] == config.main_agent.planner.model
-    assert fake_repo.pending_calls[0]['metadata']['resolved_model_config'] == config.model_dump(mode='json')
+    assert fake_repo.pending_calls[0]['model'] == config.model
+    assert fake_repo.pending_calls[0]['model_provider'] == config.provider
+    assert fake_repo.pending_calls[0]['metadata'] is None
     harness.build_context.assert_called_once_with(str(conversation_id), limit=5)
     assert 'llm_usage' not in fake_repo.update_calls[0]['payload']
     assert 'agent_logs' not in fake_repo.update_calls[0]['payload']

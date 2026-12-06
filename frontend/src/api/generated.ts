@@ -608,8 +608,6 @@ export interface components {
              * @default true
              */
             is_active: boolean;
-            /** Model Configs */
-            model_configs?: components["schemas"]["AgentModelConfig"][];
         };
         /** AgentCreate */
         AgentCreate: {
@@ -618,15 +616,6 @@ export interface components {
             /** Description */
             description?: string | null;
             configuration?: components["schemas"]["AgentConfiguration"];
-        };
-        /** AgentModelConfig */
-        AgentModelConfig: {
-            /** Stage */
-            stage: string;
-            /** Provider */
-            provider: string;
-            /** Model */
-            model: string;
         };
         /** AgentUpdate */
         AgentUpdate: {
@@ -657,7 +646,10 @@ export interface components {
         };
         /** Body_upload_file_api_v1_files_post */
         Body_upload_file_api_v1_files_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Conversation */
@@ -776,10 +768,7 @@ export interface components {
              * Format: uuid
              */
             message_id: string;
-            /**
-             * Roundtrip Id
-             * Format: uuid
-             */
+            /** Roundtrip Id */
             roundtrip_id?: string | null;
             /**
              * Conversation Id
@@ -810,12 +799,11 @@ export interface components {
             provider?: string | null;
             /** Model */
             model?: string | null;
-            /** Temperature */
-            temperature?: number | null;
-            /** Overrides */
-            overrides?: {
-                [key: string]: unknown;
-            };
+            /**
+             * Inherited
+             * @default false
+             */
+            inherited: boolean;
         };
         /** Page[Asset] */
         Page_Asset_: {
@@ -928,6 +916,14 @@ export interface components {
             /** Answer */
             answer: string;
         };
+        /** ReplayState */
+        ReplayState: {
+            conversation: components["schemas"]["Conversation"];
+            /** Messages */
+            messages?: components["schemas"]["Message"][];
+            /** Prompt */
+            prompt: string;
+        };
         /** Source */
         Source: {
             /** Source Id */
@@ -943,24 +939,18 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** TurnUsageSummary */
-        TurnUsageSummary: {
-            /** Input Tokens */
-            input_tokens?: number;
-            /** Cached Input Tokens */
-            cached_input_tokens?: number;
-            /** Output Tokens */
-            output_tokens?: number;
-            /** Total Tokens */
-            total_tokens?: number;
-            /** Total Latency Ms */
-            total_latency_ms?: number;
-            /** Computed Input Cost */
-            computed_input_cost?: string;
-            /** Computed Output Cost */
-            computed_output_cost?: string;
-            /** Computed Total Cost */
-            computed_total_cost?: string;
+        /** TonePreferences */
+        TonePreferences: {
+            /** Verbosity */
+            verbosity?: ("concise" | "balanced" | "detailed") | null;
+            /** Formality */
+            formality?: ("casual" | "neutral" | "formal") | null;
+            /** Directness */
+            directness?: ("low" | "medium" | "high") | null;
+            /** Humor */
+            humor?: ("none" | "light" | "frequent") | null;
+            /** Technical Depth */
+            technical_depth?: ("low" | "medium" | "high") | null;
         };
         /** Turn */
         Turn: {
@@ -991,25 +981,17 @@ export interface components {
             };
             /** Next Question */
             next_question?: string | null;
+            /** Provider */
+            provider?: string | null;
             /** Model */
             model?: string | null;
             /** Duration Ms */
             duration_ms?: number | null;
-            /** Usage */
             usage?: components["schemas"]["TurnUsageSummary"] | null;
             /** Created At */
             created_at?: string | null;
             /** Completed At */
             completed_at?: string | null;
-        };
-        /** ReplayState */
-        ReplayState: {
-            /** Conversation */
-            conversation: components["schemas"]["Conversation"];
-            /** Messages */
-            messages?: components["schemas"]["Message"][];
-            /** Prompt */
-            prompt: string;
         };
         /** TurnCreate */
         TurnCreate: {
@@ -1021,6 +1003,49 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             };
+        };
+        /** TurnUsageSummary */
+        TurnUsageSummary: {
+            /**
+             * Input Tokens
+             * @default 0
+             */
+            input_tokens: number;
+            /**
+             * Cached Input Tokens
+             * @default 0
+             */
+            cached_input_tokens: number;
+            /**
+             * Output Tokens
+             * @default 0
+             */
+            output_tokens: number;
+            /**
+             * Total Tokens
+             * @default 0
+             */
+            total_tokens: number;
+            /**
+             * Total Latency Ms
+             * @default 0
+             */
+            total_latency_ms: number;
+            /**
+             * Computed Input Cost
+             * @default 0
+             */
+            computed_input_cost: string;
+            /**
+             * Computed Output Cost
+             * @default 0
+             */
+            computed_output_cost: string;
+            /**
+             * Computed Total Cost
+             * @default 0
+             */
+            computed_total_cost: string;
         };
         /** UserProfile */
         UserProfile: {
@@ -1036,14 +1061,11 @@ export interface components {
             preferences?: {
                 [key: string]: unknown;
             };
-            /** Tone */
-            tone?: {
-                verbosity?: "concise" | "balanced" | "detailed" | null;
-                formality?: "casual" | "neutral" | "formal" | null;
-                directness?: "low" | "medium" | "high" | null;
-                humor?: "none" | "light" | "frequent" | null;
-                technical_depth?: "low" | "medium" | "high" | null;
-            } | null;
+            tone?: components["schemas"]["TonePreferences"] | null;
+            /** Default Model Provider */
+            default_model_provider?: string | null;
+            /** Default Model */
+            default_model?: string | null;
         };
         /** UserProfileUpdate */
         UserProfileUpdate: {
@@ -1057,6 +1079,10 @@ export interface components {
             preferences?: {
                 [key: string]: unknown;
             } | null;
+            /** Default Model Provider */
+            default_model_provider?: string | null;
+            /** Default Model */
+            default_model?: string | null;
         };
         /** ValidationError */
         ValidationError: {

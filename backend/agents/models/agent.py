@@ -7,19 +7,13 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from capabilities.registry.tools import CHECKPOINT_TOOLS
-from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE, ModelSelection
+from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentKind, AgentProfile
 
 
 class AgentType(StrEnum):
     SYSTEM = "system"
     USER = "user"
-
-
-class AgentModelConfig(BaseModel):
-    stage: str
-    provider: str
-    model: str
 
 
 class Agent(BaseModel):
@@ -34,7 +28,6 @@ class Agent(BaseModel):
     planner_instruction: str
     max_turns: int = AgentProfile.__dataclass_fields__["max_turns"].default
     is_active: bool = True
-    model_configs: list[AgentModelConfig] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: str | None = None
     updated_at: str | None = None
@@ -61,10 +54,6 @@ class Agent(BaseModel):
             kind=AgentKind.BUILTIN if self.agent_type == AgentType.SYSTEM else AgentKind.USER_AGENT,
             execution_strategy=self.execution_strategy,
             allowed_categories=set(self.allowed_categories),
-            stage_model_selections={
-                config.stage: ModelSelection(provider=config.provider, model=config.model)
-                for config in self.model_configs
-            },
             planner_instruction=self.planner_instruction,
             static_tools=[] if self.execution_strategy == AgentExecutionStrategy.DIRECT_RETURN else list(CHECKPOINT_TOOLS),
             delegatable=True,

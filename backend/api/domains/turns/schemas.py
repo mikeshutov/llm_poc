@@ -31,6 +31,7 @@ class Turn(BaseModel):
     result_blocks: list[dict[str, Any]] = Field(default_factory=list)
     payload: dict[str, Any] = Field(default_factory=dict)
     next_question: str | None = None
+    provider: str | None = None
     model: str | None = None
     duration_ms: int | None = None
     usage: TurnUsageSummary | None = None

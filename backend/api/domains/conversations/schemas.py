@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Conversation(BaseModel):
@@ -38,5 +38,10 @@ class Message(BaseModel):
 class ModelConfig(BaseModel):
     provider: str | None = None
     model: str | None = None
-    temperature: float | None = Field(default=None, ge=0, le=2)
-    overrides: dict[str, Any] = Field(default_factory=dict)
+    inherited: bool = False
+
+    @model_validator(mode="after")
+    def validate_model_pair(self) -> "ModelConfig":
+        if (self.provider is None) != (self.model is None):
+            raise ValueError("provider and model must be supplied together")
+        return self

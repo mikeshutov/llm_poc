@@ -14,7 +14,6 @@ from llm.conversation_model_config import (
     GOOGLE_PROVIDER,
     MISTRAL_PROVIDER,
     OPENAI_PROVIDER,
-    PLANNER_STAGE,
     XAI_PROVIDER,
 )
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
@@ -22,17 +21,11 @@ from agent_runtime.models.agent_profile import AgentProfile
 
 
 def default_planner_model_for_agent_scope(agent_scope: str) -> str:
-    return ConversationModelConfig.build_default().resolve(
-        agent=agent_scope,
-        stage=PLANNER_STAGE,
-    )
+    return ConversationModelConfig.build_default().model
 
 
 def default_planner_provider_for_agent_scope(agent_scope: str) -> str:
-    return ConversationModelConfig.build_default().resolve_provider(
-        agent=agent_scope,
-        stage=PLANNER_STAGE,
-    )
+    return ConversationModelConfig.build_default().provider
 
 
 def resolve_stage_model_name(
@@ -72,11 +65,7 @@ def resolve_stage_model_selection(
     stage: str,
     agent_profile: AgentProfile | None = None,
 ):
-    if agent_profile is not None:
-        selection = agent_profile.model_selection_for_stage(stage)
-        if selection is not None:
-            return selection
-    return execution_context.model_config.resolve_selection(agent, stage)
+    return execution_context.model_config
 
 
 def build_chat_model(*, provider: str, model_name: str) -> Any:
@@ -149,7 +138,6 @@ def build_llm_for_stage(
     if (
         reuse_llm_for_agent_scope is not None
         and agent == reuse_llm_for_agent_scope
-        and stage == PLANNER_STAGE
         and provider == default_planner_provider_for_agent_scope(reuse_llm_for_agent_scope)
         and model_name == default_planner_model_for_agent_scope(reuse_llm_for_agent_scope)
     ):

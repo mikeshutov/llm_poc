@@ -17,6 +17,7 @@ from conversation.models.roundtrips import ConversationRoundtripStatus
 from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.replay import execute_replay, prepare_replay
+from llm.repository.repo_factory import get_conversation_model_config_repo
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
@@ -38,7 +39,8 @@ def _roundtrip_turn(roundtrip) -> Turn:
             raw_duration = payload["data"].get("roundtrip_latency_ms")
         if isinstance(raw_duration, (int, float)):
             duration_ms = int(raw_duration)
-    model = (roundtrip.metadata or {}).get("model")
+    provider = roundtrip.model_provider
+    model = roundtrip.model
     return Turn(
         turn_id=roundtrip.id,
         conversation_id=roundtrip.conversation_id,
@@ -47,6 +49,7 @@ def _roundtrip_turn(roundtrip) -> Turn:
         result_blocks=payload.get("result_blocks", []) if isinstance(payload, dict) else [],
         payload=payload if isinstance(payload, dict) else {},
         next_question=(roundtrip.metadata or {}).get("next_question"),
+        provider=provider,
         model=model,
         duration_ms=duration_ms,
         usage=TurnUsageSummary.model_validate(usage_summary) if isinstance(usage_summary, dict) else None,
@@ -65,7 +68,15 @@ def create_turn(
     conversation = get_conversation_repo().get_conversation(conversation_id)
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
-    roundtrip = get_conversation_repo().create_pending_roundtrip(conversation_id, request.query, metadata=request.metadata)
+    repo = get_conversation_repo()
+    model_config = get_conversation_model_config_repo().resolve(conversation_id)
+    roundtrip = repo.create_pending_roundtrip(
+        conversation_id,
+        request.query,
+        model_provider=model_config.provider,
+        model=model_config.model,
+        metadata=request.metadata,
+    )
     background_tasks.add_task(
         _start_temporal_turn,
         AgentRequestInput(
@@ -200,23 +211,29 @@ def replay_turn(
     if replay_conversation is None:
         raise not_found("Conversation")
 
-    messages = [
-        Message(
+    messages = []
+    for message in repo.list_messages_for_conversation(
+        replay_conversation.id,
+        include_internal=False,
+        exclude_subagents=True,
+    ):
+        replay_roundtrip = repo.get_roundtrip(message.roundtrip_id) if message.roundtrip_id else None
+        metadata = dict(message.metadata or {})
+        if replay_roundtrip is not None:
+            if replay_roundtrip.model_provider:
+                metadata["provider"] = replay_roundtrip.model_provider
+            if replay_roundtrip.model:
+                metadata["model"] = replay_roundtrip.model
+        messages.append(Message(
             message_id=message.id,
             roundtrip_id=message.roundtrip_id,
             conversation_id=replay_conversation.id,
             role=message.role,
             content=message.content,
             created_at=iso(message.created_at),
-            metadata=dict(message.metadata or {}),
+            metadata=metadata,
             payload=message.payload if message.role == ROLE_ASSISTANT else {},
-        )
-        for message in repo.list_messages_for_conversation(
-            replay_conversation.id,
-            include_internal=False,
-            exclude_subagents=True,
-        )
-    ]
+        ))
     return ReplayState(
         conversation=Conversation(
             conversation_id=replay_conversation.id,

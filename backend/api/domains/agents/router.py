@@ -2,9 +2,8 @@ from http import HTTPStatus
 from uuid import UUID
 from fastapi import APIRouter, Depends
 from api.dependencies import get_current_user_id
-from api.domains.agents.schemas import Agent, AgentConfiguration, AgentCreate, AgentModelConfig, AgentUpdate
+from api.domains.agents.schemas import Agent, AgentConfiguration, AgentCreate, AgentUpdate
 from api.services import not_found
-from agents.models.agent import AgentModelConfig as RepositoryAgentModelConfig
 from agents.models.agent import AgentType
 from agents.repository.repo_factory import get_agent_repo
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
@@ -23,7 +22,6 @@ def _to_agent(value) -> Agent:
             planner_instruction=value.planner_instruction,
             max_turns=value.max_turns,
             is_active=value.is_active,
-            model_configs=[AgentModelConfig.model_validate(config.model_dump()) for config in value.model_configs],
         ),
     )
 
@@ -43,10 +41,6 @@ def get_agent(agent_id: UUID, user_id: str = Depends(get_current_user_id)) -> Ag
 def create_agent(request: AgentCreate, user_id: str = Depends(get_current_user_id)) -> Agent:
     configuration = request.configuration
     strategy = AgentExecutionStrategy(configuration.execution_strategy)
-    model_configs = [
-        RepositoryAgentModelConfig.model_validate(value.model_dump())
-        for value in configuration.model_configs
-    ]
     agent = get_agent_repo().upsert(
         user_id=user_id,
         agent_type=AgentType.USER,
@@ -57,7 +51,6 @@ def create_agent(request: AgentCreate, user_id: str = Depends(get_current_user_i
         allowed_categories=configuration.allowed_categories,
         max_turns=configuration.max_turns,
         is_active=configuration.is_active,
-        model_configs=model_configs,
         metadata={},
     )
     return _to_agent(agent)
@@ -68,10 +61,6 @@ def update_agent(agent_id: UUID, request: AgentUpdate, user_id: str = Depends(ge
     if current is None:
         raise not_found("Agent")
     configuration = request.configuration
-    model_configs = [
-        RepositoryAgentModelConfig.model_validate(value.model_dump())
-        for value in configuration.model_configs
-    ]
     updated = get_agent_repo().upsert(
         user_id=user_id,
         agent_type=AgentType.USER,
@@ -82,7 +71,6 @@ def update_agent(agent_id: UUID, request: AgentUpdate, user_id: str = Depends(ge
         allowed_categories=configuration.allowed_categories,
         max_turns=configuration.max_turns,
         is_active=configuration.is_active,
-        model_configs=model_configs,
         metadata={},
     )
     return _to_agent(updated)

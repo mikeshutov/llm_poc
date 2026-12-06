@@ -6,122 +6,63 @@ import psycopg
 from psycopg.rows import dict_row
 
 from db.connection import get_connection
-from llm.conversation_model_config import (
-    CONVERSATION_MODEL_CONFIG_SPECS,
-    ConversationModelConfig,
-    ConversationModelConfigEntry,
-)
-from llm.model_config_resolver import resolve_conversation_model_config
+from llm.conversation_model_config import ConversationModelConfig, DEFAULT_MODEL, DEFAULT_MODEL_PROVIDER
 
 
 class ConversationModelConfigRepository:
+    """Resolves the system -> user -> conversation model hierarchy."""
+
     def __init__(self, conn: psycopg.Connection | None = None):
         self._conn = conn or get_connection()
 
-    def ensure_defaults(
-        self,
-        conversation_id: UUID,
-        entries: list[ConversationModelConfigEntry] | None = None,
-    ) -> list[ConversationModelConfigEntry]:
-        existing_entries = list(entries) if entries is not None else self.list(conversation_id)
-        existing_keys = {(entry.agent, entry.stage) for entry in existing_entries}
-        default_config = ConversationModelConfig.build_default()
-        missing_entries: list[ConversationModelConfigEntry] = []
-
-        for spec in CONVERSATION_MODEL_CONFIG_SPECS:
-            if (spec.agent, spec.stage) in existing_keys:
-                continue
-            provider = default_config.resolve_provider(spec.agent, spec.stage)
-            model = default_config.resolve(spec.agent, spec.stage)
-            persisted_entry = self.upsert(conversation_id, spec.agent, spec.stage, provider, model)
-            missing_entries.append(persisted_entry)
-
-        return [*existing_entries, *missing_entries]
-
-    def list(self, conversation_id: UUID) -> list[ConversationModelConfigEntry]:
+    def resolve(self, conversation_id: UUID) -> ConversationModelConfig:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT conversation_id, agent, stage, provider, model, created_at, updated_at
-                FROM conversation_model_config
-                WHERE conversation_id = %s
-                ORDER BY agent ASC, stage ASC
+                SELECT cmd.provider AS conversation_provider,
+                       cmd.model AS conversation_model,
+                       up.default_model_provider AS user_provider,
+                       up.default_model AS user_model
+                FROM conversation c
+                LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
+                LEFT JOIN user_profile up ON up.user_id = c.user_id
+                WHERE c.id = %s
                 """,
                 (conversation_id,),
             )
-            rows = cur.fetchall()
-            return [
-                ConversationModelConfigEntry(
-                    conversation_id=row["conversation_id"],
-                    agent=row["agent"],
-                    stage=row["stage"],
-                    provider=row.get("provider") or "openai",
-                    model=row["model"],
-                    created_at=str(row["created_at"]),
-                    updated_at=str(row["updated_at"]),
-                )
-                for row in rows
-            ]
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError(f"Conversation not found: {conversation_id}")
+        return ConversationModelConfig(
+            provider=row.get("conversation_provider") or row.get("user_provider") or DEFAULT_MODEL_PROVIDER,
+            model=row.get("conversation_model") or row.get("user_model") or DEFAULT_MODEL,
+        )
 
-    def upsert(
-        self,
-        conversation_id: UUID,
-        agent: str,
-        stage: str,
-        provider: str,
-        model: str,
-    ) -> ConversationModelConfigEntry:
+    def get_override(self, conversation_id: UUID) -> ConversationModelConfig | None:
+        with self._conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                "SELECT provider, model FROM conversation_model_default WHERE conversation_id = %s",
+                (conversation_id,),
+            )
+            row = cur.fetchone()
+        return ConversationModelConfig(**row) if row else None
+
+    def set_override(self, conversation_id: UUID, provider: str, model: str) -> ConversationModelConfig:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                INSERT INTO conversation_model_config (conversation_id, agent, stage, provider, model)
-                VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (conversation_id, agent, stage)
-                DO UPDATE SET
-                    provider = EXCLUDED.provider,
-                    model = EXCLUDED.model,
-                    updated_at = now()
-                RETURNING conversation_id, agent, stage, provider, model, created_at, updated_at
+                INSERT INTO conversation_model_default (conversation_id, provider, model)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (conversation_id)
+                DO UPDATE SET provider = EXCLUDED.provider, model = EXCLUDED.model, updated_at = now()
+                RETURNING provider, model
                 """,
-                (conversation_id, agent, stage, provider, model),
+                (conversation_id, provider, model),
             )
             row = cur.fetchone()
             assert row is not None
-            return ConversationModelConfigEntry(
-                conversation_id=row["conversation_id"],
-                agent=row["agent"],
-                stage=row["stage"],
-                provider=row.get("provider") or provider,
-                model=row["model"],
-                created_at=str(row["created_at"]),
-                updated_at=str(row["updated_at"]),
-            )
+        return ConversationModelConfig(**row)
 
-    def clear(self, conversation_id: UUID, agent: str, stage: str) -> bool:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                DELETE FROM conversation_model_config
-                WHERE conversation_id = %s
-                  AND agent = %s
-                  AND stage = %s
-                """,
-                (conversation_id, agent, stage),
-            )
-            return cur.rowcount > 0
-
-    def clear_all(self, conversation_id: UUID) -> bool:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                DELETE FROM conversation_model_config
-                WHERE conversation_id = %s
-                """,
-                (conversation_id,),
-            )
-            return cur.rowcount > 0
-
-    def resolve(self, conversation_id: UUID) -> ConversationModelConfig:
-        entries = self.list(conversation_id)
-        ensured_entries = self.ensure_defaults(conversation_id, entries)
-        return resolve_conversation_model_config(ensured_entries)
+    def clear_override(self, conversation_id: UUID) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute("DELETE FROM conversation_model_default WHERE conversation_id = %s", (conversation_id,))

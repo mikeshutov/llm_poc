@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 from db.connection import get_connection
 from llm.clients.embeddings import embed_text
 from agent_runtime.models.agent_profile import DEFAULT_MAX_TURNS, AgentExecutionStrategy
-from agents.models.agent import Agent, AgentModelConfig, AgentType
+from agents.models.agent import Agent, AgentType
 
 MIN_AGENT_SIMILARITY = 0.35
 
@@ -27,37 +27,6 @@ class AgentRepository:
             if field_value is not None and hasattr(field_value, "isoformat"):
                 normalized[field_name] = field_value.isoformat()
         return normalized
-
-    def _list_model_configs_by_agent_id(self, agent_ids: list[Any]) -> dict[Any, list[AgentModelConfig]]:
-        if not agent_ids:
-            return {}
-
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT
-                    agent_id,
-                    stage,
-                    provider,
-                    model
-                FROM agent_model_config
-                WHERE agent_id = ANY(%s)
-                ORDER BY stage ASC
-                """,
-                (agent_ids,),
-            )
-            rows = cur.fetchall()
-
-        grouped: dict[Any, list[AgentModelConfig]] = {}
-        for row in rows:
-            grouped.setdefault(row["agent_id"], []).append(
-                AgentModelConfig(
-                    stage=row["stage"],
-                    provider=row["provider"],
-                    model=row["model"],
-                )
-            )
-        return grouped
 
     def list_for_user(self, user_id: str, *, is_active: bool | None = True) -> list[Agent]:
         # for now the list call only cares about the users agents post refactor we will load all via this
@@ -94,14 +63,7 @@ class AgentRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, params)
             rows = cur.fetchall()
-        model_configs_by_agent_id = self._list_model_configs_by_agent_id([row["id"] for row in rows])
-        return [
-            Agent(
-                **self._normalize_row(row),
-                model_configs=model_configs_by_agent_id.get(row["id"], []),
-            )
-            for row in rows
-        ]
+        return [Agent(**self._normalize_row(row)) for row in rows]
 
     def list_relevant_for_user(
         self,
@@ -148,14 +110,7 @@ class AgentRepository:
                 ),
             )
             rows = cur.fetchall()
-        model_configs_by_agent_id = self._list_model_configs_by_agent_id([row["id"] for row in rows])
-        return [
-            Agent(
-                **self._normalize_row(row),
-                model_configs=model_configs_by_agent_id.get(row["id"], []),
-            )
-            for row in rows
-        ]
+        return [Agent(**self._normalize_row(row)) for row in rows]
 
     def list_system_agents(self) -> list[Agent]:
         with self._conn.cursor(row_factory=dict_row) as cur:
@@ -171,14 +126,7 @@ class AgentRepository:
                 """
             )
             rows = cur.fetchall()
-        model_configs_by_agent_id = self._list_model_configs_by_agent_id([row["id"] for row in rows])
-        return [
-            Agent(
-                **self._normalize_row(row),
-                model_configs=model_configs_by_agent_id.get(row["id"], []),
-            )
-            for row in rows
-        ]
+        return [Agent(**self._normalize_row(row)) for row in rows]
 
     def delete_system_agents(self, names: set[str]) -> int:
         if not names:
@@ -219,55 +167,6 @@ class AgentRepository:
         row = cur.fetchone()
         return None if row is None else Agent(**self._normalize_row(row))
 
-    def _save_model_configs(
-        self,
-        cur: Any,
-        *,
-        agent_id: Any,
-        model_configs: list[AgentModelConfig] | None,
-    ) -> list[AgentModelConfig]:
-        if model_configs is not None:
-            cur.execute(
-                """
-                DELETE FROM agent_model_config
-                WHERE agent_id = %s
-                """,
-                (agent_id,),
-            )
-        if model_configs:
-            cur.executemany(
-                """
-                INSERT INTO agent_model_config (agent_id, stage, provider, model)
-                VALUES (%s, %s, %s, %s)
-                ON CONFLICT (agent_id, stage)
-                DO UPDATE SET
-                    provider = EXCLUDED.provider,
-                    model = EXCLUDED.model,
-                    updated_at = now()
-                """,
-                [
-                    (agent_id, config.stage, config.provider, config.model)
-                    for config in model_configs
-                ],
-            )
-        cur.execute(
-            """
-            SELECT stage, provider, model
-            FROM agent_model_config
-            WHERE agent_id = %s
-            ORDER BY stage ASC
-            """,
-            (agent_id,),
-        )
-        return [
-            AgentModelConfig(
-                stage=row["stage"],
-                provider=row["provider"],
-                model=row["model"],
-            )
-            for row in cur.fetchall()
-        ]
-
     def _update_agent(
         self,
         cur: Any,
@@ -283,7 +182,6 @@ class AgentRepository:
         max_turns: int,
         is_active: bool,
         metadata: dict[str, Any] | None,
-        model_configs: list[AgentModelConfig] | None,
     ) -> Agent:
         cur.execute(
             """
@@ -321,15 +219,7 @@ class AgentRepository:
         )
         row = cur.fetchone()
         assert row is not None
-        saved_model_configs = self._save_model_configs(
-            cur,
-            agent_id=row["id"],
-            model_configs=model_configs,
-        )
-        return Agent(
-            **self._normalize_row(row),
-            model_configs=saved_model_configs,
-        )
+        return Agent(**self._normalize_row(row))
 
     def _insert_agent(
         self,
@@ -348,7 +238,6 @@ class AgentRepository:
         max_turns: int,
         is_active: bool,
         metadata: dict[str, Any] | None,
-        model_configs: list[AgentModelConfig] | None,
     ) -> Agent:
         cur.execute(
             """
@@ -381,15 +270,7 @@ class AgentRepository:
         )
         row = cur.fetchone()
         assert row is not None
-        saved_model_configs = self._save_model_configs(
-            cur,
-            agent_id=row["id"],
-            model_configs=model_configs,
-        )
-        return Agent(
-            **self._normalize_row(row),
-            model_configs=saved_model_configs,
-        )
+        return Agent(**self._normalize_row(row))
 
     def upsert(
         self,
@@ -405,7 +286,6 @@ class AgentRepository:
         planner_rules: str = "",
         max_turns: int = DEFAULT_MAX_TURNS,
         is_active: bool = True,
-        model_configs: list[AgentModelConfig] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> Agent:
         resolved_user_id = user_id.strip() if user_id is not None else None
@@ -419,15 +299,6 @@ class AgentRepository:
         resolved_execution_strategy = AgentExecutionStrategy(str(execution_strategy).strip())
         resolved_description = description.strip()
         description_embedding = embed_text(resolved_description) if resolved_description else None
-        resolved_model_configs = None if model_configs is None else [
-            AgentModelConfig(
-                stage=config.stage.strip(),
-                provider=config.provider.strip(),
-                model=config.model.strip(),
-            )
-            for config in model_configs
-        ]
-
         if version < 1:
             raise ValueError("version must be positive")
 
@@ -437,13 +308,6 @@ class AgentRepository:
         elif agent_type == AgentType.USER:
             if not resolved_user_id:
                 raise ValueError("user_id is required")
-            required_stages = set(resolved_execution_strategy.required_model_stages())
-            configured_stages = {config.stage for config in resolved_model_configs or []}
-            missing_stages = sorted(required_stages - configured_stages)
-            if missing_stages:
-                raise ValueError(
-                    f"Missing model configs for execution strategy {resolved_execution_strategy.value!r}: {', '.join(missing_stages)}"
-                )
         else:
             raise ValueError(f"unsupported agent_type: {agent_type!r}")
 
@@ -465,7 +329,6 @@ class AgentRepository:
                 "max_turns": max_turns,
                 "is_active": is_active,
                 "metadata": metadata,
-                "model_configs": resolved_model_configs,
             }
             if existing_agent is not None:
                 if agent_type == AgentType.SYSTEM and existing_agent.version == version:

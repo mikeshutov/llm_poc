@@ -6,21 +6,27 @@ import { Field, fieldClassName, selectClassName } from "../../components/ui/fiel
 import { FormActions } from "../../components/ui/form-actions"
 import { Tabs } from "../../components/ui/tabs"
 import type { UserProfile } from "../../types/domain"
+import { MODEL_OPTIONS, ModelPicker } from "./model-picker"
 
 export function ProfileDetailsDialog({
   open,
   profile,
   onClose,
+  onSaveDefault,
 }: {
   open: boolean
   profile: UserProfile
   onClose: () => void
+  onSaveDefault: (provider: string | null, model: string | null) => Promise<void>
 }) {
   const [tab, setTab] = useState("Identity")
+  const [provider, setProvider] = useState(profile.defaultModelProvider ?? "openai")
+  const [model, setModel] = useState(profile.defaultModel ?? MODEL_OPTIONS.openai[0])
+  const [savingModel, setSavingModel] = useState(false)
   const [editing, setEditing] = useState(false)
   return (
     <Dialog open={open} title="Profile details" onClose={onClose}>
-      <Tabs tabs={["Identity", "Tone", "Activity"]} active={tab} onChange={setTab} />
+      <Tabs tabs={["Identity", "Model", "Tone", "Activity"]} active={tab} onChange={setTab} />
       {tab === "Identity" &&
         (editing ? (
           <div className="space-y-4">
@@ -63,6 +69,50 @@ export function ProfileDetailsDialog({
           <ToneField label="Formality" value={profile.tone?.formality} options={["casual", "neutral", "formal"]} />
           <ToneField label="Directness" value={profile.tone?.directness} options={["low", "medium", "high"]} />
           <ToneField label="Technical depth" value={profile.tone?.technicalDepth} options={["low", "medium", "high"]} />
+        </div>
+      )}
+      {tab === "Model" && (
+        <div className="space-y-4">
+          <ModelPicker
+            provider={provider}
+            model={model}
+            onProviderChange={(value) => {
+              setProvider(value)
+              setModel(MODEL_OPTIONS[value]?.[0] ?? "")
+            }}
+            onModelChange={setModel}
+          />
+          <FormActions>
+            <Button
+              variant="outline"
+              disabled={savingModel}
+              onClick={async () => {
+                setSavingModel(true)
+                try {
+                  await onSaveDefault(null, null)
+                  setProvider("openai")
+                  setModel(MODEL_OPTIONS.openai[0])
+                } finally {
+                  setSavingModel(false)
+                }
+              }}
+            >
+              Reset to system default
+            </Button>
+            <Button
+              disabled={savingModel}
+              onClick={async () => {
+                setSavingModel(true)
+                try {
+                  await onSaveDefault(provider, model)
+                } finally {
+                  setSavingModel(false)
+                }
+              }}
+            >
+              Save default
+            </Button>
+          </FormActions>
         </div>
       )}
       {tab === "Activity" && (
