@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import runpy
 from types import SimpleNamespace
 
@@ -37,9 +38,10 @@ def test_development_launcher_runs_backend_entrypoints_from_repository_root(monk
     monkeypatch.setattr(launcher["subprocess"], "Popen", start)
 
     assert launcher["main"]() == 0
-    api_command, ui_command = (call[0] for call in calls)
+    api_command, frontend_command = (call[0] for call in calls)
     assert "api.server:app" in api_command
     assert api_command[api_command.index("--app-dir") + 1] == str(ROOT / "backend")
-    assert ui_command[-1] == str(ROOT / "backend" / "main.py")
-    assert all(cwd == ROOT for _, cwd, _ in calls)
+    assert frontend_command[:3] == ["npm.cmd" if os.name == "nt" else "npm", "run", "dev"]
+    assert calls[0][1] == ROOT
+    assert calls[1][1] == ROOT / "frontend"
     assert all(env["API_SERVER_URL"] == "http://localhost:8090" for _, _, env in calls)

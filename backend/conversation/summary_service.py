@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from conversation.conversation import generate_conversation_summary
-from conversation.models.conversation_models import ConversationRoundtrip
+from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
 from llm.clients.embeddings import embed_text
 

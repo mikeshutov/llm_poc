@@ -1,4 +1,4 @@
-export { ApiError, apiRequest, setAccessToken } from "./client"
+export { ApiError, apiRequest, resolveApiResourceUrl, setAccessToken } from "./client"
 export { conversationApi } from "./conversations"
 export { turnApi } from "./turns"
 export { fileApi } from "./files"

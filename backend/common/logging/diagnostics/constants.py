@@ -1,0 +1,6 @@
+PROFILE_LOAD_KIND = "profile_load"
+PLAN_KIND = "plan"
+TOOL_CALL_KIND = "tool_call"
+EXECUTION_RESULT_KIND = "execution_result"
+LLM_CALL_KIND = "llm_call"
+RERANKER_CALL_KIND = "reranker_call"

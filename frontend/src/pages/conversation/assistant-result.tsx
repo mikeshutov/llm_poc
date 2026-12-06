@@ -1,5 +1,6 @@
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
+import { resolveApiResourceUrl } from "../../api"
 import type { Evidence, EvidenceCard, ResultBlock } from "../../types/domain"
 import { EvidenceCardGrid } from "./cards/evidence-card"
 
@@ -36,12 +37,29 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
   return (
     <>
       <div className="markdown-content max-w-none text-sm text-marble">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{block.content ?? ""}</ReactMarkdown>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            a: ({ href, children, ...props }) => (
+              <a {...props} href={resolveApiResourceUrl(href)} target="_blank" rel="noreferrer">
+                {children}
+              </a>
+            ),
+          }}
+        >
+          {block.content ?? ""}
+        </ReactMarkdown>
       </div>
       {links.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-marble-muted">
           {links.map((link) => (
-            <a key={`${link.label}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="underline">
+            <a
+              key={`${link.label}-${link.url}`}
+              href={resolveApiResourceUrl(link.url)}
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
               {link.label}
             </a>
           ))}
@@ -131,7 +149,9 @@ function MagicCardGrid({ cards }: { cards: Evidence[] }) {
         const oracleText = stringValue(item.data.oracle_text)
         return (
           <article key={item.id} className="overflow-hidden rounded-xl border border-marble-border bg-marble-bright">
-            {card.imageUrl && <img src={card.imageUrl} alt={card.title} className="w-full object-cover" />}
+            {card.imageUrl && (
+              <img src={resolveApiResourceUrl(card.imageUrl)} alt={card.title} className="w-full object-cover" />
+            )}
             <div className="space-y-1 p-3 text-xs">
               <div className="font-semibold text-charcoal">{card.title}</div>
               <div className="text-marble-muted">
@@ -140,7 +160,12 @@ function MagicCardGrid({ cards }: { cards: Evidence[] }) {
               {typeLine && <div className="text-marble-muted">{typeLine}</div>}
               {oracleText && <p className="whitespace-pre-wrap text-marble-text">{oracleText}</p>}
               {card.url && (
-                <a className="text-warm-accent-dark underline" href={card.url} target="_blank" rel="noreferrer">
+                <a
+                  className="text-warm-accent-dark underline"
+                  href={resolveApiResourceUrl(card.url)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Open source
                 </a>
               )}

@@ -16,7 +16,7 @@ At a high level this repo explores:
 - Agent orchestration with capability discovery, planning, execution, evaluation, and synthesis
 - User-profile hydration and durable attribute and profile management
 - Retrieval and reranking across products, web/news, files, and memories
-- Streamlit-based UX is realy just for simplicity so we can experiment quickly but a React UI might be needed
+- React-based chat UI backed by a FastAPI API
 - Tool registry and tool policies for agents
 
 ## Main App Flow
@@ -56,13 +56,13 @@ The more detailed documentation now lives in the [`docs/`](docs/) folder.
 
 ## Repository Layout
 
-- `backend/`: Python application, agent execution, integrations, persistence, server-side rendering, API, migrations, and tests.
-- `frontend/`: reserved for the React application.
+- `backend/`: Python application, agent execution, integrations, persistence, API, migrations, and tests.
+- `frontend/`: React application and browser-side tests.
 - `services/`: independently deployed model services and API container configuration.
-- `scripts/start.py`: development launcher for the backend API and existing Streamlit UI.
+- `scripts/start.py`: development launcher for the FastAPI backend and React UI.
 - `static/files/` and `db/images/`: existing local runtime data; these have not moved.
 
-`backend/` is the Python source root. Install the project in editable mode so imports such as `agent_runtime` and `rendering` resolve without compatibility wrappers. Run the commands below from the repository root.
+`backend/` is the Python source root. Install the project in editable mode so imports such as `agent_runtime` resolve without compatibility wrappers. Run the commands below from the repository root.
 
 ## Setup
 ### Prereqs
@@ -142,7 +142,7 @@ python -m scripts.seed_products
 Product images are stored in `db/images/` for now.
 Uploaded files (PDFs, DOCX, images, etc.) are stored in `static/files/`.
 
-Generated and uploaded files are served through the backend FastAPI application so browser-renderable files such as HTML, SVG, and images are returned with their correct content type. `python scripts/start.py` starts Streamlit and the API on port `8090`, setting `API_SERVER_URL=http://localhost:8090`. To start them separately, use `uvicorn api.server:app --app-dir backend --host 0.0.0.0 --port 8090` and `streamlit run backend/main.py` from the repository root.
+Generated and uploaded files are served through the backend FastAPI application so browser-renderable files such as HTML, SVG, and images are returned with their correct content type. `python scripts/start.py` starts the API on port `8090` and the React development server on port `5173`, setting `API_SERVER_URL=http://localhost:8090`. To start them separately, use `uvicorn api.server:app --app-dir backend --host 0.0.0.0 --port 8090` and `npm run dev --prefix frontend` from the repository root.
 
 Run the backend tests with `python -m pytest`. Test discovery and import paths are configured in the root `pytest.ini`.
 

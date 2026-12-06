@@ -1,3 +1,5 @@
+import type { MessageRole } from "../constants/message-roles"
+
 export type TonePreferences = {
   verbosity?: "concise" | "balanced" | "detailed"
   formality?: "casual" | "neutral" | "formal"
@@ -56,7 +58,7 @@ export type ResultBlock = {
 
 export type Message = {
   id: string
-  role: "user" | "assistant" | "thinking"
+  role: MessageRole
   content: string
   createdAt: string
   roundtripId?: string

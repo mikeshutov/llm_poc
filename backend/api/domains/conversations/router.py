@@ -6,10 +6,11 @@ from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.domains.conversations.schemas import Conversation, ConversationCreate, ConversationUpdate, Message, ModelConfig
 from api.services import not_found, page, iso
-from conversation.models.conversation_models import ConversationMetadata
+from conversation.models.conversation import ConversationMetadata
 from conversation.repository.repo_factory import get_conversation_repo
 from llm.repository.repo_factory import get_conversation_model_config_repo
 from common.logging import fetch_llm_trace_for_roundtrip
+from common.config import ROLE_ASSISTANT
 from llm.usage import build_llm_usage_payload
 from personalization.profile.repository.repo_factory import get_user_profile_repo
 
@@ -38,7 +39,7 @@ def _owned_conversation(conversation_id: UUID, user_id: str):
 
 def _message_metadata(message) -> dict:
     metadata = dict(message.metadata or {})
-    if message.role == "assistant":
+    if message.role == ROLE_ASSISTANT:
         usage = build_llm_usage_payload(fetch_llm_trace_for_roundtrip(str(message.roundtrip_id)))
         if usage:
             metadata["usage"] = usage.get("summary", {})
@@ -99,7 +100,7 @@ def list_messages(
             content=message.content,
             created_at=iso(message.created_at),
             metadata=_message_metadata(message),
-            payload=message.payload if message.role == "assistant" else {},
+            payload=message.payload if message.role == ROLE_ASSISTANT else {},
         )
         for message in messages
     ]

@@ -38,9 +38,8 @@ def _tool_result_has_no_results(tool_result: ToolResult) -> bool:
 
 
 def build_evidence_bundle_from_tool_results(tool_results: list[ToolResult]) -> EvidenceBundle:
-    # Streamlit may reload the evidence model module independently from this
-    # module. Rebuild the Pydantic schema and canonicalize each item below so
-    # structurally valid EvidenceView instances from the previous module
+    # Rebuild the Pydantic schema and canonicalize each item below so
+    # structurally valid EvidenceView instances from another module
     # generation are accepted as the current model type.
     EvidenceBundle.model_rebuild(force=True)
     evidence_by_id: dict[str, EvidenceView] = {}

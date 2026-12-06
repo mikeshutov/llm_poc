@@ -35,13 +35,13 @@ export function ConversationPage({ conversation, onSend, onFeedback, onReplay, b
         {conversation.messages.length ? (
           <>
             <MessageList messages={conversation.messages} onFeedback={onFeedback} onReplay={onReplay} />
-            <ThinkingBubble visible={busy} />
           </>
         ) : (
           <div className="flex min-h-40 items-center justify-center text-sm text-marble-dim">
             Start a conversation below.
           </div>
         )}
+        <ThinkingBubble visible={busy} />
       </div>
       <div className="shrink-0 pt-4">
         <ConversationComposer

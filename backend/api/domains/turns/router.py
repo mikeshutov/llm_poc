@@ -6,13 +6,15 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import StreamingResponse
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
-from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, Source, Turn, TurnCreate, TurnUsageSummary
+from api.domains.conversations.schemas import Conversation, Message
+from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnUsageSummary
 from api.services import not_found, iso
 from common.logging import fetch_llm_trace_for_roundtrip
 from llm.usage import build_llm_usage_payload
 from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
-from conversation.models.conversation_models import ConversationRoundtripStatus
+from conversation.models.roundtrips import ConversationRoundtripStatus
+from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.replay import execute_replay, prepare_replay
 
@@ -23,8 +25,8 @@ def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, 
 
 def _roundtrip_turn(roundtrip) -> Turn:
     messages = get_conversation_repo().list_messages(roundtrip.id, include_internal=False, exclude_subagents=True)
-    user_message = next((message for message in messages if message.role == "user"), None)
-    assistant_message = next((message for message in reversed(messages) if message.role == "assistant"), None)
+    user_message = next((message for message in messages if message.role == ROLE_USER), None)
+    assistant_message = next((message for message in reversed(messages) if message.role == ROLE_ASSISTANT), None)
     status = "completed" if roundtrip.status == ConversationRoundtripStatus.COMPLETED else "queued"
     payload = assistant_message.payload if assistant_message else {}
     usage = build_llm_usage_payload(fetch_llm_trace_for_roundtrip(str(roundtrip.id)))
@@ -182,33 +184,51 @@ def put_feedback(turn_id: UUID, request: FeedbackCreate, user_id: Annotated[str,
     saved = get_conversation_repo().upsert_roundtrip_feedback(turn_id, request.rating == 1, reason=request.comment)
     return Feedback(turn_id=turn_id, rating=1 if saved.met_expectation else -1, comment=saved.reason)
 
-@router.post("/turns/{turn_id}/replay", response_model=Turn, status_code=HTTPStatus.ACCEPTED, summary="Start a replay")
+@router.post("/turns/{turn_id}/replay", response_model=ReplayState, summary="Prepare a replay")
 def replay_turn(
     turn_id: UUID,
-    background_tasks: BackgroundTasks,
     user_id: Annotated[str, Depends(get_current_user_id)],
-) -> Turn:
+) -> ReplayState:
     try:
         prepared_replay = prepare_replay(turn_id, user_id)
         populated_replay = execute_replay(prepared_replay)
     except ValueError:
         raise not_found("Turn")
 
-    replay = get_conversation_repo().create_pending_roundtrip(
-        UUID(populated_replay.conversation_id),
-        populated_replay.user_prompt,
-        metadata={"replay_of": str(turn_id)},
-    )
-    background_tasks.add_task(
-        _start_temporal_turn,
-        AgentRequestInput(
-            conversation_id=populated_replay.conversation_id,
-            user_id=user_id,
-            query=populated_replay.user_prompt,
-            roundtrip_id=str(replay.id),
+    repo = get_conversation_repo()
+    replay_conversation = repo.get_conversation(UUID(populated_replay.conversation_id))
+    if replay_conversation is None:
+        raise not_found("Conversation")
+
+    messages = [
+        Message(
+            message_id=message.id,
+            roundtrip_id=message.roundtrip_id,
+            conversation_id=replay_conversation.id,
+            role=message.role,
+            content=message.content,
+            created_at=iso(message.created_at),
+            metadata=dict(message.metadata or {}),
+            payload=message.payload if message.role == ROLE_ASSISTANT else {},
+        )
+        for message in repo.list_messages_for_conversation(
+            replay_conversation.id,
+            include_internal=False,
+            exclude_subagents=True,
+        )
+    ]
+    return ReplayState(
+        conversation=Conversation(
+            conversation_id=replay_conversation.id,
+            user_id=replay_conversation.user_id,
+            title=replay_conversation.title,
+            metadata=replay_conversation.metadata.model_dump(mode="json"),
+            created_at=iso(replay_conversation.created_at),
+            updated_at=iso(replay_conversation.created_at),
         ),
+        messages=messages,
+        prompt=populated_replay.user_prompt,
     )
-    return _roundtrip_turn(replay)
 
 @router.get("/turns/{turn_id}/logs", response_model=Page[dict], summary="Get execution logs")
 def turn_logs(turn_id: UUID, page: Annotated[PaginationParams, Depends(pagination)], user_id: Annotated[str, Depends(get_current_user_id)]) -> Page[dict]:

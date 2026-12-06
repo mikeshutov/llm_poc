@@ -8,7 +8,7 @@ from uuid import UUID
 
 from common.data import bounded_json_value
 from common.config import UTF8_ENCODING
-from conversation.models.conversation_models import LlmCallRecord, LlmUsage
+from conversation.models.llm import LlmCallRecord, LlmUsage
 from conversation.repository.repo_factory import get_conversation_repo
 from llm.conversation_model_config import ConversationModelConfig
 from agent_runtime.context import current_agent_state

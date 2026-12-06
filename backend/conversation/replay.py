@@ -4,8 +4,10 @@ from uuid import UUID
 
 from common.config import SUMMARY_BATCH_SIZE, SUMMARY_TRIGGER_SIZE
 from conversation.constants import SOURCE_REPLAY
-from conversation.models.conversation_models import ConversationMetadata, ConversationRoundtripStatus
-from conversation.models.replay_models import PopulatedReplayConversation, PreparedReplayConversation
+from conversation.models.conversation import ConversationMetadata
+from conversation.models.messages import ConversationMessageKind
+from conversation.models.roundtrips import ConversationRoundtripStatus
+from conversation.models.replay import PopulatedReplayConversation, PreparedReplayConversation
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.summary_service import rebuild_conversation_summaries
 
@@ -59,7 +61,7 @@ def prepare_replay(roundtrip_id: str | UUID, user_id: str) -> PreparedReplayConv
         source_message_index=source_roundtrip.message_index,
         user_prompt=next(
             (message.content for message in repo.list_messages(source_roundtrip.id, include_internal=False)
-             if message.kind == "user"),
+             if message.kind == ConversationMessageKind.USER),
             "",
         ),
     )
@@ -105,8 +107,8 @@ def execute_replay(
             continue
         retained_indices.add(existing_roundtrip.message_index)
 
-    # Streamlit reruns and retries can enter this function more than once for
-    # the same prepared replay. The destination is replay-only, so a matching
+    # Retries can enter this function more than once for the same prepared
+    # replay. The destination is replay-only, so a matching
     # message index means that historical roundtrip has already been copied.
     existing_roundtrips = repo.list_roundtrips(
         parsed_conversation_id,
@@ -146,7 +148,7 @@ def replay_target_completed(
 
     Replay execution is deliberately idempotent.  Checking the replay turn's
     persisted boundary, rather than comparing rendered prompt text, prevents
-    Streamlit retries from executing the same target turn twice while still
+    retries from executing the same target turn twice while still
     preserving legitimate repeated user prompts.
     """
     repo = get_conversation_repo()
@@ -162,7 +164,7 @@ def replay_target_completed(
         ):
             continue
         if any(
-            message.kind == "user"
+            message.kind == ConversationMessageKind.USER
             for message in repo.list_messages(roundtrip.id, include_internal=False)
         ):
             return True

@@ -15,7 +15,7 @@ from agent_runtime.constants import NodeName
 from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resolve_stage_provider_name
 from llm.conversation_model_config import OPENAI_PROVIDER, PLANNER_STAGE
 from llm.usage import record_llm_call
-from rendering.debug import PLAN_KIND
+from common.logging.diagnostics import PLAN_KIND
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus

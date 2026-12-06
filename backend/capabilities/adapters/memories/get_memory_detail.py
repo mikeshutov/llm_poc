@@ -12,6 +12,7 @@ from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.context import current_agent_state
 from capabilities.registry.constants import TOOL_NAME_GET_MEMORY_DETAIL
 from capabilities.registry.constants import TOOL_RESULT_TYPE_MEMORY_DETAIL
+from conversation.models.messages import ConversationMessageKind
 
 
 class GetMemoryDetailArgs(BaseModel):
@@ -98,7 +99,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
 
     roundtrip_summary = (roundtrip.roundtrip_summary or "").strip()
     messages = repo.list_messages(roundtrip.id, include_internal=True)
-    user_message = next((message for message in messages if message.kind == "user"), None)
+    user_message = next((message for message in messages if message.kind == ConversationMessageKind.USER), None)
     synthesis = next((message for message in reversed(messages)
                       if message.metadata.get("stage") == "synthesis"), None)
     generated_response = synthesis.content.strip() if synthesis else ""

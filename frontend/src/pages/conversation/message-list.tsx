@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { MESSAGE_ROLE_THINKING, MESSAGE_ROLE_USER } from "../../constants/message-roles"
 import { AssistantResult } from "./assistant-result"
 import { MessageActions } from "./message-actions"
 import { FeedbackDialog } from "./dialogs/feedback-dialog"
@@ -25,7 +26,7 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
     <>
       <div ref={messageListRef} className="space-y-7" data-testid="message-list">
         {messages.map((message) =>
-          message.role === "thinking" ? (
+          message.role === MESSAGE_ROLE_THINKING ? (
             <div key={message.id} className="text-sm italic text-marble-dim">
               {message.content}
             </div>
@@ -33,15 +34,15 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
             <article
               key={message.id}
               className={
-                message.role === "user"
+                message.role === MESSAGE_ROLE_USER
                   ? "ml-auto max-w-2xl rounded-2xl rounded-br-md bg-charcoal-raised px-4 py-3 text-sm text-marble"
                   : "max-w-3xl rounded-2xl rounded-bl-md border border-charcoal-subtle-border bg-charcoal-surface px-4 py-3 text-sm text-marble"
               }
             >
               <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
-                {message.role === "user" ? "You" : "Assistant"}
+                {message.role === MESSAGE_ROLE_USER ? "You" : "Assistant"}
               </div>
-              {message.role === "user" ? (
+              {message.role === MESSAGE_ROLE_USER ? (
                 <p className="whitespace-pre-wrap leading-6">{message.content}</p>
               ) : (
                 <>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
+from conversation.models.messages import ConversationMessageKind, ConversationMessageVisibility
 
 
 def build_agent_selection_query(
@@ -12,13 +13,13 @@ def build_agent_selection_query(
     visible_messages = [
         message
         for message in conversation_context.messages
-        if str(message.visibility) == "visible"
+            if message.visibility == ConversationMessageVisibility.VISIBLE
     ]
     previous_user_request = next(
         (
             message.content.strip()
             for message in reversed(visible_messages)
-            if str(message.kind) == "user" and message.content.strip()
+            if message.kind == ConversationMessageKind.USER and message.content.strip()
         ),
         "",
     )
@@ -29,7 +30,7 @@ def build_agent_selection_query(
         (
             str(message.payload.get("next_question", "")).strip()
             for message in reversed(visible_messages)
-            if str(message.kind) in {"assistant", "synthesis"}
+            if message.kind in {ConversationMessageKind.ASSISTANT, ConversationMessageKind.SYNTHESIS}
             and isinstance(message.payload, dict)
             and str(message.payload.get("next_question", "")).strip()
         ),

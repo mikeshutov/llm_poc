@@ -8,6 +8,7 @@ from psycopg.rows import dict_row
 
 from db.connection import get_connection
 from retrieval.evidence import EvidenceView
+from conversation.models.messages import ConversationMessageKind
 
 
 class EvidenceRepository:
@@ -44,10 +45,10 @@ class EvidenceRepository:
                 FROM conversation_message cm
                 JOIN conversation_roundtrip rt ON rt.id = cm.roundtrip_id
                 JOIN conversation c ON c.id = rt.conversation_id
-                WHERE cm.kind = 'tool_result'
+                WHERE cm.kind = %s
                   AND (CAST(%s AS text) IS NULL OR c.user_id = %s)
                 """,
-                (user_id, user_id),
+                (ConversationMessageKind.TOOL_RESULT.value, user_id, user_id),
             )
             rows = cur.fetchall()
         for row in rows:
