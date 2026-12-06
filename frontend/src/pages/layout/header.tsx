@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react"
 import type { UserProfile } from "../../types/domain"
 
 type HeaderProps = {
+  conversationTitle?: string
   users: UserProfile[]
   selectedUserId: string
   onOpenSidebar: () => void
@@ -15,6 +16,7 @@ type HeaderProps = {
 }
 
 export function Header({
+  conversationTitle = "New conversation",
   users,
   selectedUserId,
   onOpenSidebar,
@@ -28,9 +30,14 @@ export function Header({
   const selectedUser = users.find((user) => user.userId === selectedUserId) ?? users[0]
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
-      <Button aria-label="Open sidebar" className="lg:hidden" size="icon" variant="ghost" onClick={onOpenSidebar}>
-        <Menu size={19} />
-      </Button>
+      <div className="flex min-w-0 items-center gap-3">
+        <Button aria-label="Open sidebar" className="lg:hidden" size="icon" variant="ghost" onClick={onOpenSidebar}>
+          <Menu size={19} />
+        </Button>
+        <h1 className="truncate text-sm font-semibold text-marble" title={conversationTitle}>
+          {conversationTitle}
+        </h1>
+      </div>
       <div className="relative ml-auto">
         <Button
           aria-label={`Open user menu for ${selectedUser?.displayName ?? "Guest"}`}
@@ -66,7 +73,7 @@ export function Header({
               </label>
               <select
                 aria-label="Select user"
-                className="w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 text-xs text-marble"
+                className="w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 pr-10 text-xs text-marble"
                 id="user-switcher"
                 value={selectedUserId}
                 onChange={(event) => {

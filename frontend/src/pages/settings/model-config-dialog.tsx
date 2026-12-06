@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Button } from "../../components/ui/button"
 import { Dialog } from "../../components/ui/dialog"
-import { Field, fieldClassName } from "../../components/ui/field"
+import { Field, fieldClassName, selectClassName } from "../../components/ui/field"
 import { FormActions } from "../../components/ui/form-actions"
 import { Tabs } from "../../components/ui/tabs"
 
@@ -17,14 +17,14 @@ export function ModelConfigDialog({ open, onClose }: { open: boolean; onClose: (
       <Tabs tabs={["Main Agent", "Profile Agent", "Shared"]} active={tab} onChange={setTab} />
       <div className="space-y-4">
         <Field label="Provider">
-          <select className={fieldClassName}>
+          <select className={selectClassName}>
             <option>OpenAI</option>
             <option>Anthropic</option>
             <option>Google</option>
           </select>
         </Field>
         <Field label="Model">
-          <select className={fieldClassName}>
+          <select className={selectClassName}>
             <option>Default model</option>
             <option>Fast model</option>
             <option>Reasoning model</option>

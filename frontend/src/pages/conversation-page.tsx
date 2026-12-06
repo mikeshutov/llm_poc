@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useEffect, useRef } from "react"
+import { ThinkingBubble } from "../components/ui/thinking-bubble"
 import { ConversationComposer } from "./conversation/conversation-composer"
 import { MessageList } from "./conversation/message-list"
 import type { Conversation } from "../types/domain"
@@ -12,38 +13,40 @@ type ConversationPageProps = {
 }
 
 export function ConversationPage({ conversation, onSend, onFeedback, onReplay, busy = false }: ConversationPageProps) {
-  const [showIntro, setShowIntro] = useState(conversation.messages.length === 0)
+  const showIntro = conversation.messages.length === 0
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (busy && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+  }, [busy])
+
   return (
-    <section className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-4xl flex-col px-5 py-8 sm:px-10">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-marble-muted">Conversation</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">{conversation.title}</h1>
-        </div>
-      </div>
-      {showIntro && (
-        <div className="mb-8 rounded-xl border border-charcoal-subtle-border bg-charcoal-surface p-6">
-          <p className="text-sm font-medium text-marble-muted">LLM POC</p>
-          <h2 className="mt-2 text-2xl font-semibold">What are you looking for?</h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-marble-dim">
-            Ask questions, explore ideas, and get a clear response tailored to your needs.
-          </p>
-        </div>
-      )}
-      <div className="flex-1">
+    <section className="mx-auto flex h-[calc(100vh-4rem)] min-h-0 w-full max-w-4xl flex-col px-5 py-6 sm:px-10">
+      <div ref={scrollRef} className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto pr-1">
+        {showIntro && (
+          <div className="mb-8 rounded-xl border border-charcoal-subtle-border bg-charcoal-surface p-6">
+            <p className="text-sm font-medium text-marble-muted">LLM POC</p>
+            <h2 className="mt-2 text-2xl font-semibold">What are you looking for?</h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-marble-dim">
+              Ask questions, explore ideas, and get a clear response tailored to your needs.
+            </p>
+          </div>
+        )}
         {conversation.messages.length ? (
-          <MessageList messages={conversation.messages} onFeedback={onFeedback} onReplay={onReplay} />
+          <>
+            <MessageList messages={conversation.messages} onFeedback={onFeedback} onReplay={onReplay} />
+            <ThinkingBubble visible={busy} />
+          </>
         ) : (
           <div className="flex min-h-40 items-center justify-center text-sm text-marble-dim">
             Start a conversation below.
           </div>
         )}
       </div>
-      <div className="mt-8">
+      <div className="shrink-0 pt-4">
         <ConversationComposer
           disabled={busy}
           onSubmit={(text, file) => {
-            setShowIntro(false)
             onSend(text, file)
           }}
         />

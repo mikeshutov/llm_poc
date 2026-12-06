@@ -1,5 +1,6 @@
 import { Plus, Settings2, Sparkles, Trash2, X } from "lucide-react"
 import { Button } from "../../components/ui/button"
+import { formatDateTime } from "../../lib/date"
 import { classNames } from "../../lib/utils"
 import type { Conversation } from "../../types/domain"
 
@@ -72,7 +73,7 @@ export function Sidebar({
                 onClick={() => onSelectConversation(conversation.id)}
               >
                 <div className="truncate text-[13px] font-medium">{conversation.title}</div>
-                <div className="mt-1 text-[11px] text-marble-faint">{conversation.updatedAt}</div>
+                <div className="mt-1 text-[11px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
               </button>
               <div className="hidden pr-1 group-hover:flex">
                 <Button

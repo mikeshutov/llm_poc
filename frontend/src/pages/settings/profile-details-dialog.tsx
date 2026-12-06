@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Button } from "../../components/ui/button"
 import { Card } from "../../components/card/card"
 import { Dialog } from "../../components/ui/dialog"
-import { Field, fieldClassName } from "../../components/ui/field"
+import { Field, fieldClassName, selectClassName } from "../../components/ui/field"
 import { FormActions } from "../../components/ui/form-actions"
 import { Tabs } from "../../components/ui/tabs"
 import type { UserProfile } from "../../types/domain"
@@ -59,15 +59,10 @@ export function ProfileDetailsDialog({
         ))}
       {tab === "Tone" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {["Verbosity", "Formality", "Directness", "Technical depth"].map((label) => (
-            <Field key={label} label={label}>
-              <select className={fieldClassName}>
-                <option>Default</option>
-                <option>Low</option>
-                <option>High</option>
-              </select>
-            </Field>
-          ))}
+          <ToneField label="Verbosity" value={profile.tone?.verbosity} options={["concise", "balanced", "detailed"]} />
+          <ToneField label="Formality" value={profile.tone?.formality} options={["casual", "neutral", "formal"]} />
+          <ToneField label="Directness" value={profile.tone?.directness} options={["low", "medium", "high"]} />
+          <ToneField label="Technical depth" value={profile.tone?.technicalDepth} options={["low", "medium", "high"]} />
         </div>
       )}
       {tab === "Activity" && (
@@ -77,6 +72,21 @@ export function ProfileDetailsDialog({
         </div>
       )}
     </Dialog>
+  )
+}
+
+function ToneField({ label, value, options }: { label: string; value?: string; options: string[] }) {
+  return (
+    <Field label={label}>
+      <select className={selectClassName} disabled value={value ?? "default"}>
+        <option value="default">Default</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option.charAt(0).toUpperCase() + option.slice(1)}
+          </option>
+        ))}
+      </select>
+    </Field>
   )
 }
 

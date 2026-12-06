@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AssistantResult } from "./assistant-result"
 import { MessageActions } from "./message-actions"
 import { FeedbackDialog } from "./dialogs/feedback-dialog"
@@ -12,11 +12,18 @@ type MessageListProps = {
 }
 
 export function MessageList({ messages, onFeedback, onReplay }: MessageListProps) {
+  const messageListRef = useRef<HTMLDivElement>(null)
   const [sources, setSources] = useState<Source[] | null>(null)
   const [feedback, setFeedback] = useState<{ messageId: string; value: "up" | "down" } | null>(null)
+
+  useEffect(() => {
+    const element = messageListRef.current?.parentElement
+    if (element) element.scrollTop = element.scrollHeight
+  }, [messages])
+
   return (
     <>
-      <div className="space-y-7">
+      <div ref={messageListRef} className="space-y-7" data-testid="message-list">
         {messages.map((message) =>
           message.role === "thinking" ? (
             <div key={message.id} className="text-sm italic text-marble-dim">
@@ -28,7 +35,7 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
               className={
                 message.role === "user"
                   ? "ml-auto max-w-2xl rounded-2xl rounded-br-md bg-charcoal-raised px-4 py-3 text-sm text-marble"
-                  : "max-w-3xl"
+                  : "max-w-3xl rounded-2xl rounded-bl-md border border-charcoal-subtle-border bg-charcoal-surface px-4 py-3 text-sm text-marble"
               }
             >
               <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">

@@ -16,10 +16,12 @@ type RequestOptions = Omit<RequestInit, "body"> & {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const isFormData = options.body instanceof FormData
+  const accessToken = typeof window === "undefined" ? null : window.localStorage.getItem("llm-poc.access-token")
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...options.headers,
     },
     body:
@@ -35,6 +37,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   return response.json() as Promise<T>
+}
+
+export function setAccessToken(token: string | null) {
+  if (typeof window === "undefined") return
+  if (token) window.localStorage.setItem("llm-poc.access-token", token)
+  else window.localStorage.removeItem("llm-poc.access-token")
 }
 
 async function readErrorMessage(response: Response): Promise<string> {

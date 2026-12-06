@@ -12,3 +12,5 @@ export function Field({ label, children, hint }: FieldProps) {
 
 export const fieldClassName =
   "w-full rounded-md border border-charcoal-border bg-charcoal px-3 py-2 text-sm text-marble outline-none transition placeholder:text-marble-faint focus:border-marble-muted focus:ring-2 focus:ring-marble-muted/20"
+
+export const selectClassName = `${fieldClassName} pr-10`
