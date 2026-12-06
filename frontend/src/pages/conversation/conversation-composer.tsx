@@ -117,7 +117,7 @@ export function ConversationComposer({
               title={`Model: ${modelLabel ?? "Unknown"}`}
               size="sm"
               variant="ghost"
-              className="rounded-full border border-marble-border px-3 hover:bg-marble-raised"
+              className="rounded-full border border-marble-border bg-marble-raised px-3 text-marble-text hover:bg-marble-surface"
               onClick={onOpenModelConfig}
             >
               <Settings2 size={14} />
