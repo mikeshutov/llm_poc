@@ -60,6 +60,11 @@ class AgentExecutionStrategy(StrEnum):
         raise KeyError(f"Unsupported agent execution strategy: {self}")
 
 
+class PromptState(StrEnum):
+    INITIAL = "initial"
+    CONTINUATION = "continuation"
+
+
 @dataclass
 class AgentProfile:
     name: str
@@ -80,7 +85,9 @@ class AgentProfile:
     max_turns: int = DEFAULT_MAX_TURNS
     can_run_concurrently: bool = True
     include_user_profile: bool = False
-    planner_instruction: str = DEFAULT_PLANNER_PROMPT_INSTRUCTION
+    base_instruction: str = DEFAULT_PLANNER_PROMPT_INSTRUCTION
+    planner_instruction: str = ""
+    state_instructions: dict[PromptState | str, str] = field(default_factory=dict)
     synthesis_instruction: str = DEFAULT_SYNTHESIS_INSTRUCTION
     delegation_args_schema: type[BaseModel] = AgentDelegationArgs
 
@@ -122,6 +129,19 @@ class AgentProfile:
     @property
     def tool_names(self) -> set[str]:
         return set(self.tools_by_name.keys())
+
+    def planner_instruction_for(self, state: PromptState | str) -> str:
+        resolved_state = PromptState(state)
+        state_instruction = self.state_instructions.get(resolved_state)
+        if state_instruction is None:
+            state_instruction = self.state_instructions.get(resolved_state.value)
+        if state_instruction is None:
+            state_instruction = self.planner_instruction
+        return "\n\n".join(
+            part.strip()
+            for part in (self.base_instruction, state_instruction)
+            if part and part.strip()
+        )
 
     @property
     def uses_checkpoints(self) -> bool:

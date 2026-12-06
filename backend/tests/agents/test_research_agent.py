@@ -64,7 +64,7 @@ def test_research_uses_strategy_memory_instructions() -> None:
 
     assert "{checkpoint_path}" not in template
     assert "At the start of every reasoning cycle" not in template
-    assert "add_checkpoint" in normalized_template
+    assert "add_checkpoint" not in normalized_template
     assert "source_tool_call_ids" not in normalized_template
     assert "discard_tool_call_ids" not in normalized_template
     assert "must not be passed in `source_tool_call_ids`" not in normalized_template
@@ -76,7 +76,7 @@ def test_research_delegation_guidance_is_optional_and_profile_driven(agent_state
 
     prompt, _ = build_planner_prompt(state)
 
-    assert prompt.instruction == RESEARCH_PROFILE.planner_instruction
+    assert prompt.instruction == RESEARCH_PROFILE.planner_instruction_for("initial")
     assert "Delegate independent research questions when useful." in prompt.instruction
     assert "avoid duplicating completed work" in prompt.instruction
     assert "parallel" not in prompt.instruction

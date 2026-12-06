@@ -6,7 +6,6 @@ from agent_runtime.models.agent_profile import (
     AgentName,
 )
 from agents.research.prompts import build_research_rules
-from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from capabilities.registry.tools import CHECKPOINT_TOOLS, MEMORY_TOOLS, WORKSPACE_TOOLS
 from capabilities.registry.constants import (
     TOOL_CATEGORY_WEB_SEARCH,
@@ -57,7 +56,6 @@ def build_research_profile() -> AgentProfile:
         execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
         delegatable=True,
         planner_instruction=(
-            f"{CHECKPOINT_LIFECYCLE_RULE}\n\n"
             "Plan and execute a rigorous research workflow for the provided topic. "
             "Delegate independent research questions when useful. Give each delegate a focused task, "
             "reconcile its findings, and avoid duplicating completed work. "

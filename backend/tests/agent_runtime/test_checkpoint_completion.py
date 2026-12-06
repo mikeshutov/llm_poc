@@ -23,7 +23,6 @@ from agents.coding.profile import CODING_PROFILE
 from agents.delegate.profile import DELEGATE_PROFILE
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
 from agents.research.profile import RESEARCH_PROFILE
-from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from capabilities.registry.tools import CHECKPOINT_TOOLS
 from retrieval.evidence import ToolResult
 
@@ -34,7 +33,7 @@ from retrieval.evidence import ToolResult
 def test_iterative_profiles_explicitly_enable_checkpoints(profile):
     assert profile.uses_checkpoints
     assert "add_checkpoint" in profile.tool_names
-    assert profile.planner_instruction.count(CHECKPOINT_LIFECYCLE_RULE) == 1
+    assert "task_completed=true" not in profile.planner_instruction
 
 
 @pytest.mark.parametrize("strategy", [AgentExecutionStrategy.REACT, AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR])

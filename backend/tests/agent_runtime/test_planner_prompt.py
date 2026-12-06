@@ -19,6 +19,7 @@ from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.models.plan import Plan
 from agent_runtime.planning.prompts.planner_prompt import build_planner_prompt
+from agent_runtime.models.agent_profile import PromptState
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
 from personalization.profile.models import UserProfile
 from tests.fixtures.evidence import selected_evidence
@@ -151,7 +152,7 @@ def test_delegate_leaf_prompt_keeps_the_assigned_scope(agent_state_factory) -> N
 
     assert not DELEGATE_PROFILE.can_delegate_agents
     assert "Stay within its scope" in prompt.build()
-    assert "Record meaningful progress and reviewed evidence with add_checkpoint" in prompt.build()
+    assert "Record meaningful progress and reviewed evidence with add_checkpoint" not in prompt.build()
 
 
 @pytest.mark.parametrize("profile", [RESEARCH_PROFILE, DELEGATE_PROFILE])
@@ -170,7 +171,35 @@ def test_planner_uses_profile_instructions_without_agent_name_overrides(
 
     prompt, _ = build_planner_prompt(state)
 
-    assert prompt.instruction == profile.planner_instruction
+    assert prompt.instruction == profile.planner_instruction_for(PromptState.INITIAL)
+
+
+def test_planner_prompt_switches_state_instruction_and_keeps_base(
+    agent_profile_factory, agent_state_factory, plan_factory,
+):
+    profile = agent_profile_factory(
+        base_instruction="Always preserve the task objective.",
+        planner_instruction="Start by making an initial plan.",
+        state_instructions={
+            PromptState.CONTINUATION: "Review the latest results and continue only where needed.",
+        },
+    )
+    state = agent_state_factory(profile=profile)
+
+    initial_prompt, _ = build_planner_prompt(state)
+    assert initial_prompt.instruction == (
+        "Always preserve the task objective.\n\nStart by making an initial plan."
+    )
+    assert state.prompt_state == PromptState.INITIAL
+    assert state.iteration == 0
+
+    state.begin_plan(plan_factory(steps=[]))
+    continuation_prompt, _ = build_planner_prompt(state)
+    assert continuation_prompt.instruction == (
+        "Always preserve the task objective.\n\nReview the latest results and continue only where needed."
+    )
+    assert state.prompt_state == PromptState.CONTINUATION
+    assert state.iteration == 1
 
 
 def test_delegate_prompt_does_not_include_redundant_decision_contract(agent_state_factory) -> None:
@@ -202,7 +231,7 @@ def test_react_subagent_prompt_excludes_user_profile(agent_state_factory) -> Non
     assert "Should not be sent" not in prompt.build()
 
 
-def test_delegate_prompt_keeps_only_brief_checkpoint_lifecycle_guidance(agent_state_factory) -> None:
+def test_delegate_prompt_uses_tool_description_for_checkpoint_lifecycle_guidance(agent_state_factory) -> None:
     from agents.delegate.profile import DELEGATE_PROFILE
 
     state = agent_state_factory(task="Research one subquestion", llm=object(), profile=DELEGATE_PROFILE)
@@ -210,10 +239,9 @@ def test_delegate_prompt_keeps_only_brief_checkpoint_lifecycle_guidance(agent_st
     prompt, _ = build_planner_prompt(state)
     planner_text = prompt.instruction
 
-    assert "add_checkpoint" in planner_text
-    assert "Record meaningful progress and reviewed evidence" in planner_text
+    assert "Record meaningful progress and reviewed evidence" not in planner_text
     assert "previously viewed compactable exchanges" not in planner_text
-    assert "task_completed=true" in planner_text
+    assert "task_completed=true" not in planner_text
     assert "must not be passed" not in planner_text
     assert "Pass the evidence IDs summarized" not in planner_text
 

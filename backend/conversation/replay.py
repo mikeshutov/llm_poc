@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from common.config import SUMMARY_BATCH_SIZE, SUMMARY_TRIGGER_SIZE
 from conversation.constants import SOURCE_REPLAY
 from conversation.models.conversation import ConversationMetadata
 from conversation.models.messages import ConversationMessageKind
 from conversation.models.roundtrips import ConversationRoundtripStatus
 from conversation.models.replay import PopulatedReplayConversation, PreparedReplayConversation
 from conversation.repository.repo_factory import get_conversation_repo
-from conversation.summary_service import rebuild_conversation_summaries
 
 
 def _resolve_replay_source(
@@ -129,12 +127,10 @@ def execute_replay(
         roundtrip_id_map[historical_roundtrip.id] = copied_roundtrip.id
         copied_source_indices.add(historical_roundtrip.message_index)
 
-    rebuild_conversation_summaries(
-        str(parsed_conversation_id),
-        summary_batch_size=SUMMARY_BATCH_SIZE,
-        summary_trigger_size=SUMMARY_TRIGGER_SIZE,
-    )
-
+    # Summary generation is an optional LLM operation. Replay must still be
+    # available when that service is unconfigured or temporarily unavailable;
+    # the copied roundtrips provide the complete bounded history for the next
+    # turn and summaries can be generated later by a normal conversation flow.
     return PopulatedReplayConversation(
         conversation_id=str(parsed_conversation_id),
         user_prompt=prepared_replay.user_prompt,

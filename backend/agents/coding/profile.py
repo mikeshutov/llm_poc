@@ -31,7 +31,6 @@ from capabilities.registry.constants import (
 )
 from capabilities.registry.tools import MEMORY_TOOLS
 from capabilities.registry.tools import CHECKPOINT_TOOLS, WORKSPACE_TOOLS
-from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from agents.coding.prompts import build_coding_prompt
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -79,7 +78,7 @@ def build_coding_profile() -> AgentProfile:
         can_delegate_agents=True,
         default_available_agent_names={AgentName.DELEGATE},
         delegatable=True,
-        planner_instruction=f"{CHECKPOINT_LIFECYCLE_RULE}\n\n{build_coding_prompt()}",
+        planner_instruction=build_coding_prompt(),
         delegation_args_schema=AgentDelegationArgs,
     )
 

@@ -13,7 +13,6 @@ from agent_runtime.models.main_state import MainState
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisResultBlock
 from agent_runtime.context import bind_agent_context
-from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from agents.main.agent import MainReasonerStrategy
 from capabilities.adapters.math import calculate
 from capabilities.adapters.profile import (
@@ -82,7 +81,7 @@ TOP_LEVEL_PROFILE = AgentProfile(
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
     static_tools=[CAPABILITY_DISCOVERY_TOOL, USER_MANAGEMENT_TOOL, calculate, *CHECKPOINT_TOOLS],
     include_user_profile=True,
-    planner_instruction=CHECKPOINT_LIFECYCLE_RULE,
+    planner_instruction="Use the available tools to complete the user's request.",
 )
 TOP_LEVEL_STRATEGY = MainReasonerStrategy()
 

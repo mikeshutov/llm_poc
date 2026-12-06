@@ -159,7 +159,7 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
     delegation_tools = available_agent_tools(state)
     delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
     prompt = AgentPrompt(
-        instruction=state.agent_profile.planner_instruction,
+        instruction=state.agent_profile.planner_instruction_for(state.prompt_state),
         user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,

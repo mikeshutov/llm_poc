@@ -32,7 +32,6 @@ from capabilities.registry.tools import (
     WORKSPACE_TOOLS,
     CHECKPOINT_TOOLS,
 )
-from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
 
@@ -76,7 +75,6 @@ def build_document_writing_profile() -> AgentProfile:
         execution_strategy=AgentExecutionStrategy.REACT,
         delegatable=True,
         planner_instruction=(
-            f"{CHECKPOINT_LIFECYCLE_RULE}\n\n"
             "Manage the user's explicit document-writing request using the available "
             "workspace and managed-file tools. Do not answer the user directly.\n\n"
             f"{build_document_writing_rules()}"
