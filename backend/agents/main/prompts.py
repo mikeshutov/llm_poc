@@ -8,7 +8,7 @@ def build_reasoner_prompt(state: AgentState):
     return build_decision_prompt(
         state,
         instruction=(
-            f"{state.agent_profile.planner_instruction}\n\n"
+            f"{state.agent_profile.planner_instruction_for(state.prompt_state)}\n\n"
             "You are the main request reasoner. Use available tools or agents to gather the "
             "information needed to answer the user's task. If more work is needed, emit tool "
             "calls. When finished, return the final "

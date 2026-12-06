@@ -14,7 +14,7 @@ from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgre
 
 from llm.chat_models import build_chat_model, resolve_stage_model_selection
 from llm.conversation_model_config import ConversationModelConfig, PLANNER_STAGE
-from agent_runtime.models.agent_profile import AgentProfile
+from agent_runtime.models.agent_profile import AgentProfile, PromptState
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.plan import Plan
 from agent_runtime.models.synthesized_result import SynthesisResult
@@ -130,6 +130,11 @@ class AgentState:
     @property
     def max_turns(self) -> int:
         return self.agent_profile.max_turns
+
+    @property
+    def prompt_state(self) -> PromptState:
+        """The state-specific prompt to use for the next reasoning pass."""
+        return PromptState.CONTINUATION if self.node_states.planner.plan_count > 0 else PromptState.INITIAL
 
     @property
     def agent_name(self) -> str:

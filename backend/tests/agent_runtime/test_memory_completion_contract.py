@@ -23,7 +23,6 @@ from agents.research.profile import RESEARCH_PROFILE
 from agents.delegate.profile import DELEGATE_PROFILE
 from agents.coding.profile import CODING_PROFILE
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
-from agent_runtime.planning.prompts.planner_rules import CHECKPOINT_LIFECYCLE_RULE
 from capabilities.registry.constants import TOOL_CATEGORY_MATH
 from capabilities.registry.global_registry import call_tool
 from personalization.profile.models import UserProfile, UserAttributesSection
@@ -34,11 +33,11 @@ from tests.fixtures.evidence import selected_evidence
 @pytest.mark.parametrize("profile", [
     TOP_LEVEL_PROFILE, RESEARCH_PROFILE, DELEGATE_PROFILE, CODING_PROFILE, DOCUMENT_WRITING_PROFILE,
 ], ids=lambda profile: profile.name)
-def test_checkpoint_lifecycle_is_shared_once_without_old_memory_contract(agent_state_factory, profile):
+def test_checkpoint_lifecycle_is_provided_by_the_tool_without_global_prompt_copy(agent_state_factory, profile):
     state = agent_state_factory(profile=profile)
     prompt, _ = build_reasoner_prompt(state) if profile is TOP_LEVEL_PROFILE else build_planner_prompt(state)
-    assert prompt.instruction.count(CHECKPOINT_LIFECYCLE_RULE) == 1
-    assert prompt.instruction.count("task_completed=true") == 1
+    assert "Record meaningful progress and reviewed evidence with add_checkpoint" not in prompt.instruction
+    assert "task_completed=true" not in prompt.instruction
     for obsolete in ("update_memory_state", "evidence_assessments", "At the start of every reasoning cycle"):
         assert obsolete not in prompt.instruction
 

@@ -45,8 +45,9 @@ def build_subagent_decision_prompt(
         # Delegate output is represented by the runtime's tool result and
         # collected evidence; it does not need a second JSON response envelope.
         schema = ""
-    if state.agent_profile.planner_instruction:
-        instruction = f"{instruction}\n\nAgent-specific instruction:\n{state.agent_profile.planner_instruction}"
+    profile_instruction = state.agent_profile.planner_instruction_for(state.prompt_state)
+    if profile_instruction:
+        instruction = f"{instruction}\n\nAgent-specific instruction:\n{profile_instruction}"
     rules = [*REACT_DECISION_RULES]
     return build_decision_prompt(
         state,
