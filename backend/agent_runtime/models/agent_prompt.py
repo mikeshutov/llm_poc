@@ -12,7 +12,8 @@ import tiktoken
 from common.config import CHUNK_ENCODING, ROLE_ASSISTANT, ROLE_TOOL, ROLE_USER
 from common.data import bounded_json_value, is_meaningful_prompt_value, prune_empty_prompt_values
 from personalization.profile.models import UserProfile
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
+from conversation.models.messages import ConversationMessageKind
 from retrieval.evidence import EvidenceView
 from capabilities.discovery.models import AvailableTool
 from agent_runtime.evidence_refs import project_evidence_refs
@@ -252,14 +253,14 @@ class AgentPrompt:
         results_by_call = {
             message.parent_message_id: message
             for message in history
-            if message.kind == "tool_result" and message.parent_message_id is not None
+            if message.kind == ConversationMessageKind.TOOL_RESULT and message.parent_message_id is not None
         }
         messages: list[Any] = []
         if system_parts:
             messages.append(SystemMessage(content="\n\n".join(system_parts)))
 
         for message in history:
-            if message.kind == "tool_call":
+            if message.kind == ConversationMessageKind.TOOL_CALL:
                 result = results_by_call.get(message.id)
                 if result is None:
                     continue

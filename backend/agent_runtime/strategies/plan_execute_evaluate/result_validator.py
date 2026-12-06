@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from common.logging import record_node_log
-from rendering.debug import EXECUTION_RESULT_KIND
+from common.logging.diagnostics import EXECUTION_RESULT_KIND
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState

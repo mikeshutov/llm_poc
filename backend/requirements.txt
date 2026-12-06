@@ -1,5 +1,5 @@
-streamlit
 fastapi
+python-multipart
 uvicorn
 markdown-it-py
 python-dotenv

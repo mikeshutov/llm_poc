@@ -5,7 +5,7 @@ from uuid import UUID
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from conversation.models.conversation_models import ConversationMemory
+from conversation.models.memory import ConversationMemory
 from conversation.repository.repo_factory import get_conversation_repo
 from llm.clients.embeddings import embed_text
 from retrieval.evidence import EvidenceView, ToolResult

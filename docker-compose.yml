@@ -163,6 +163,8 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 4
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     stop_grace_period: 40s
     restart: unless-stopped
 

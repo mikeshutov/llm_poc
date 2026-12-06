@@ -5,6 +5,7 @@ from langchain_core.tools import tool
 from agent_runtime.context import current_agent_state
 from agent_runtime.models.agent_checkpoint import Checkpoint, AgentToolResult, RelevantEvidence
 from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
+from conversation.models.messages import ConversationMessageKind
 from retrieval.evidence import ToolResult
 
 
@@ -33,7 +34,7 @@ def add_checkpoint(
     results = state.gather_tool_results()
     available_ids = set(state.inputs.evidence_ids) | {item.id for item in state.checkpoints.relevant_evidence}
     for message in state.execution_context.conversation_context.messages:
-        if message.kind == "tool_result":
+        if message.kind == ConversationMessageKind.TOOL_RESULT:
             available_ids.update(
                 item["id"] for item in message.payload.get("evidence", [])
                 if isinstance(item, dict) and item.get("id")

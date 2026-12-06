@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
+FRONTEND = ROOT / "frontend"
 
 def stop_process(process: subprocess.Popen[object] | None) -> None:
     if process is None or process.poll() is not None:
@@ -34,19 +35,21 @@ def main() -> int:
         cwd=ROOT,
         env=environment,
     )
-    streamlit = None
+    frontend = None
     try:
         print(f"API server: {environment['API_SERVER_URL']}", flush=True)
-        streamlit = subprocess.Popen(
-            [sys.executable, "-m", "streamlit", "run", str(BACKEND / "main.py")],
-            cwd=ROOT,
+        npm_executable = "npm.cmd" if os.name == "nt" else "npm"
+        frontend = subprocess.Popen(
+            [npm_executable, "run", "dev"],
+            cwd=FRONTEND,
             env=environment,
         )
-        return streamlit.wait()
+        print("React frontend: http://localhost:5173", flush=True)
+        return frontend.wait()
     except KeyboardInterrupt:
         return 130
     finally:
-        stop_process(streamlit)
+        stop_process(frontend)
         stop_process(api_server)
 
 

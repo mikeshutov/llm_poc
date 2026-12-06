@@ -11,20 +11,16 @@ from psycopg.types.json import Jsonb
 
 from common.config import ROLE_ASSISTANT, ROLE_USER
 
-from conversation.models.conversation_models import (
-    Conversation,
-    ConversationMessage,
-    ConversationMetadata,
-    ConversationMemory,
+from conversation.models.conversation import Conversation, ConversationMetadata
+from conversation.models.llm import LlmCallRecord
+from conversation.models.logs import NodeLog
+from conversation.models.memory import ConversationMemory, RoundtripMemory
+from conversation.models.messages import ConversationMessage, ConversationMessageKind, ConversationMessageVisibility
+from conversation.models.roundtrips import (
     ConversationRoundtrip,
-    LlmCallRecord,
-    ConversationSummary,
-    ConversationMessageKind,
-    ConversationMessageVisibility,
     ConversationRoundtripStatus,
-    NodeLog,
+    ConversationSummary,
     RoundtripFeedback,
-    RoundtripMemory,
 )
 from common.data import bounded_json_value
 from db.connection import get_connection

@@ -13,7 +13,7 @@ At a high level, each turn can produce observable data in a few layers:
 Local BGE reranking is not recorded as an LLM call and therefore has no token usage or provider cost. Its `reranker_call` event records model name, candidate count, evidence lengths, latency, and failures.
 
 ## Agent Logs
-The Streamlit debug experience renders structured agent logs rather than raw text blobs.
+The API exposes structured agent logs rather than raw text blobs.
 
 Current log types include:
 1. `profile_load`
@@ -23,7 +23,7 @@ Current log types include:
 5. `tool_call`
 6. `synthesis`
 
-These logs are shaped into typed payloads in `backend/rendering/debug.py`, which keeps the UI consistent and makes the logs easier to scan as JSON.
+These logs are shaped into typed payloads in `backend/common/logging/diagnostics.py`, which keeps the API contract consistent and makes the logs easier to scan as JSON.
 
 The main reasoner log records complete planned `PlanStep` objects, including the target tool or agent, hypothesis, arguments, and metadata. Capability-discovery requests and returned capabilities are logged separately. Tool results are appended to the reasoner's LangChain history as `AIMessage` and `ToolMessage` entries for the next turn.
 
@@ -118,7 +118,7 @@ That supports:
 
 ## UI Surfaces
 Today the main observability surfaces are:
-1. debug log rendering in the Streamlit UI
+1. debug log rendering in the React UI
 2. turn-level usage, cost, and duration display
 3. sources rendering backed by hydrated evidence
 4. persisted roundtrip payloads and prompt rows for replay or inspection

@@ -1,4 +1,22 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8090").replace(/\/$/, "")
+// In development, use Vite's same-origin /api proxy to avoid browser CORS
+// failures. Deployments can provide an explicit API origin through env.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "")
+
+export function resolveApiResourceUrl(value: string | undefined | null): string | undefined {
+  if (!value) return undefined
+  const trimmed = value.trim()
+  if (!trimmed || /^(?:https?:|data:|blob:|mailto:|#)/i.test(trimmed)) return trimmed || undefined
+
+  if (trimmed.startsWith("/api/")) {
+    return `${API_BASE_URL}${trimmed}`
+  }
+
+  if (trimmed.startsWith("/app/static/files/")) {
+    return `${API_BASE_URL}/api/files/${trimmed.slice("/app/static/files/".length)}`
+  }
+
+  return trimmed
+}
 
 export class ApiError extends Error {
   constructor(

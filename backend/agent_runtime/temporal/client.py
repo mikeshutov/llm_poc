@@ -7,7 +7,7 @@ from agent_runtime.models.synthesized_result import SynthesisResultBlock
 from agent_runtime.temporal.constants import AGENT_REQUEST_WORKFLOW_ID_FORMAT
 from agent_runtime.temporal.models import AgentRequestInput, AgentRequestReference
 from agent_runtime.temporal.workflows.agent_request import AgentRequestWorkflow
-from conversation.models.conversation_models import ConversationRoundtrip
+from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
 from temporal.client import TemporalClient
 

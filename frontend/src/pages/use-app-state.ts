@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
 import { agentApi, authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
 import type { components } from "../api/generated"
 import type { Agent, Conversation, Evidence, Job, Message, ResultBlock, UserProfile } from "../types/domain"
@@ -42,7 +43,7 @@ function toMessage(message: components["schemas"]["Message"]): Message {
   return {
     id: message.message_id,
     roundtripId: message.roundtrip_id ?? undefined,
-    role: message.role === "user" ? "user" : "assistant",
+    role: message.role === MESSAGE_ROLE_USER ? MESSAGE_ROLE_USER : MESSAGE_ROLE_ASSISTANT,
     content: message.content,
     createdAt: message.created_at ?? new Date().toISOString(),
     metadata: usage
@@ -145,6 +146,54 @@ function toConversation(conversation: components["schemas"]["Conversation"], mes
   }
 }
 
+function mergeMessage(messages: Message[], message: Message): Message[] {
+  const existingIndex = messages.findIndex((item) => item.id === message.id)
+  if (existingIndex === -1) return [...messages, message]
+
+  return messages.map((item) => (item.id === message.id ? message : item))
+}
+
+function mergeMessages(messages: Message[], incoming: Message[]): Message[] {
+  return incoming.reduce(mergeMessage, messages)
+}
+
+type TurnSource = components["schemas"]["Source"]
+
+function toAssistantMessage(turn: components["schemas"]["Turn"], sources: TurnSource[] = []): Message | undefined {
+  if (!turn.answer) return undefined
+
+  return {
+    id: turn.turn_id,
+    role: MESSAGE_ROLE_ASSISTANT,
+    content: turn.answer,
+    createdAt: turn.completed_at ?? new Date().toISOString(),
+    roundtripId: turn.turn_id,
+    resultBlocks: toResultBlocks(turn.payload ?? {}, turn.result_blocks ?? []),
+    metadata: turn.usage
+      ? {
+          model: turn.model ?? undefined,
+          inputTokens: turn.usage.input_tokens,
+          cachedInputTokens: turn.usage.cached_input_tokens,
+          outputTokens: turn.usage.output_tokens,
+          totalTokens: turn.usage.total_tokens,
+          totalLatencyMs: turn.usage.total_latency_ms,
+          estimatedCost: turn.usage.computed_total_cost,
+        }
+      : turn.model || turn.duration_ms
+        ? {
+            model: turn.model ?? undefined,
+            totalLatencyMs: turn.duration_ms ?? undefined,
+          }
+        : undefined,
+    sources: sources.map((source) => ({
+      sourceId: source.source_id,
+      title: source.title ?? source.source_id,
+      url: source.url ?? undefined,
+      excerpt: source.excerpt ?? undefined,
+    })),
+  }
+}
+
 function toAgent(agent: components["schemas"]["Agent"]): Agent {
   return {
     id: agent.agent_id,
@@ -156,7 +205,7 @@ function toAgent(agent: components["schemas"]["Agent"]): Agent {
 
 async function waitForTurn(turnId: string) {
   let current = await turnApi.get(turnId)
-  for (let attempt = 0; attempt < 30 && (current.status === "queued" || current.status === "running"); attempt += 1) {
+  while (current.status === "queued" || current.status === "running") {
     await new Promise((resolve) => setTimeout(resolve, 500))
     current = await turnApi.get(turnId)
   }
@@ -249,7 +298,7 @@ export function useAppState() {
     setBusy(true)
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
-      role: "user",
+      role: MESSAGE_ROLE_USER,
       content: text,
       createdAt: new Date().toISOString(),
       attachments: file ? [{ name: file.name, type: file.type, status: "uploading" }] : undefined,
@@ -269,50 +318,37 @@ export function useAppState() {
         metadata: {},
       })
       const completedTurn = turn.answer ? turn : await waitForTurn(turn.turn_id)
-      if (completedTurn.answer) {
-        const sources = await turnApi.sources(completedTurn.turn_id)
-        setConversations((current) =>
-          current.map((conversation) =>
-            conversation.id === activeId
-              ? {
-                  ...conversation,
-                  messages: [
-                    ...conversation.messages,
-                    {
-                      id: completedTurn.turn_id,
-                      role: "assistant",
-                      content: completedTurn.answer ?? "",
-                      createdAt: completedTurn.completed_at ?? new Date().toISOString(),
-                      roundtripId: completedTurn.turn_id,
-                      resultBlocks: toResultBlocks(completedTurn.payload ?? {}, completedTurn.result_blocks ?? []),
-                      metadata: completedTurn.usage
-                        ? {
-                            model: completedTurn.model ?? undefined,
-                            inputTokens: completedTurn.usage.input_tokens,
-                            cachedInputTokens: completedTurn.usage.cached_input_tokens,
-                            outputTokens: completedTurn.usage.output_tokens,
-                            totalTokens: completedTurn.usage.total_tokens,
-                            totalLatencyMs: completedTurn.usage.total_latency_ms,
-                            estimatedCost: completedTurn.usage.computed_total_cost,
-                          }
-                        : completedTurn.model || completedTurn.duration_ms
-                          ? {
-                              model: completedTurn.model ?? undefined,
-                              totalLatencyMs: completedTurn.duration_ms ?? undefined,
-                            }
-                          : undefined,
-                      sources: sources.map((source) => ({
-                        sourceId: source.source_id,
-                        title: source.title ?? source.source_id,
-                        url: source.url ?? undefined,
-                        excerpt: source.excerpt ?? undefined,
-                      })),
-                    },
-                  ],
-                }
-              : conversation,
-          ),
-        )
+      if (completedTurn.status === "completed") {
+        const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
+        let assistantMessage = toAssistantMessage(completedTurn, sources)
+
+        if (!assistantMessage) {
+          const latestMessages = await conversationApi.messages(activeId)
+          assistantMessage = latestMessages.items
+            .map(toMessage)
+            .find((message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === completedTurn.turn_id)
+          if (assistantMessage && sources.length) {
+            assistantMessage = {
+              ...assistantMessage,
+              sources: sources.map((source) => ({
+                sourceId: source.source_id,
+                title: source.title ?? source.source_id,
+                url: source.url ?? undefined,
+                excerpt: source.excerpt ?? undefined,
+              })),
+            }
+          }
+        }
+
+        if (assistantMessage) {
+          setConversations((current) =>
+            current.map((conversation) =>
+              conversation.id === activeId
+                ? { ...conversation, messages: mergeMessage(conversation.messages, assistantMessage) }
+                : conversation,
+            ),
+          )
+        }
       } else if (completedTurn.status === "failed") {
         setConversations((current) =>
           current.map((conversation) =>
@@ -323,7 +359,7 @@ export function useAppState() {
                     ...conversation.messages,
                     {
                       id: `${completedTurn.turn_id}-error`,
-                      role: "assistant",
+                      role: MESSAGE_ROLE_ASSISTANT,
                       content: "The request could not be completed.",
                       createdAt: new Date().toISOString(),
                       roundtripId: completedTurn.turn_id,
@@ -343,22 +379,113 @@ export function useAppState() {
     if (busy) return
     setBusy(true)
     try {
-      const replayTurn = await turnApi.replay(turnId)
-      const replayConversation = await conversationApi.get(replayTurn.conversation_id)
-      const replayMessages = await conversationApi.messages(replayTurn.conversation_id)
-      const replay = toConversation(replayConversation, replayMessages.items.map(toMessage))
+      const replayResponse = await turnApi.replay(turnId)
+
+      // Keep the UI usable while an already-running API process still returns
+      // the legacy pending Turn response. The new contract returns ReplayState
+      // and follows this branch with a separate turn submission below.
+      if ("turn_id" in replayResponse) {
+        const legacyTurn = replayResponse
+        const replayConversation = await conversationApi.get(legacyTurn.conversation_id)
+        const replayMessages = await conversationApi.messages(legacyTurn.conversation_id)
+        const replay = toConversation(replayConversation, replayMessages.items.map(toMessage))
+        setConversations((current) => [replay, ...current.filter((conversation) => conversation.id !== replay.id)])
+        setActiveId(replay.id)
+
+        const completedTurn = legacyTurn.answer ? legacyTurn : await waitForTurn(legacyTurn.turn_id)
+        if (completedTurn.status === "completed") {
+          const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
+          const assistantMessage = toAssistantMessage(completedTurn, sources)
+          const latestMessages = await conversationApi.messages(replay.id).catch(() => undefined)
+          const completedMessages = assistantMessage ? [assistantMessage] : []
+          setConversations((current) =>
+            current.map((conversation) =>
+              conversation.id === replay.id
+                ? {
+                    ...conversation,
+                    messages: mergeMessages(conversation.messages, [
+                      ...completedMessages,
+                      ...(latestMessages?.items.map(toMessage) ?? []),
+                    ]),
+                  }
+                : conversation,
+            ),
+          )
+        }
+        return
+      }
+
+      const replayState = replayResponse
+      const replay = toConversation(replayState.conversation, replayState.messages?.map(toMessage) ?? [])
       setConversations((current) => [replay, ...current.filter((conversation) => conversation.id !== replay.id)])
       setActiveId(replay.id)
 
-      await waitForTurn(replayTurn.turn_id)
-      const completedMessages = await conversationApi.messages(replay.id)
+      const userMessage: Message = {
+        id: `pending-${Date.now()}`,
+        role: MESSAGE_ROLE_USER,
+        content: replayState.prompt,
+        createdAt: new Date().toISOString(),
+      }
       setConversations((current) =>
         current.map((conversation) =>
           conversation.id === replay.id
-            ? { ...replay, messages: completedMessages.items.map(toMessage) }
+            ? { ...conversation, messages: [...conversation.messages, userMessage] }
             : conversation,
         ),
       )
+
+      const replayTurn = await turnApi.create(replay.id, {
+        query: replayState.prompt,
+        asset_ids: [],
+        metadata: { replay_of: turnId },
+      })
+      const completedTurn = replayTurn.answer ? replayTurn : await waitForTurn(replayTurn.turn_id)
+
+      if (completedTurn.status === "completed") {
+        const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
+        let assistantMessage = toAssistantMessage(completedTurn, sources)
+
+        if (!assistantMessage) {
+          const latestMessages = await conversationApi.messages(replay.id)
+          assistantMessage = latestMessages.items
+            .map(toMessage)
+            .find((message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === completedTurn.turn_id)
+        }
+
+        if (assistantMessage) {
+          const latestMessages = await conversationApi.messages(replay.id).catch(() => undefined)
+          setConversations((current) =>
+            current.map((conversation) =>
+              conversation.id === replay.id
+                ? {
+                    ...conversation,
+                    messages: mergeMessages(
+                      mergeMessage(conversation.messages, assistantMessage),
+                      latestMessages?.items.map(toMessage) ?? [],
+                    ),
+                  }
+                : conversation,
+            ),
+          )
+        }
+      } else if (completedTurn.status === "failed") {
+        setConversations((current) =>
+          current.map((conversation) =>
+            conversation.id === replay.id
+              ? {
+                  ...conversation,
+                  messages: mergeMessage(conversation.messages, {
+                    id: `${completedTurn.turn_id}-error`,
+                    role: MESSAGE_ROLE_ASSISTANT,
+                    content: "The replay could not be completed.",
+                    createdAt: new Date().toISOString(),
+                    roundtripId: completedTurn.turn_id,
+                  }),
+                }
+              : conversation,
+          ),
+        )
+      }
     } finally {
       setBusy(false)
     }

@@ -1,12 +1,8 @@
 import json
 from uuid import UUID
 
-from conversation.models.conversation_models import (
-    ConversationMessage,
-    ConversationContext,
-    ConversationMessageKind,
-    ConversationMessageVisibility,
-)
+from conversation.models.context import ConversationContext
+from conversation.models.messages import ConversationMessage, ConversationMessageKind, ConversationMessageVisibility
 from common.config import UTF8_ENCODING
 from conversation.repository.repo_factory import get_conversation_repo
 from common.data import bounded_json_value
@@ -59,7 +55,6 @@ def _project_context_message(message: ConversationMessage) -> dict:
 
 
 def build_roundtrip_context(conversation_id: str, limit: int = 5) -> ConversationContext:
-    # Streamlit can reload this module independently from the model module.
     # Rebuild the Pydantic schema so ConversationContext accepts the current
     # ConversationMessage class rather than a class object from a prior reload.
     ConversationContext.model_rebuild(force=True)

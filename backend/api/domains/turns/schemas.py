@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from api.domains.conversations.schemas import Conversation, Message
+
 
 class TurnCreate(BaseModel):
     query: str = Field(min_length=1)
@@ -34,6 +36,12 @@ class Turn(BaseModel):
     usage: TurnUsageSummary | None = None
     created_at: str | None = None
     completed_at: str | None = None
+
+
+class ReplayState(BaseModel):
+    conversation: Conversation
+    messages: list[Message] = Field(default_factory=list)
+    prompt: str
 
 
 class Source(BaseModel):

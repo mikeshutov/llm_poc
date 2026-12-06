@@ -14,5 +14,7 @@ export const turnApi = {
   saveFeedback: (turnId: string, body: components["schemas"]["FeedbackCreate"]) =>
     apiRequest<components["schemas"]["Feedback"]>(`/api/v1/turns/${turnId}/feedback`, { method: "PUT", body }),
   replay: (turnId: string) =>
-    apiRequest<components["schemas"]["Turn"]>(`/api/v1/turns/${turnId}/replay`, { method: "POST" }),
+    apiRequest<components["schemas"]["ReplayState"] | components["schemas"]["Turn"]>(`/api/v1/turns/${turnId}/replay`, {
+      method: "POST",
+    }),
 }

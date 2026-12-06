@@ -1,7 +1,8 @@
 from llm.clients.llm_client import get_llm_client
 from conversation.prompts.title_prompt import SYSTEM_PROMPT
 from conversation.prompts.summary_prompt import build_prompt as build_summary_prompt
-from conversation.models.conversation_models import ConversationRoundtrip, ConversationSummaryResponse
+from conversation.models.roundtrips import ConversationRoundtrip
+from conversation.models.summaries import ConversationSummaryResponse
 from common.config import CONTENT_KEY, ROLE_ASSISTANT, ROLE_KEY, ROLE_USER
 from common.data import strip_code_fences
 from conversation.utils import flatten_conversation_entries

@@ -31,11 +31,11 @@ from retrieval.evidence_store import (
     filter_evidence_steps,
 )
 from agent_runtime.synthesis.synthesis import _build_result_blocks
-from assets.files.urls import STATIC_FILES_URL_PREFIX
+from assets.files.urls import LEGACY_MANAGED_FILES_PREFIX
 
 
 _GENERATED_FILE_LINK = re.compile(
-    rf"\]\(\s*(?:(?:sandbox:)?{re.escape(STATIC_FILES_URL_PREFIX)}|sandbox:/mnt/data/)"
+    rf"\]\(\s*(?:(?:sandbox:)?{re.escape(LEGACY_MANAGED_FILES_PREFIX)}|sandbox:/mnt/data/)"
     r"(?P<path>[^)\s]+)\s*\)",
     re.IGNORECASE,
 )

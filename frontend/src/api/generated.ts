@@ -365,7 +365,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a replay */
+        /** Prepare a replay */
         post: operations["replay_turn_api_v1_turns__turn_id__replay_post"];
         delete?: never;
         options?: never;
@@ -1001,6 +1001,15 @@ export interface components {
             created_at?: string | null;
             /** Completed At */
             completed_at?: string | null;
+        };
+        /** ReplayState */
+        ReplayState: {
+            /** Conversation */
+            conversation: components["schemas"]["Conversation"];
+            /** Messages */
+            messages?: components["schemas"]["Message"][];
+            /** Prompt */
+            prompt: string;
         };
         /** TurnCreate */
         TurnCreate: {
@@ -1879,12 +1888,12 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            202: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Turn"];
+                    "application/json": components["schemas"]["ReplayState"];
                 };
             };
             /** @description Validation Error */

@@ -11,7 +11,7 @@ from agent_runtime.models.main_state import MainState
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
 from conversation.context_builder import build_roundtrip_context
-from conversation.models.conversation_models import ConversationRoundtrip
+from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
 from agents.main.request import initialize_request_agent_state
 

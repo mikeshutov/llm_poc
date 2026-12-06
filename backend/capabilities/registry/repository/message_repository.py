@@ -13,7 +13,7 @@ from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.models.plan import Plan, PlanStep
 from capabilities.registry.repository.models import ToolCall
-from conversation.models.conversation_models import ConversationMessage
+from conversation.models.messages import ConversationMessage, ConversationMessageKind, ConversationMessageVisibility
 
 
 def _optional_uuid(value: Any) -> UUID | None:
@@ -59,7 +59,8 @@ class MessageToolRepository:
         request_hash = build_signature({"tool_name": step.tool, "input": sanitized_input})
         message_metadata = {"tool_name": step.tool}
         request_message = self._repo.append_message(
-            roundtrip_id, kind="tool_call", role=ROLE_ASSISTANT, visibility="internal",
+            roundtrip_id, kind=ConversationMessageKind.TOOL_CALL, role=ROLE_ASSISTANT,
+            visibility=ConversationMessageVisibility.INTERNAL,
             content=f"{step.tool}: {step.hypothesis or step.plan}".strip(),
             payload={
                 "tool_name": step.tool, "input_payload": sanitized_input,
@@ -75,7 +76,8 @@ class MessageToolRepository:
             subagent_name=subagent_name,
         )
         result_message = self._repo.append_message(
-            roundtrip_id, kind="tool_result", role=ROLE_TOOL, visibility="internal",
+            roundtrip_id, kind=ConversationMessageKind.TOOL_RESULT, role=ROLE_TOOL,
+            visibility=ConversationMessageVisibility.INTERNAL,
             # The result is represented by the structured evidence payload;
             # repeating the call hypothesis in content duplicates the tool
             # call when the message stream is converted for the LLM.
@@ -106,10 +108,10 @@ class MessageToolRepository:
                 """
                 UPDATE conversation_message
                 SET visible_evidence_ids = %s
-                WHERE id = ANY(%s) AND kind = 'tool_result'
+                WHERE id = ANY(%s) AND kind = %s
                   AND visible_evidence_ids IS NULL
                 """,
-                (evidence_ids, tool_result_ids),
+                (evidence_ids, tool_result_ids, ConversationMessageKind.TOOL_RESULT.value),
             )
 
     def _tool_messages_for_ids(self, message_ids: list[UUID]):
@@ -117,8 +119,8 @@ class MessageToolRepository:
             return []
         with self._repo._conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM conversation_message WHERE id = ANY(%s) AND kind = 'tool_result'",
-                (message_ids,),
+                "SELECT * FROM conversation_message WHERE id = ANY(%s) AND kind = %s",
+                (message_ids, ConversationMessageKind.TOOL_RESULT.value),
             )
             messages = [ConversationMessage(**row) for row in cur.fetchall()]
         by_id = {message.id: message for message in messages}

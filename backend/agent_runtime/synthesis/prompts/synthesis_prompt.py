@@ -1,4 +1,4 @@
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from agent_runtime.models.agent_profile import DEFAULT_SYNTHESIS_INSTRUCTION
 from agent_runtime.models.agent_prompt import AgentPrompt, EvidenceStep, PromptSectionKeys
 from agent_runtime.models.agent_state import AgentState

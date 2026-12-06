@@ -27,7 +27,6 @@ from llm.conversation_model_config import (
 )
 from llm.model_config_resolver import resolve_conversation_model_config
 from personalization.profile.models import UserProfile
-from rendering.sidebar import build_model_config_rows
 from agents.main.request import TOP_LEVEL_PROFILE
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from common.config import ANONYMOUS_OWNER
@@ -475,50 +474,3 @@ def test_run_request_orchestrator_passes_geometadata_to_user_profile_builder(req
     harness = request_service_factory()
     run_request_orchestrator_for_query(str(harness.repository.conversation_id), 'hello world', user_id=ANONYMOUS_OWNER)
     assert harness.build_profile.call_args.kwargs['geometadata'] is None
-
-
-def test_build_model_config_rows_exposes_effective_models_overrides_and_pricing() -> None:
-    conversation_id = uuid4()
-    evaluator_override = ConversationModelConfigEntry(
-        conversation_id=conversation_id,
-        agent=SHARED_MODEL_SCOPE,
-        stage=EVALUATOR_STAGE,
-        provider=OPENAI_PROVIDER,
-        model='gpt-5.6-luna',
-    )
-    resolved = resolve_conversation_model_config([evaluator_override])
-
-    rows = build_model_config_rows(resolved, [evaluator_override])
-    evaluator_row = next(row for row in rows if row['agent'] == SHARED_MODEL_SCOPE and row['stage'] == EVALUATOR_STAGE)
-
-    assert evaluator_row['effective_model'] == 'gpt-5.6-luna'
-    assert evaluator_row['override_model'] == 'gpt-5.6-luna'
-    assert evaluator_row['override_provider'] == OPENAI_PROVIDER
-    assert evaluator_row['input_price'] == '$0.2 per 1M'
-    assert evaluator_row['output_price'] == '$1.2 per 1M'
-    assert evaluator_row['effective_provider'] == 'OpenAI'
-    assert OPENAI_PROVIDER in evaluator_row['provider_options']
-
-
-def test_build_model_config_rows_reset_to_default_restores_model_and_pricing() -> None:
-    resolved = ConversationModelConfig.build_default()
-
-    rows = build_model_config_rows(resolved, [])
-    planner_row = next(row for row in rows if row['agent'] == MAIN_AGENT_MODEL_SCOPE and row['stage'] == PLANNER_STAGE)
-
-    assert planner_row['effective_model'] == 'gpt-5.6-luna'
-    assert planner_row['override_model'] is None
-    assert planner_row['input_price'] == '$0.2 per 1M'
-    assert planner_row['output_price'] == '$1.2 per 1M'
-
-
-def test_build_model_config_rows_exposes_provider_filtered_options() -> None:
-    rows = build_model_config_rows(ConversationModelConfig.build_default(), [])
-    synthesis_row = next(
-        row
-        for row in rows
-        if row['agent'] == MAIN_AGENT_MODEL_SCOPE and row['stage'] == SYNTHESIS_STAGE
-    )
-
-    assert synthesis_row['effective_provider'] == 'OpenAI'
-    assert synthesis_row['effective_model_option'] in synthesis_row['provider_options'][OPENAI_PROVIDER]
