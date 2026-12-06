@@ -191,6 +191,7 @@ def test_planner_prompt_switches_state_instruction_and_keeps_base(
         "Always preserve the task objective.\n\nStart by making an initial plan."
     )
     assert state.prompt_state == PromptState.INITIAL
+    assert state.iteration == 0
 
     state.begin_plan(plan_factory(steps=[]))
     continuation_prompt, _ = build_planner_prompt(state)
@@ -198,6 +199,7 @@ def test_planner_prompt_switches_state_instruction_and_keeps_base(
         "Always preserve the task objective.\n\nReview the latest results and continue only where needed."
     )
     assert state.prompt_state == PromptState.CONTINUATION
+    assert state.iteration == 1
 
 
 def test_delegate_prompt_does_not_include_redundant_decision_contract(agent_state_factory) -> None:

@@ -132,9 +132,14 @@ class AgentState:
         return self.agent_profile.max_turns
 
     @property
+    def iteration(self) -> int:
+        """The zero-based reasoning iteration for the next prompt."""
+        return self.node_states.planner.plan_count
+
+    @property
     def prompt_state(self) -> PromptState:
         """The state-specific prompt to use for the next reasoning pass."""
-        return PromptState.CONTINUATION if self.node_states.planner.plan_count > 0 else PromptState.INITIAL
+        return PromptState.CONTINUATION if self.iteration > 0 else PromptState.INITIAL
 
     @property
     def agent_name(self) -> str:
