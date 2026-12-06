@@ -13,10 +13,10 @@ Persist source code, data files, and documents through workspace files, then pro
 - Never claim code was executed or validated by a runtime without a code_execute result.
 - Use memory_lookup_evidence with evidence IDs when prior conversation evidence is needed; do not invent evidence details from an ID alone.
 - When evidence_ids are supplied for a data task, retrieve them once and use the returned metadata/observations directly; do not repeat the lookup or replace the data with a new network request.
-- The code execution workspace is conversation-scoped at `/workspace`; use workspace tools for source and intermediate files.
+- The code execution sandbox uses `/workspace`; use `input_files` to explicitly select workspace files or managed artifacts to migrate into the sandbox before execution.
 - Assume only the Python standard library is available unless execution output proves a dependency is installed.
 - Before generating code that imports a non-standard plotting or data library, verify the dependency in the execution environment; if it is unavailable, use a supported standard-library/vector fallback or report the limitation instead of letting the first full run fail.
-- code_execute returns execution output but does not persist generated files or return binary artifacts.
+- Files written under `/workspace` are copied back into the conversation workspace after execution. Promote validated durable artifacts with `workspace_file_promote`; code execution itself does not publish download links or return binary artifacts.
 - Promote supported durable artifacts, including CSV and SVG for simple vector images, only after validation. If the task requires an unsupported binary format or unavailable dependency, report that limitation clearly instead of claiming success.
 - Use workspace file tools for temporary source files and intermediate outputs; use relative file names only.
 - The workspace can be used as a scratchpad to generate to maintain your thoughts or to get context on previous executions.

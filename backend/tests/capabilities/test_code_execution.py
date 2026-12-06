@@ -1,6 +1,13 @@
+import io
+import tarfile
 from types import SimpleNamespace
 
-from capabilities.adapters.code.execution import _run_python_in_docker
+from capabilities.adapters.code.execution import (
+    CodeExecuteArgs,
+    CodeInputFile,
+    _copy_workspace_into_container,
+    _run_python_in_docker,
+)
 from common.config import UTF8_ENCODING
 
 
@@ -31,3 +38,34 @@ def test_code_execution_uses_restricted_docker_invocation(monkeypatch) -> None:
     assert captured["kwargs"][exec_index]["check"] is False
     assert captured["kwargs"][exec_index]["encoding"] == UTF8_ENCODING
     assert captured["kwargs"][exec_index]["errors"] == "replace"
+
+
+def test_selected_workspace_files_are_archived_for_sandbox_input(tmp_path, monkeypatch) -> None:
+    source = tmp_path / "data.csv"
+    source.write_bytes(b"value\n4\n")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return SimpleNamespace(stdout=b"", stderr=b"", returncode=0)
+
+    monkeypatch.setattr("capabilities.adapters.code.execution.subprocess.run", fake_run)
+
+    assert _copy_workspace_into_container("sandbox", [(source, "data.csv")]) == ""
+    assert captured["command"] == [
+        "docker", "exec", "--interactive", "sandbox", "tar", "-C", "/workspace", "-xf", "-"
+    ]
+    with tarfile.open(fileobj=io.BytesIO(captured["kwargs"]["input"]), mode="r:") as archive:
+        assert archive.getnames() == ["data.csv"]
+        assert archive.extractfile("data.csv").read() == b"value\n4\n"
+
+
+def test_code_execute_args_expose_explicit_input_file_selection() -> None:
+    args = CodeExecuteArgs(
+        code="print(1)",
+        input_files=[CodeInputFile(name="data.csv", type="workspace")],
+    )
+
+    assert args.input_files[0].name == "data.csv"
+    assert args.input_files[0].type == "workspace"

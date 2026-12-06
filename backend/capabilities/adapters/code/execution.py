@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from agent_runtime.context import current_agent_state
 from assets.files.storage import conversation_workspace_path
+from assets.repository.asset_repository import AssetRepository
 from common.config import ANONYMOUS_OWNER, UTF8_ENCODING
 from capabilities.registry.constants import (
     TOOL_NAME_CODE_EXECUTE,
@@ -28,6 +29,13 @@ MAX_TIMEOUT_SECONDS = 60
 MAX_OUTPUT_LENGTH = 20_000
 
 
+class CodeInputFile(BaseModel):
+    name: str = Field(..., min_length=1, description="The workspace or managed artifact file name.")
+    type: Literal["workspace", "artifact"] = Field(
+        ..., description="Whether to resolve the file from the conversation workspace or managed artifacts."
+    )
+
+
 class CodeExecuteArgs(BaseModel):
     code: str = Field(
         ...,
@@ -40,6 +48,14 @@ class CodeExecuteArgs(BaseModel):
         ge=1,
         le=MAX_TIMEOUT_SECONDS,
         description="Maximum execution time in seconds.",
+    )
+    input_files: list[CodeInputFile] = Field(
+        default_factory=list,
+        max_length=50,
+        description=(
+            "Optional files to copy into /workspace before execution. "
+            "Specify each file by its name and type (workspace or artifact); the system resolves storage."
+        ),
     )
 
 
@@ -90,6 +106,86 @@ def _copy_workspace_from_container(container_name: str, destination: Path) -> st
     return ""
 
 
+def _workspace_input_paths(
+    workspace: Path | None,
+    input_files: list[CodeInputFile],
+) -> tuple[list[tuple[Path, str]], str]:
+    if not input_files:
+        return [], ""
+    active_state = current_agent_state.get()
+    user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
+    root = workspace.resolve() if workspace is not None else None
+    artifact_files: dict[str, Path] | None = None
+    selected: list[tuple[Path, str]] = []
+    seen: set[str] = set()
+    for input_file in input_files:
+        file_name = input_file.name
+        source_kind = input_file.type
+        if not file_name or file_name != file_name.strip() or "\\" in file_name:
+            return [], f"Invalid input file name: '{file_name}'."
+        relative = Path(file_name)
+        if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+            return [], f"Input file must remain inside its source directory: '{file_name}'."
+        normalized = relative.as_posix()
+        seen_key = f"{source_kind}:{normalized}"
+        if seen_key in seen:
+            continue
+        if source_kind == "artifact":
+            if len(relative.parts) != 1:
+                return [], f"Artifact input must be a managed file name: '{file_name}'."
+            if artifact_files is None:
+                artifact_files = {
+                    file.name: Path(file.storage_path).resolve()
+                    for file in AssetRepository().list_files(user_id=user_id)
+                    if Path(file.storage_path).is_file()
+                }
+            source = artifact_files.get(relative.name)
+            destination_name = f"artifacts/{normalized}"
+            if source is None:
+                return [], f"Managed artifact does not exist: '{file_name}'."
+        else:
+            if root is None:
+                return [], "A conversation workspace is required for workspace input files."
+            source = (root / relative).resolve()
+            try:
+                source.relative_to(root)
+            except ValueError:
+                return [], f"Workspace input file must remain inside the workspace: '{file_name}'."
+            destination_name = normalized
+        if not source.is_file():
+            return [], f"Input file does not exist: '{file_name}'."
+        seen.add(seen_key)
+        selected.append((source, destination_name))
+    return selected, ""
+
+
+def _copy_workspace_into_container(
+    container_name: str,
+    selected_files: list[tuple[Path, str]],
+) -> str:
+    if not selected_files:
+        return ""
+
+    archive_buffer = io.BytesIO()
+    try:
+        with tarfile.open(fileobj=archive_buffer, mode="w:") as archive:
+            for source, relative_name in selected_files:
+                archive.add(source, arcname=relative_name, recursive=False)
+    except (OSError, tarfile.TarError) as exc:
+        return str(exc)
+
+    copied = subprocess.run(
+        ["docker", "exec", "--interactive", container_name, "tar", "-C", "/workspace", "-xf", "-"],
+        input=archive_buffer.getvalue(),
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if copied.returncode != 0:
+        return copied.stderr.decode(UTF8_ENCODING, errors="replace")
+    return ""
+
+
 def _conversation_workspace() -> Path | None:
     active_state = current_agent_state.get()
     active_user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
@@ -114,8 +210,12 @@ def _run_python_in_docker(
     code: str,
     timeout_seconds: int,
     workspace_path: Path | None = None,
+    input_files: list[CodeInputFile] | None = None,
 ) -> CodeExecutionResult:
     image = os.getenv("CODE_EXECUTION_DOCKER_IMAGE", DEFAULT_IMAGE).strip() or DEFAULT_IMAGE
+    selected_files, input_error = _workspace_input_paths(workspace_path, input_files or [])
+    if input_error:
+        return CodeExecutionResult(error=input_error)
     container_name = f"code-execution-{uuid4().hex}"
     with tempfile.TemporaryDirectory(prefix="code-execution-") as sandbox:
         sandbox_path = Path(sandbox)
@@ -166,6 +266,13 @@ def _run_python_in_docker(
                     error="Unable to start the code sandbox.",
                 )
 
+            input_error = _copy_workspace_into_container(container_name, selected_files)
+            if input_error:
+                return CodeExecutionResult(
+                    stderr=_truncate(input_error),
+                    error="Unable to prepare selected workspace files.",
+                )
+
             try:
                 completed = subprocess.run(
                     ["docker", "exec", "--interactive", container_name, "python", "-I", "-S", "-"],
@@ -212,12 +319,22 @@ def _run_python_in_docker(
     description=(
         "Execute Python code in an isolated Docker sandbox with no network access, "
         "resource limits, and a conversation-scoped workspace mounted at /workspace. "
+        "Use input_files to explicitly copy selected workspace files or managed artifacts into the sandbox. "
         "Files written under /workspace persist for the current conversation. Returns "
         "stdout, stderr, exit code, and timeout status."
     ),
 )
-def code_execute(code: str, timeout_seconds: int = 10) -> ToolResult:
-    result = _run_python_in_docker(code, timeout_seconds, _conversation_workspace())
+def code_execute(
+    code: str,
+    timeout_seconds: int = 10,
+    input_files: list[CodeInputFile] | None = None,
+) -> ToolResult:
+    result = _run_python_in_docker(
+        code,
+        timeout_seconds,
+        _conversation_workspace(),
+        input_files,
+    )
     summary = (
         result.error
         or f"Python sandbox exited with code {result.exit_code}."
@@ -237,6 +354,7 @@ def code_execute(code: str, timeout_seconds: int = 10) -> ToolResult:
 __all__ = [
     "CodeExecutionResult",
     "CodeExecuteArgs",
+    "CodeInputFile",
     "code_execute",
 ]
 
