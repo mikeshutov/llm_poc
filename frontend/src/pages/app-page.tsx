@@ -45,7 +45,11 @@ export function AppPage() {
           conversation={state.activeConversation}
           busy={state.busy}
           onSend={state.sendMessage}
-          modelLabel={state.activeConversation.model ?? "System default"}
+          modelLabel={
+            state.activeConversation.modelProvider && state.activeConversation.model
+              ? `${state.activeConversation.modelProvider}/${state.activeConversation.model}`
+              : (state.activeConversation.model ?? "System default")
+          }
           onOpenModelConfig={() => {
             state.setModelConversationId(state.activeConversation.id)
             state.setDialog("model")

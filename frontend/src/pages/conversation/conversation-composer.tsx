@@ -109,17 +109,26 @@ export function ConversationComposer({
           <Button aria-label="Attach file" size="icon" variant="ghost" onClick={() => inputRef.current?.click()}>
             <Paperclip size={16} />
           </Button>
+        </div>
+        <div className="flex items-center gap-1">
           {onOpenModelConfig && (
-            <Button aria-label="Change conversation model" size="sm" variant="ghost" onClick={onOpenModelConfig}>
+            <Button
+              aria-label="Change conversation model"
+              title={`Model: ${modelLabel ?? "Unknown"}`}
+              size="sm"
+              variant="ghost"
+              className="rounded-full border border-marble-border bg-marble-raised px-3 text-marble-text hover:bg-marble-surface hover:text-marble-text"
+              onClick={onOpenModelConfig}
+            >
               <Settings2 size={14} />
-              <span className="ml-1 max-w-32 truncate">{modelLabel ?? "Model"}</span>
+              <span className="ml-1 max-w-40 truncate">{modelLabel ?? "Model"}</span>
             </Button>
           )}
+          <Button disabled={!(value ?? text).trim() || disabled} size="sm" onClick={submit}>
+            Send
+            <Send size={14} />
+          </Button>
         </div>
-        <Button disabled={!(value ?? text).trim() || disabled} size="sm" onClick={submit}>
-          Send
-          <Send size={14} />
-        </Button>
       </div>
     </div>
   )

@@ -7,6 +7,10 @@ export function resolveApiResourceUrl(value: string | undefined | null): string 
   const trimmed = value.trim()
   if (!trimmed || /^(?:https?:|data:|blob:|mailto:|#)/i.test(trimmed)) return trimmed || undefined
 
+  if (trimmed.startsWith("sandbox:")) {
+    return resolveApiResourceUrl(trimmed.slice("sandbox:".length))
+  }
+
   if (trimmed.startsWith("/api/")) {
     return `${API_BASE_URL}${trimmed}`
   }

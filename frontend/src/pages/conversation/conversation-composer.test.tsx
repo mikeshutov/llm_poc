@@ -18,6 +18,22 @@ describe("ConversationComposer", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled()
   })
 
+  it("shows the current model next to send and opens model settings", async () => {
+    const user = setupUser()
+    const onOpenModelConfig = vi.fn()
+    render(
+      <ConversationComposer
+        modelLabel="openai/gpt-5.6-luna"
+        onOpenModelConfig={onOpenModelConfig}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTitle("Model: openai/gpt-5.6-luna")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /change conversation model/i }))
+    expect(onOpenModelConfig).toHaveBeenCalledOnce()
+  })
+
   it("accepts a dropped file", async () => {
     const user = setupUser()
     const onSubmit = vi.fn()

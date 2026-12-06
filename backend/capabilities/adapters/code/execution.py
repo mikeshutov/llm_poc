@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import io
 import os
 import subprocess
+import tarfile
 import tempfile
 from pathlib import Path
 from typing import Literal
+from uuid import uuid4
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
@@ -58,9 +61,33 @@ def _truncate(value: str | bytes) -> str:
     return value[:MAX_OUTPUT_LENGTH] + "\n[output truncated]"
 
 
-def _docker_workspace_path(path: Path) -> str:
-    # Docker Desktop accepts forward-slash bind paths on Windows.
-    return str(path.resolve()).replace("\\", "/")
+def _copy_workspace_from_container(container_name: str, destination: Path) -> str:
+    archived = subprocess.run(
+        ["docker", "exec", container_name, "tar", "-C", "/workspace", "-cf", "-", "."],
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if archived.returncode != 0:
+        return archived.stderr.decode(UTF8_ENCODING, errors="replace")
+
+    destination.mkdir(parents=True, exist_ok=True)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(archived.stdout), mode="r:") as archive:
+            for member in archive.getmembers():
+                if not member.isfile():
+                    continue
+                target = (destination / member.name).resolve()
+                target.relative_to(destination.resolve())
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = archive.extractfile(member)
+                if source is None:
+                    continue
+                with target.open("wb") as output:
+                    output.write(source.read())
+    except (OSError, tarfile.TarError, ValueError) as exc:
+        return str(exc)
+    return ""
 
 
 def _conversation_workspace() -> Path | None:
@@ -89,72 +116,94 @@ def _run_python_in_docker(
     workspace_path: Path | None = None,
 ) -> CodeExecutionResult:
     image = os.getenv("CODE_EXECUTION_DOCKER_IMAGE", DEFAULT_IMAGE).strip() or DEFAULT_IMAGE
+    container_name = f"code-execution-{uuid4().hex}"
     with tempfile.TemporaryDirectory(prefix="code-execution-") as sandbox:
         sandbox_path = Path(sandbox)
-        script_path = sandbox_path / "main.py"
-        script_path.write_text(code, encoding=UTF8_ENCODING)
         execution_workspace = workspace_path or sandbox_path
-        command = [
-            "docker",
-            "run",
-            "--rm",
-            "--network",
-            "none",
+        create_command = [
+            "docker", "create",
+            "--name", container_name,
+            "--network", "none",
             "--read-only",
-            "--tmpfs",
-            "/tmp:rw,noexec,nosuid,size=16m",
-            "--cap-drop",
-            "ALL",
-            "--security-opt",
-            "no-new-privileges",
-            "--pids-limit",
-            "64",
-            "--memory",
-            "128m",
-            "--cpus",
-            "0.5",
-            "--user",
-            "65532:65532",
-            "--mount",
-            f"type=bind,src={_docker_workspace_path(sandbox_path)},dst=/sandbox,readonly",
-            "--mount",
-            f"type=bind,src={_docker_workspace_path(execution_workspace)},dst=/workspace",
-            "--workdir",
-            "/workspace",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
+            "--tmpfs", "/workspace:rw,nosuid,nodev,size=64m,mode=1777",
+            "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges",
+            "--pids-limit", "64",
+            "--memory", "128m",
+            "--cpus", "0.5",
+            "--user", "65532:65532",
+            "--workdir", "/workspace",
             image,
-            "python",
-            "-I",
-            "-S",
-            "/sandbox/main.py",
+            "sleep", "3600",
         ]
+        command_kwargs = {
+            "capture_output": True,
+            "text": True,
+            "encoding": UTF8_ENCODING,
+            "errors": "replace",
+            "check": False,
+        }
+        created = False
         try:
-            completed = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                encoding=UTF8_ENCODING,
-                errors="replace",
-                timeout=timeout_seconds,
-                check=False,
+            created_result = subprocess.run(create_command, **command_kwargs)
+            if created_result.returncode != 0:
+                return CodeExecutionResult(
+                    stderr=_truncate(created_result.stderr or ""),
+                    exit_code=created_result.returncode,
+                    error="Unable to create the code sandbox.",
+                )
+            created = True
+
+            started = subprocess.run(
+                ["docker", "start", container_name],
+                **command_kwargs,
             )
-        except FileNotFoundError as exc:
-            return CodeExecutionResult(error="Docker is not available to run the code sandbox.")
-        except subprocess.TimeoutExpired as exc:
+            if started.returncode != 0:
+                return CodeExecutionResult(
+                    stderr=_truncate(started.stderr or ""),
+                    exit_code=started.returncode,
+                    error="Unable to start the code sandbox.",
+                )
+
+            try:
+                completed = subprocess.run(
+                    ["docker", "exec", "--interactive", container_name, "python", "-I", "-S", "-"],
+                    input=code,
+                    timeout=timeout_seconds,
+                    **command_kwargs,
+                )
+            except subprocess.TimeoutExpired as exc:
+                subprocess.run(["docker", "kill", container_name], **command_kwargs)
+                return CodeExecutionResult(
+                    stdout=_truncate(exc.stdout or ""),
+                    stderr=_truncate(exc.stderr or ""),
+                    timed_out=True,
+                    error=f"Code execution exceeded the {timeout_seconds}-second timeout.",
+                )
+
+            workspace_error = _copy_workspace_from_container(container_name, execution_workspace)
+            if workspace_error:
+                return CodeExecutionResult(
+                    stdout=_truncate(completed.stdout or ""),
+                    stderr=_truncate(workspace_error or completed.stderr or ""),
+                    exit_code=completed.returncode,
+                    error="Unable to collect code execution files.",
+                )
+
             return CodeExecutionResult(
-                stdout=_truncate(exc.stdout or ""),
-                stderr=_truncate(exc.stderr or ""),
-                timed_out=True,
-                error=f"Code execution exceeded the {timeout_seconds}-second timeout.",
+                stdout=_truncate(completed.stdout or ""),
+                stderr=_truncate(completed.stderr or ""),
+                exit_code=completed.returncode,
+                error="" if completed.returncode == 0 else "Code execution failed.",
             )
+        except FileNotFoundError:
+            return CodeExecutionResult(error="Docker is not available to run the code sandbox.")
         except OSError as exc:
             return CodeExecutionResult(error=f"Unable to start the code sandbox: {exc}")
-
-        return CodeExecutionResult(
-            stdout=_truncate(completed.stdout or ""),
-            stderr=_truncate(completed.stderr or ""),
-            exit_code=completed.returncode,
-            error="" if completed.returncode == 0 else "Code execution failed.",
-        )
+        finally:
+            if created:
+                subprocess.run(["docker", "rm", "-f", container_name], **command_kwargs)
 
 
 @tool(
