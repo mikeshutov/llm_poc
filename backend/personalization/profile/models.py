@@ -141,6 +141,8 @@ class UserProfile(BaseModel):
     last_name: str | None = None
     display_name: str | None = None
     email: str | None = None
+    default_model_provider: str | None = None
+    default_model: str | None = None
     tone: TonePreferences | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: str | None = None
