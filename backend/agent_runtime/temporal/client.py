@@ -25,6 +25,20 @@ async def execute_agent_request(request: AgentRequestInput) -> AgentRequestRefer
     )
 
 
+async def start_agent_request(request: AgentRequestInput) -> str:
+    client = await TemporalClient.connect()
+    handle = await client.start_workflow(
+        AgentRequestWorkflow.run,
+        request,
+        workflow_id=AGENT_REQUEST_WORKFLOW_ID_FORMAT.format(
+            user_id=request.user_id,
+            conversation_id=request.conversation_id,
+            request_id=uuid4().hex,
+        ),
+    )
+    return handle.id
+
+
 def _build_orchestrator_result(reference: AgentRequestReference) -> OrchestratorResult:
     if reference.result is None:
         raise RuntimeError(f"Temporal request returned no result for roundtrip {reference.roundtrip_id}")

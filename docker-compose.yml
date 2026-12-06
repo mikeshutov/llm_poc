@@ -3,6 +3,18 @@ services:
     build:
       context: .
       dockerfile: services/api/Dockerfile
+    depends_on:
+      temporal-agent-runner:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-llm-poc}
+      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-agent-runtime}
+      DEV_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
+      DEV_AUTH_PROFILES: ${DEV_AUTH_PROFILES:-}
+      API_JWT_SECRET: ${API_JWT_SECRET:-}
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      DATABASE_URL: postgresql://app:app@db:5432/products
     ports:
       - "8090:8090"
     volumes:

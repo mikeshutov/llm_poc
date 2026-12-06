@@ -10,13 +10,28 @@ class TurnCreate(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class TurnUsageSummary(BaseModel):
+    input_tokens: int = 0
+    cached_input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+    total_latency_ms: int = 0
+    computed_input_cost: str = "0"
+    computed_output_cost: str = "0"
+    computed_total_cost: str = "0"
+
+
 class Turn(BaseModel):
     turn_id: UUID
     conversation_id: UUID
     status: Literal["queued", "running", "completed", "failed", "cancelled"]
     answer: str | None = None
     result_blocks: list[dict[str, Any]] = Field(default_factory=list)
+    payload: dict[str, Any] = Field(default_factory=dict)
     next_question: str | None = None
+    model: str | None = None
+    duration_ms: int | None = None
+    usage: TurnUsageSummary | None = None
     created_at: str | None = None
     completed_at: str | None = None
 

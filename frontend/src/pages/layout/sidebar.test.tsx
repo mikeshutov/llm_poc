@@ -1,9 +1,12 @@
 import { render, screen, setupUser } from "../../test/test-utils"
 import { describe, expect, it, vi } from "vitest"
 import { Sidebar } from "./sidebar"
+import { formatDateTime } from "../../lib/date"
 import { testConversation } from "../../test/fixtures"
 
-const conversations = [{ ...testConversation, id: "conversation-1", title: "Explore a new topic", updatedAt: "Today" }]
+const conversations = [
+  { ...testConversation, id: "conversation-1", title: "Explore a new topic", updatedAt: "2026-01-01T12:00:00.000Z" },
+]
 const props = {
   conversations,
   activeConversation: "conversation-1",
@@ -26,7 +29,11 @@ describe("Sidebar", () => {
   it("notifies when a conversation is selected", async () => {
     const user = setupUser()
     render(<Sidebar {...props} />)
-    await user.click(screen.getByRole("button", { name: "Explore a new topic Today" }))
+    await user.click(
+      screen.getByRole("button", {
+        name: `Explore a new topic ${formatDateTime("2026-01-01T12:00:00.000Z")}`,
+      }),
+    )
     expect(props.onSelectConversation).toHaveBeenCalledWith("conversation-1")
   })
 })

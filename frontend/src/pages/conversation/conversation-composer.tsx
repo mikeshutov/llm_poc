@@ -1,6 +1,7 @@
-import { useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { FileUp, Paperclip, Send, X } from "lucide-react"
 import { Button } from "../../components/ui/button"
+import { classNames } from "../../lib/utils"
 
 type ConversationComposerProps = {
   disabled?: boolean
@@ -19,7 +20,21 @@ export function ConversationComposer({
 }: ConversationComposerProps) {
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<File | undefined>()
+  const [dragActive, setDragActive] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const resizeTextarea = () => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = "auto"
+    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 40), 176)}px`
+    textarea.style.overflowY = textarea.scrollHeight > 176 ? "auto" : "hidden"
+  }
+
+  useLayoutEffect(() => {
+    resizeTextarea()
+  }, [text, value])
+
   const submit = () => {
     if (text.trim() && !disabled) {
       onSubmit(text.trim(), file)
@@ -29,16 +44,45 @@ export function ConversationComposer({
     }
   }
   return (
-    <div className="rounded-xl border border-marble-border bg-marble p-2 text-charcoal shadow-sm">
+    <div
+      data-testid="file-drop-zone"
+      className={classNames(
+        "rounded-xl border bg-marble p-2 text-charcoal shadow-sm transition-colors",
+        dragActive ? "border-charcoal bg-marble-bright" : "border-marble-border",
+      )}
+      onDragEnter={(event) => {
+        event.preventDefault()
+        if (!disabled) setDragActive(true)
+      }}
+      onDragOver={(event) => {
+        event.preventDefault()
+        if (!disabled) setDragActive(true)
+      }}
+      onDragLeave={(event) => {
+        event.preventDefault()
+        setDragActive(false)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        setDragActive(false)
+        if (!disabled) setFile(event.dataTransfer.files[0])
+      }}
+    >
       <textarea
+        ref={textareaRef}
         aria-label="Ask the assistant"
-        className="min-h-16 w-full resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-marble-placeholder"
+        className={classNames(
+          "max-h-44 min-h-10 w-full resize-none overflow-hidden rounded-md bg-transparent px-3 py-2 text-sm outline-none placeholder:text-marble-placeholder transition-colors",
+          dragActive && "bg-marble-bright/40",
+        )}
+        rows={1}
         disabled={disabled}
         placeholder="What are you looking for or trying to learn about?"
         value={value ?? text}
         onChange={(event) => {
           setText(event.target.value)
           onChange?.(event.target.value)
+          resizeTextarea()
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
@@ -63,7 +107,7 @@ export function ConversationComposer({
           </Button>
         </div>
         <Button disabled={!(value ?? text).trim() || disabled} size="sm" onClick={submit}>
-          {disabled ? "Thinkingâ€¦" : "Send"}
+          Send
           <Send size={14} />
         </Button>
       </div>

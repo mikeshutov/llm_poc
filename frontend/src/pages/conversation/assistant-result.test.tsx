@@ -21,4 +21,65 @@ describe("AssistantResult", () => {
     expect(screen.getByText("Reference")).toBeInTheDocument()
     expect(screen.getByText("A useful source.")).toBeInTheDocument()
   })
+
+  it("renders common markdown structures", () => {
+    render(
+      <AssistantResult
+        content="Fallback"
+        blocks={[
+          {
+            id: "markdown",
+            kind: "markdown",
+            content: "# Heading\n\n- First item\n- Second item\n\n`inline code`\n\n```ts\nconst answer = true\n```",
+          },
+        ]}
+      />,
+    )
+
+    expect(screen.getByRole("heading", { name: "Heading" })).toBeInTheDocument()
+    expect(screen.getByRole("list")).toBeInTheDocument()
+    expect(screen.getByText("First item")).toBeInTheDocument()
+    expect(screen.getByText("inline code")).toBeInTheDocument()
+    expect(screen.getByText("const answer = true")).toBeInTheDocument()
+  })
+
+  it("renders evidence links, meal cards, and rulings", () => {
+    render(
+      <AssistantResult
+        content="Results"
+        blocks={[
+          {
+            id: "evidence",
+            content: "Useful findings",
+            evidence: [
+              {
+                id: "meal-1",
+                source: "meal_search",
+                type: "meal_results",
+                summary: "A quick dinner",
+                data: {
+                  title: "Pasta",
+                  image_url: "https://example.com/pasta.jpg",
+                  urls: [{ url: "https://example.com/pasta" }],
+                },
+                metadata: { category: "Dinner", area: "Italian" },
+              },
+              {
+                id: "rule-1",
+                source: "magic",
+                type: "rules",
+                summary: "This card enters tapped.",
+                data: { published_at: "2026-01-01" },
+                metadata: {},
+              },
+            ],
+          },
+        ]}
+      />,
+    )
+
+    expect(screen.getAllByText("Pasta")).not.toHaveLength(0)
+    expect(screen.getByText("Dinner | Italian")).toBeInTheDocument()
+    expect(screen.getByText("This card enters tapped.")).toBeInTheDocument()
+  })
 })

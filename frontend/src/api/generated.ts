@@ -575,10 +575,41 @@ export interface components {
             name: string;
             /** Description */
             description?: string | null;
-            /** Configuration */
-            configuration?: {
-                [key: string]: unknown;
-            };
+            configuration?: components["schemas"]["AgentConfiguration"];
+        };
+        /** AgentConfiguration */
+        AgentConfiguration: {
+            /**
+             * Agent Type
+             * @default user
+             * @enum {string}
+             */
+            agent_type: "system" | "user";
+            /**
+             * Execution Strategy
+             * @default planner_executor_evaluator
+             * @enum {string}
+             */
+            execution_strategy: "planner_executor_evaluator" | "react" | "direct_return";
+            /** Allowed Categories */
+            allowed_categories?: string[];
+            /**
+             * Planner Instruction
+             * @default Respond helpfully to the user.
+             */
+            planner_instruction: string;
+            /**
+             * Max Turns
+             * @default 20
+             */
+            max_turns: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Model Configs */
+            model_configs?: components["schemas"]["AgentModelConfig"][];
         };
         /** AgentCreate */
         AgentCreate: {
@@ -586,10 +617,16 @@ export interface components {
             name: string;
             /** Description */
             description?: string | null;
-            /** Configuration */
-            configuration?: {
-                [key: string]: unknown;
-            };
+            configuration?: components["schemas"]["AgentConfiguration"];
+        };
+        /** AgentModelConfig */
+        AgentModelConfig: {
+            /** Stage */
+            stage: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
         };
         /** AgentUpdate */
         AgentUpdate: {
@@ -597,10 +634,7 @@ export interface components {
             name: string;
             /** Description */
             description?: string | null;
-            /** Configuration */
-            configuration?: {
-                [key: string]: unknown;
-            };
+            configuration?: components["schemas"]["AgentConfiguration"];
         };
         /** Asset */
         Asset: {
@@ -743,6 +777,11 @@ export interface components {
              */
             message_id: string;
             /**
+             * Roundtrip Id
+             * Format: uuid
+             */
+            roundtrip_id?: string | null;
+            /**
              * Conversation Id
              * Format: uuid
              */
@@ -758,6 +797,10 @@ export interface components {
             created_at?: string | null;
             /** Metadata */
             metadata?: {
+                [key: string]: unknown;
+            };
+            /** Payload */
+            payload?: {
                 [key: string]: unknown;
             };
         };
@@ -900,6 +943,25 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** TurnUsageSummary */
+        TurnUsageSummary: {
+            /** Input Tokens */
+            input_tokens?: number;
+            /** Cached Input Tokens */
+            cached_input_tokens?: number;
+            /** Output Tokens */
+            output_tokens?: number;
+            /** Total Tokens */
+            total_tokens?: number;
+            /** Total Latency Ms */
+            total_latency_ms?: number;
+            /** Computed Input Cost */
+            computed_input_cost?: string;
+            /** Computed Output Cost */
+            computed_output_cost?: string;
+            /** Computed Total Cost */
+            computed_total_cost?: string;
+        };
         /** Turn */
         Turn: {
             /**
@@ -923,8 +985,18 @@ export interface components {
             result_blocks?: {
                 [key: string]: unknown;
             }[];
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
             /** Next Question */
             next_question?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Usage */
+            usage?: components["schemas"]["TurnUsageSummary"] | null;
             /** Created At */
             created_at?: string | null;
             /** Completed At */
@@ -955,6 +1027,14 @@ export interface components {
             preferences?: {
                 [key: string]: unknown;
             };
+            /** Tone */
+            tone?: {
+                verbosity?: "concise" | "balanced" | "detailed" | null;
+                formality?: "casual" | "neutral" | "formal" | null;
+                directness?: "low" | "medium" | "high" | null;
+                humor?: "none" | "light" | "frequent" | null;
+                technical_depth?: "low" | "medium" | "high" | null;
+            } | null;
         };
         /** UserProfileUpdate */
         UserProfileUpdate: {
@@ -1088,7 +1168,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

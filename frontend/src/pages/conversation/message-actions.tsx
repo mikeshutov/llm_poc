@@ -1,6 +1,7 @@
 import { RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import type { Message } from "../../types/domain"
+import { RoundtripMetadata } from "./roundtrip-metadata"
 
 type MessageActionsProps = {
   message: Message
@@ -12,10 +13,7 @@ type MessageActionsProps = {
 export function MessageActions({ message, onSources, onFeedback, onReplay }: MessageActionsProps) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-marble-faint">
-      <span>
-        {message.metadata?.model ?? "Assistant"}
-        {message.metadata?.duration ? ` Â· ${message.metadata.duration}` : ""}
-      </span>
+      {message.metadata ? <RoundtripMetadata metadata={message.metadata} /> : <span>Assistant</span>}
       <span className="text-marble-shadow">|</span>
       {message.sources?.length ? (
         <Button size="sm" variant="outline" onClick={onSources}>

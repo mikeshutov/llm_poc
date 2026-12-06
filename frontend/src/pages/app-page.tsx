@@ -2,12 +2,14 @@ import { Header } from "./layout/header"
 import { Sidebar } from "./layout/sidebar"
 import { ConversationPage } from "./conversation-page"
 import { AgentsDialog, JobsDialog, ModelConfigDialog, NewUserDialog, ProfileDetailsDialog } from "./settings"
-import { demoUser } from "../api/mock"
-import { initialAgents, initialJobs, useAppState } from "./use-app-state"
+import { initialJobs, useAppState } from "./use-app-state"
 
 export function AppPage() {
   const state = useAppState()
-  const selectedProfile = state.users.find((user) => user.userId === state.selectedUserId) ?? demoUser
+  const selectedProfile = state.users.find((user) => user.userId === state.selectedUserId) ?? {
+    userId: state.selectedUserId,
+    displayName: state.selectedUserId || "Loading",
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -29,6 +31,7 @@ export function AppPage() {
       />
       <main className="min-h-screen lg:pl-[280px]">
         <Header
+          conversationTitle={state.activeConversation.title}
           users={state.users}
           selectedUserId={state.selectedUserId}
           onOpenSidebar={() => state.setSidebarOpen(true)}
@@ -45,7 +48,7 @@ export function AppPage() {
           onFeedback={state.updateFeedback}
           onReplay={(messageId) => {
             const message = state.activeConversation.messages.find((item) => item.id === messageId)
-            if (message) state.sendMessage(message.content)
+            if (message) state.replayMessage(message.roundtripId ?? message.id)
           }}
         />
       </main>
@@ -63,7 +66,7 @@ export function AppPage() {
         profile={selectedProfile}
         onClose={() => state.setDialog(null)}
       />
-      <AgentsDialog open={state.dialog === "agents"} agents={initialAgents} onClose={() => state.setDialog(null)} />
+      <AgentsDialog open={state.dialog === "agents"} agents={state.agents} onClose={() => state.setDialog(null)} />
       <JobsDialog open={state.dialog === "jobs"} jobs={initialJobs} onClose={() => state.setDialog(null)} />
       <ModelConfigDialog
         open={state.dialog === "model" && state.modelConversationId !== null}

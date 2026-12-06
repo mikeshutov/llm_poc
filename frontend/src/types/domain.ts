@@ -1,9 +1,18 @@
+export type TonePreferences = {
+  verbosity?: "concise" | "balanced" | "detailed"
+  formality?: "casual" | "neutral" | "formal"
+  directness?: "low" | "medium" | "high"
+  humor?: "none" | "light" | "frequent"
+  technicalDepth?: "low" | "medium" | "high"
+}
+
 export type UserProfile = {
   userId: string
   displayName: string
   firstName?: string
   lastName?: string
   email?: string
+  tone?: TonePreferences
 }
 
 export type Source = {
@@ -22,6 +31,16 @@ export type EvidenceCard = {
   url?: string
   imageUrl?: string
   kind?: "generic" | "meal" | "magic"
+  details?: Record<string, unknown>
+}
+
+export type Evidence = {
+  id: string
+  source: string
+  type: string
+  summary: string
+  data: Record<string, unknown>
+  metadata: Record<string, unknown>
 }
 
 export type ResultBlock = {
@@ -31,6 +50,8 @@ export type ResultBlock = {
   cards?: EvidenceCard[]
   rows?: Record<string, string>[]
   metadata?: Record<string, unknown>
+  evidenceIds?: string[]
+  evidence?: Evidence[]
 }
 
 export type Message = {
@@ -44,7 +65,17 @@ export type Message = {
   sources?: Source[]
   feedback?: "up" | "down"
   followUp?: string
-  metadata?: { model?: string; duration?: string }
+  executionLogs?: Record<string, unknown>[]
+  metadata?: {
+    model?: string
+    duration?: string
+    inputTokens?: number
+    cachedInputTokens?: number
+    outputTokens?: number
+    totalTokens?: number
+    totalLatencyMs?: number
+    estimatedCost?: string
+  }
 }
 
 export type Conversation = {

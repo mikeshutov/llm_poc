@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Button } from "../../../components/ui/button"
 import { Dialog } from "../../../components/ui/dialog"
-import { Field, fieldClassName } from "../../../components/ui/field"
+import { Field, fieldClassName, selectClassName } from "../../../components/ui/field"
 import { FormActions } from "../../../components/ui/form-actions"
 
 type FeedbackValue = "up" | "down"
@@ -42,7 +42,7 @@ function FeedbackForm({
     <div className="space-y-4">
       <Field label="Met expectation">
         <select
-          className={fieldClassName}
+          className={selectClassName}
           value={value}
           onChange={(event) => setValue(event.target.value as FeedbackValue)}
         >

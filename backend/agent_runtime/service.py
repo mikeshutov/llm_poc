@@ -22,6 +22,7 @@ def run_request_orchestrator_for_query(
     user_id: str | None = None,
     context_limit: int = 5,
     geometadata: GeoMetadata | None = None,
+    roundtrip_id: str | None = None,
 ) -> tuple[OrchestratorResult, ConversationRoundtrip]:
     started_at = perf_counter()
     repo = get_conversation_repo()
@@ -41,12 +42,17 @@ def run_request_orchestrator_for_query(
         )
 
     resolved_model_config = model_config_repo.resolve(UUID(conversation_id))
-    roundtrip = repo.create_pending_roundtrip(
-        UUID(conversation_id),
-        user_query,
-        model=resolved_model_config.main_agent.planner.model,
-        metadata={"resolved_model_config": resolved_model_config.model_dump(mode="json")},
-    )
+    if roundtrip_id:
+        roundtrip = repo.get_roundtrip(UUID(roundtrip_id))
+        if roundtrip is None or roundtrip.conversation_id != UUID(conversation_id):
+            raise ValueError(f"Roundtrip not found: {roundtrip_id}")
+    else:
+        roundtrip = repo.create_pending_roundtrip(
+            UUID(conversation_id),
+            user_query,
+            model=resolved_model_config.main_agent.planner.model,
+            metadata={"resolved_model_config": resolved_model_config.model_dump(mode="json")},
+        )
 
     conversation_context = build_roundtrip_context(
         conversation_id,

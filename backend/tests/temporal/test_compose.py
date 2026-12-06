@@ -9,6 +9,10 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_temporal_services_have_ordered_setup_and_isolated_databases():
     services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    assert services["api"]["depends_on"]["temporal-agent-runner"]["condition"] == "service_healthy"
+    assert services["api"]["environment"]["TEMPORAL_ADDRESS"] == "temporal:7233"
+    assert services["api"]["environment"]["TEMPORAL_NAMESPACE"] == "${TEMPORAL_NAMESPACE:-llm-poc}"
+    assert services["api"]["environment"]["TEMPORAL_TASK_QUEUE"] == "${TEMPORAL_TASK_QUEUE:-agent-runtime}"
     assert services["temporal"]["depends_on"]["temporal-schema-setup"]["condition"] == "service_completed_successfully"
     assert services["temporal-agent-runner"]["depends_on"]["temporal-namespace-setup"]["condition"] == "service_completed_successfully"
     assert services["temporal-db-setup"]["environment"]["PGDATABASE"] == "postgres"
