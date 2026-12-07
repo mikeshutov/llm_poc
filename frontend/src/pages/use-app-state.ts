@@ -164,7 +164,7 @@ function toConversation(
 }
 
 function isDefaultConversationTitle(title: string): boolean {
-  return ["New conversation", "Unnamed", "Untitled"].includes(title.trim())
+  return title.trim() === "New conversation"
 }
 
 function mergeMessage(messages: Message[], message: Message): Message[] {

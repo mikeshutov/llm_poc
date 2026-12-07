@@ -107,10 +107,7 @@ def run_request_orchestrator_for_query(
     # Temporary: restore first-prompt conversation titles during the migration.
     conversation = repo.get_conversation(conversation_id)
     current_title = (conversation.title or "").strip().casefold() if conversation else ""
-    # "Unnamed" is only a legacy placeholder from conversations created
-    # before the frontend-owned default was introduced; new rows use NULL.
-    title_is_unset = current_title in {"", "unnamed", "new conversation", "untitled"}
-    if title_is_unset:
+    if not current_title:
         fallback_title = " ".join(user_query.split()).strip()[:60] or "Untitled"
         try:
             title = generate_conversation_title(user_query) or fallback_title
