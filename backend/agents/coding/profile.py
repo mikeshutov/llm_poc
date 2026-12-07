@@ -21,16 +21,16 @@ from capabilities.registry.constants import (
     TOOL_NAME_GET_CRYPTO_HISTORICAL_PRICES,
     TOOL_NAME_CODE_EXECUTE,
     TOOL_NAME_LOOKUP_EVIDENCE,
-    TOOL_NAME_WORKSPACE_FILE_DELETE,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_DELETE,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_WRITE,
+    TOOL_NAME_FILE_PROMOTE,
     TOOL_NAME_WEB_FETCH,
 )
 from capabilities.registry.tools import MEMORY_TOOLS
-from capabilities.registry.tools import CHECKPOINT_TOOLS, WORKSPACE_TOOLS
+from capabilities.registry.tools import CHECKPOINT_TOOLS, FILE_TOOLS
 from agents.coding.prompts import build_coding_prompt
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -40,12 +40,12 @@ _CODING_TOOL_NAMES = {
     TOOL_NAME_CODE_EXECUTE,
     TOOL_NAME_GET_CRYPTO_HISTORICAL_PRICES,
     TOOL_NAME_LOOKUP_EVIDENCE,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_DELETE,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_WRITE,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_DELETE,
+    TOOL_NAME_FILE_PROMOTE,
     TOOL_NAME_WEB_FETCH,
 }
 
@@ -58,7 +58,7 @@ def build_coding_profile() -> AgentProfile:
             get_crypto_historical_prices,
             web_fetch,
             *MEMORY_TOOLS,
-            *WORKSPACE_TOOLS,
+            *FILE_TOOLS,
         )
         if tool.name in _CODING_TOOL_NAMES
     ]

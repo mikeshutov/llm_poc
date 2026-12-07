@@ -33,8 +33,7 @@ def test_context_keeps_pairs_and_filters_only_evidence(
     with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
-    assert [message.kind for message in context.messages] == ["user", "assistant", "tool_call", "tool_result"]
-    assert context.messages[-1].payload["evidence"] == []
+    assert [message.kind for message in context.messages] == ["user", "assistant"]
     assert repository.list_messages(repository.roundtrip.id)[-2:] == [call, result]
     assert result.payload["evidence"] == [{"id": "ev-1"}]
 
@@ -43,6 +42,7 @@ def test_reloaded_prompt_filters_nested_records_and_keeps_acknowledgments(
     conversation_tool_exchange_factory, context_repository_factory,
 ):
     repository = context_repository_factory(messages=[])
+    repository.roundtrip.metadata["related_evidence_ids"] = ["selected"]
     source_pair = conversation_tool_exchange_factory(
         roundtrip_id=repository.roundtrip.id, visible_evidence_ids=["selected"],
         result_overrides={"payload": {
@@ -67,8 +67,9 @@ def test_reloaded_prompt_filters_nested_records_and_keeps_acknowledgments(
     content = "\n".join(str(message.content) for message in prompt.build_messages())
     assert "hidden" not in content
     assert "selected" in content
-    assert "Keep result details" in content
-    assert "Reviewed these sources" in content
+    assert "Keep result details" not in content
+    assert "Reviewed these sources" not in content
+    assert context.related_evidence_ids == ["selected"]
     assert source_pair[1].payload["evidence"] == [{"id": "selected"}, {"id": "hidden"}]
 
 
@@ -99,7 +100,7 @@ def test_context_does_not_infer_visibility_from_tool_result_payloads(
     with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
-    assert [message.id for message in context.messages] == [message.id for message in repository.messages]
+    assert [message.kind for message in context.messages] == ["user", "assistant"]
 
 
 def test_context_filters_evidence_independently_across_roundtrips(
@@ -123,13 +124,28 @@ def test_context_filters_evidence_independently_across_roundtrips(
     )
     later = replace(reviewed, id=uuid4(), roundtrip_id=second.id, visible_evidence_ids=None)
     repository.messages.extend([reviewed, later])
+    second.metadata["related_evidence_ids"] = ["source"]
     with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
-    assert reviewed.id in {message.id for message in context.messages}
-    assert context.messages[-2].payload["evidence"] == []
-    assert context.messages[-1].payload["evidence"] == [{"id": "source"}]
-    assert later.id in {message.id for message in context.messages}
+    assert reviewed.id not in {message.id for message in context.messages}
+    assert later.id not in {message.id for message in context.messages}
+    assert context.related_evidence_ids == ["source"]
+
+
+def test_context_keeps_previous_roundtrip_evidence_ids_without_tool_trace(
+    conversation_tool_exchange_factory, context_repository_factory,
+):
+    repository = context_repository_factory(messages=[])
+    repository.roundtrip.metadata["related_evidence_ids"] = ["news-1", "news-2"]
+    call, result = conversation_tool_exchange_factory(roundtrip_id=repository.roundtrip.id)
+    repository.messages.extend([call, result])
+
+    with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
+        context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
+
+    assert context.related_evidence_ids == ["news-1", "news-2"]
+    assert all(message.kind not in {"tool_call", "tool_result"} for message in context.messages)
 
 
 def test_context_projects_out_internal_trace_messages(
@@ -210,8 +226,7 @@ def test_context_limits_trim_complete_exchanges(
     monkeypatch.setattr(f"conversation.context_builder.{limit_name}", limit)
     context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
     ids = {message.id for message in context.messages}
-    assert all(message.id not in ids for message in old_pair)
-    assert all(message.id in ids for message in new_pair)
+    assert not ({message.id for message in [*old_pair, *new_pair]} & ids)
 
 
 def test_context_replays_bounded_results_without_raw_provider_output(
@@ -228,10 +243,10 @@ def test_context_replays_bounded_results_without_raw_provider_output(
     repository.messages.extend(pair)
     monkeypatch.setattr("conversation.context_builder.get_conversation_repo", lambda: repository)
     context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
-    assert len(context.messages[-1].payload["result"]["text"]) < 10000
+    assert context.messages == []
     prompt = AgentPrompt(instruction="", conversation_context=context)
     prompt.include_section(PromptSectionKeys.CONVERSATION_CONTEXT)
     messages = prompt.build_messages()
-    assert "Provider unavailable" in messages[-1].content
-    assert "private provider response" not in messages[-1].content
+    assert "Provider unavailable" not in "\n".join(str(message.content) for message in messages)
+    assert "private provider response" not in "\n".join(str(message.content) for message in messages)
     assert pair[1].payload["output_payload"]["raw_payload"] == "private provider response"

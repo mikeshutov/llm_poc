@@ -1,4 +1,5 @@
 import { Field, selectClassName } from "../../components/ui/field"
+import { formatProviderName } from "../../lib/model"
 
 export const MODEL_OPTIONS: Record<string, string[]> = {
   openai: ["gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol", "o3", "o4-mini"],
@@ -28,7 +29,7 @@ export function ModelPicker({
         <select className={selectClassName} value={provider} onChange={(event) => onProviderChange(event.target.value)}>
           {Object.keys(MODEL_OPTIONS).map((value) => (
             <option key={value} value={value}>
-              {value.charAt(0).toUpperCase() + value.slice(1)}
+              {formatProviderName(value)}
             </option>
           ))}
         </select>

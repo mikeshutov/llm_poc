@@ -1,4 +1,5 @@
 import type { MessageRole } from "../constants/message-roles"
+import type { AttachmentStatus, FeedbackValue, ResultBlockKind } from "../constants/domain-values"
 
 export type TonePreferences = {
   verbosity?: "concise" | "balanced" | "detailed"
@@ -50,7 +51,7 @@ export type Evidence = {
 export type ResultBlock = {
   id: string
   content?: string
-  kind?: "markdown" | "cards" | "table" | "structured"
+  kind?: ResultBlockKind
   cards?: EvidenceCard[]
   rows?: Record<string, string>[]
   metadata?: Record<string, unknown>
@@ -64,10 +65,10 @@ export type Message = {
   content: string
   createdAt: string
   roundtripId?: string
-  attachments?: { name: string; type: string; status: "ready" | "uploading" | "failed" }[]
+  attachments?: { name: string; type: string; status: AttachmentStatus }[]
   resultBlocks?: ResultBlock[]
   sources?: Source[]
-  feedback?: "up" | "down"
+  feedback?: FeedbackValue
   followUp?: string
   executionLogs?: Record<string, unknown>[]
   metadata?: {

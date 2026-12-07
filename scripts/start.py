@@ -28,7 +28,7 @@ def stop_process(process: subprocess.Popen[object] | None) -> None:
 
 def main() -> int:
     environment = os.environ.copy()
-    environment.setdefault("API_SERVER_URL", "http://localhost:8090")
+    environment.setdefault("API_SERVER_URL", "http://127.0.0.1:8090")
 
     api_server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "api.server:app", "--app-dir", str(BACKEND), "--host", "0.0.0.0", "--port", "8090"],

@@ -1,5 +1,6 @@
 import { ChevronDown, BriefcaseBusiness, Menu, UserRound, Users } from "lucide-react"
 import { Button } from "../../components/ui/button"
+import { DEFAULT_CONVERSATION_TITLE } from "../../constants/domain-values"
 import { useState, type ReactNode } from "react"
 import type { UserProfile } from "../../types/domain"
 
@@ -16,7 +17,7 @@ type HeaderProps = {
 }
 
 export function Header({
-  conversationTitle = "New conversation",
+  conversationTitle = DEFAULT_CONVERSATION_TITLE,
   users,
   selectedUserId,
   onOpenSidebar,
@@ -73,7 +74,7 @@ export function Header({
               </label>
               <select
                 aria-label="Select user"
-                className="w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 pr-10 text-xs text-marble"
+                className="select-themed w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 pr-2 text-xs text-marble"
                 id="user-switcher"
                 value={selectedUserId}
                 onChange={(event) => {
@@ -122,13 +123,14 @@ export function Header({
 
 function MenuItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <button
-      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-charcoal-hover"
+    <Button
+      className="h-auto w-full justify-start rounded-md px-2 py-2 text-left text-sm hover:bg-charcoal-hover"
+      variant="ghost"
       role="menuitem"
       onClick={onClick}
     >
       {icon}
       {label}
-    </button>
+    </Button>
   )
 }

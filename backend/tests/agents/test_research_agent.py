@@ -29,13 +29,13 @@ def test_research_agent_records_a_structured_checkpoint_handoff() -> None:
     assert {tool.name for tool in RESEARCH_PROFILE.static_tools} >= {
         "add_checkpoint",
         "memory_lookup_evidence",
-        "workspace_file_write",
-        "workspace_file_read",
-        "workspace_file_edit",
-        "workspace_file_list",
-        "workspace_file_promote",
+        "file_write",
+        "file_read",
+        "file_edit",
+        "file_search",
+        "file_promote",
     }
-    assert not {"file_create", "file_delete", "workspace_file_delete", "writing_templates"}.intersection(
+    assert not {"file_delete", "writing_templates"}.intersection(
         RESEARCH_PROFILE.tool_names
     )
 
@@ -89,10 +89,10 @@ def test_research_brief_distills_selected_evidence_before_completion(agent_state
     assert "omit discarded results and raw tool output" in prompt.instruction
     assert "source links for durable citations" in prompt.instruction
     assert "Read the file back" in prompt.instruction
-    assert "promote it with workspace_file_promote" in prompt.instruction
+    assert "promote it with file_promote" in prompt.instruction
     assert "Record the brief filename in a checkpoint before completing" in prompt.instruction
     assert "Do not create, write, validate, or promote" not in prompt.instruction
-    assert {"memory_lookup_evidence", "workspace_file_write", "workspace_file_read", "workspace_file_promote"} <= {
+    assert {"memory_lookup_evidence", "file_write", "file_read", "file_promote"} <= {
         tool.name for tool in tools
     }
 
@@ -120,9 +120,9 @@ def test_research_can_write_validate_and_handoff_a_distilled_brief(
     brief = "# Research brief\n\nVerified finding. [Primary source](https://example.com/source).\n\n## Gaps\nPublication date unconfirmed.\n"
     steps = [
         ("add_checkpoint", {"relevant_evidence": selected_evidence("ev_1"), "note": "Verified the useful finding."}),
-        ("workspace_file_write", {"file_name": "research-brief.md", "content": brief}),
-        ("workspace_file_read", {"file_name": "research-brief.md"}),
-        ("workspace_file_promote", {"file_names": ["research-brief.md"]}),
+        ("file_write", {"file_name": "research-brief.md", "content": brief}),
+        ("file_read", {"file_name": "research-brief.md"}),
+        ("file_promote", {"file_names": ["research-brief.md"]}),
         ("add_checkpoint", {"note": "Distilled brief validated and promoted: research-brief.md", "task_completed": True}),
     ]
     for tool, args in steps:

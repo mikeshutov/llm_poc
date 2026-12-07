@@ -6,7 +6,6 @@ from capabilities.adapters.files.management import (
     file_create,
     file_delete,
     file_edit,
-    file_list,
     file_move,
     file_read,
 )
@@ -19,6 +18,5 @@ __all__ = [
     "file_read",
     "file_edit",
     "file_delete",
-    "file_list",
     "file_move",
 ]

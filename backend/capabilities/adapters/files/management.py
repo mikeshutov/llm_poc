@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from common.config import CHUNK_ENCODING, FILES_DIR, UTF8_ENCODING
 from assets.models import FileAsset
-from assets.files.models import FileContentResult, FileListResult, FileOperationResult
+from assets.files.models import FileContentResult, FileOperationResult
 from assets.models import AssetOrigin
 from assets.repository.asset_chunk_repository import AssetChunkRepository
 from assets.repository.asset_repository import AssetRepository
@@ -26,7 +26,6 @@ from capabilities.registry.constants import (
     TOOL_NAME_FILE_CREATE,
     TOOL_NAME_FILE_DELETE,
     TOOL_NAME_FILE_EDIT,
-    TOOL_NAME_FILE_LIST,
     TOOL_NAME_FILE_MOVE,
     TOOL_NAME_FILE_READ,
     TOOL_RESULT_TYPE_FILE,
@@ -61,10 +60,6 @@ class FileEditArgs(FileIdArgs):
 
 class FileMoveArgs(FileIdArgs):
     destination: str = Field(..., min_length=1, description="The new relative file name or path.")
-
-
-class FileListArgs(BaseModel):
-    query: str | None = Field(default=None, description="Optional file-name or path filter.")
 
 
 def _parse_id(file_id: str) -> UUID:
@@ -260,20 +255,6 @@ def file_delete(file_id: str) -> ToolResult:
     if not deleted:
         raise ValueError(f"No file found with id '{file_id}'.")
     return _file_result(row, "File deleted.", tool_name=TOOL_NAME_FILE_DELETE)
-
-
-@tool(TOOL_NAME_FILE_LIST, args_schema=FileListArgs, description="List managed files visible to the current user.")
-def file_list(query: str | None = None) -> ToolResult:
-    active_state = current_agent_state.get()
-    active_user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
-    files = AssetRepository().list_files(user_id=active_user_id, query=query)
-    return ToolResult(
-        result=FileListResult(files=files),
-        evidence=[
-            _file_evidence(file, tool_name=TOOL_NAME_FILE_LIST, summary="Managed file available.")
-            for file in files
-        ],
-    )
 
 
 @tool(TOOL_NAME_FILE_MOVE, args_schema=FileMoveArgs, description="Rename or relocate a managed file within the managed files directory.")

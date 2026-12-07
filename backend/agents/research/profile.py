@@ -6,29 +6,29 @@ from agent_runtime.models.agent_profile import (
     AgentName,
 )
 from agents.research.prompts import build_research_rules
-from capabilities.registry.tools import CHECKPOINT_TOOLS, MEMORY_TOOLS, WORKSPACE_TOOLS
+from capabilities.registry.tools import CHECKPOINT_TOOLS, FILE_TOOLS, MEMORY_TOOLS
 from capabilities.registry.constants import (
     TOOL_CATEGORY_WEB_SEARCH,
     TOOL_CATEGORY_KNOWLEDGE,
     TOOL_CATEGORY_BOOKS,
     TOOL_CATEGORY_LANGUAGE,
     TOOL_NAME_LOOKUP_EVIDENCE,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_WRITE,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_PROMOTE,
 )
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
 
 _RESEARCH_HANDOFF_TOOL_NAMES = {
     TOOL_NAME_LOOKUP_EVIDENCE,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_WRITE,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_PROMOTE,
 }
 
 
@@ -50,7 +50,7 @@ def build_research_profile() -> AgentProfile:
         },
         static_tools=[
             *CHECKPOINT_TOOLS,
-            *(tool for tool in [*MEMORY_TOOLS, *WORKSPACE_TOOLS] if tool.name in _RESEARCH_HANDOFF_TOOL_NAMES),
+            *(tool for tool in [*MEMORY_TOOLS, *FILE_TOOLS] if tool.name in _RESEARCH_HANDOFF_TOOL_NAMES),
         ],
         default_available_agent_names={AgentName.DELEGATE},
         execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,

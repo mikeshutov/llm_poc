@@ -3,7 +3,7 @@ from agent_runtime.execution.tool_executor import _agent_completion_result
 from agent_runtime.models.agent_checkpoint import AgentToolResult
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from capabilities.adapters.workspace.checkpoint import add_checkpoint
-from capabilities.registry.constants import TOOL_NAME_WORKSPACE_FILE_PROMOTE
+from capabilities.registry.constants import TOOL_NAME_FILE_PROMOTE
 from retrieval.evidence import ToolResult
 from tests.fixtures.evidence import selected_evidence
 
@@ -52,19 +52,19 @@ def test_handoff_preserves_latest_finding_for_each_selected_record(checkpoint_st
 
 def test_handoff_returns_only_successfully_promoted_artifacts(checkpoint_state_factory, evidence_factory):
     state = checkpoint_state_factory()
-    promoted = evidence_factory(type="file", source=TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    promoted = evidence_factory(type="file", source=TOOL_NAME_FILE_PROMOTE,
                                 metadata={"storage_path": "artifacts/report.md"})
-    second = evidence_factory(type="file", source=TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    second = evidence_factory(type="file", source=TOOL_NAME_FILE_PROMOTE,
                               metadata={"storage_path": "artifacts/chart.svg"})
-    draft = evidence_factory(type="file", source="workspace_file_write",
+    draft = evidence_factory(type="file", source="file_write",
                              metadata={"storage_path": "workspace/draft.md"})
-    failed = evidence_factory(type="file", source=TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    failed = evidence_factory(type="file", source=TOOL_NAME_FILE_PROMOTE,
                               metadata={"storage_path": "artifacts/failed.md"})
     state.direct_tool_results = [
-        ToolResult(tool_name=TOOL_NAME_WORKSPACE_FILE_PROMOTE, evidence=[promoted, promoted]),
+        ToolResult(tool_name=TOOL_NAME_FILE_PROMOTE, evidence=[promoted, promoted]),
         ToolResult(tool_name="artifact_wrapper", evidence=[second]),
-        ToolResult(tool_name="workspace_file_write", evidence=[draft]),
-        ToolResult(tool_name=TOOL_NAME_WORKSPACE_FILE_PROMOTE, evidence=[failed], result={"error": "Promotion failed"}),
+        ToolResult(tool_name="file_write", evidence=[draft]),
+        ToolResult(tool_name=TOOL_NAME_FILE_PROMOTE, evidence=[failed], result={"error": "Promotion failed"}),
     ]
     state.result = state.result.copy(answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS)
 

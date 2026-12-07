@@ -268,6 +268,7 @@ class ConversationRepository:
         self,
         user_id: str,
         metadata: ConversationMetadata | None = None,
+        title: str | None = None,
     ) -> Conversation:
         metadata = metadata or ConversationMetadata()
         with self._conn.cursor(row_factory=dict_row) as cur:
@@ -280,7 +281,7 @@ class ConversationRepository:
                 (
                     user_id,
                     Jsonb(metadata.model_dump(mode="json", exclude_none=True)),
-                    "Unnamed",
+                    title,
                     Jsonb({}),
                 ),
             )
@@ -339,6 +340,7 @@ class ConversationRepository:
         payload: OrchestratorPayload,
         roundtrip_summary: Optional[str] = None,
         roundtrip_summary_embedding: Optional[list[float]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> ConversationRoundtrip:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -347,6 +349,7 @@ class ConversationRepository:
                 SET status = %s,
                     roundtrip_summary = COALESCE(%s, roundtrip_summary),
                     roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
+                    metadata = metadata || %s,
                     updated_at = now()
                 WHERE id = %s
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
@@ -355,6 +358,7 @@ class ConversationRepository:
                     ConversationRoundtripStatus.COMPLETED.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
+                    Jsonb(metadata or {}),
                     roundtrip_id,
                 ),
             )
@@ -532,6 +536,7 @@ class ConversationRepository:
         conversation_id: UUID,
         limit: int = 50,
         after_message_index: Optional[int] = None,
+        before_message_index: Optional[int] = None,
         newest_first: bool = False,
     ) -> list[ConversationRoundtrip]:
         with self._conn.cursor(row_factory=dict_row) as cur:
@@ -541,6 +546,9 @@ class ConversationRepository:
             if after_message_index is not None:
                 index_filter = "AND rt.message_index > %s"
                 params.append(after_message_index)
+            elif before_message_index is not None:
+                index_filter = "AND rt.message_index < %s"
+                params.append(before_message_index)
             params.extend([ConversationRoundtripStatus.COMPLETED.value, limit])
             cur.execute(
                 f"""
@@ -607,17 +615,29 @@ class ConversationRepository:
             row = cur.fetchone()
             return ConversationSummary(**row) if row else None
 
-    def list_conversations(self, user_id: str, limit: int = 50) -> list[Conversation]:
+    def list_conversations(
+        self,
+        user_id: str,
+        limit: int = 50,
+        before_created_at: str | None = None,
+    ) -> list[Conversation]:
         with self._conn.cursor(row_factory=dict_row) as cur:
+            cursor_filter = ""
+            params: list[Any] = [user_id]
+            if before_created_at is not None:
+                cursor_filter = "AND created_at < %s"
+                params.append(before_created_at)
+            params.append(limit)
             cur.execute(
-                """
+                f"""
                 SELECT id, user_id, created_at, metadata, title, tone_state, summary, summary_embedding
                 FROM conversation
                 WHERE user_id = %s
+                  {cursor_filter}
                 ORDER BY updated_at DESC
                 LIMIT %s
                 """,
-                (user_id, limit),
+                params,
             )
             rows = cur.fetchall()
             return [Conversation(**r) for r in rows]

@@ -27,7 +27,6 @@ export function EvidenceCardGrid({ cards }: { cards: EvidenceCardData[] }) {
               <div className="text-sm font-semibold text-marble">{card.title}</div>
             )}
             <p className="mt-1 text-xs leading-5 text-marble-dim">{card.description}</p>
-            <div className="mt-2 text-[11px] uppercase tracking-wide text-marble-muted">{card.source}</div>
           </div>
         </Card>
       ))}

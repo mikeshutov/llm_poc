@@ -1,281 +1,111 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
-import { agentApi, authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
+import {
+  ATTACHMENT_STATUS,
+  DEFAULT_CONVERSATION_TITLE,
+  FEEDBACK_VALUE,
+  TURN_STATUS,
+  type FeedbackValue,
+} from "../constants/domain-values"
+import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
 import type { components } from "../api/generated"
-import type { Agent, Conversation, Evidence, Job, Message, ResultBlock, UserProfile } from "../types/domain"
+import {
+  appQueryKeys,
+  useAgentsQuery,
+  useConversationMessagesQuery,
+  useConversationModelQuery,
+  useConversationsQuery,
+  useProfileQuery,
+} from "../queries/app-queries"
+import { toAgent, toAssistantMessage, toConversation, toMessage, toRoundtripMessages, toUser } from "../lib/api-mappers"
+import type { Conversation, Job, Message, UserProfile } from "../types/domain"
 
 export type AppDialog = "profile" | "agents" | "jobs" | "model" | "new-user" | null
-
 export const initialJobs: Job[] = []
 
-function toUser(profile: components["schemas"]["UserProfile"]): UserProfile {
-  return {
-    userId: profile.user_id,
-    displayName: profile.display_name ?? profile.user_id,
-    firstName: profile.first_name ?? undefined,
-    lastName: profile.last_name ?? undefined,
-    tone: profile.tone
-      ? {
-          verbosity: profile.tone.verbosity ?? undefined,
-          formality: profile.tone.formality ?? undefined,
-          directness: profile.tone.directness ?? undefined,
-          technicalDepth: profile.tone.technical_depth ?? undefined,
-          humor: profile.tone.humor ?? undefined,
-        }
-      : undefined,
-    defaultModelProvider: profile.default_model_provider ?? undefined,
-    defaultModel: profile.default_model ?? undefined,
-  }
-}
+type ConversationPage = components["schemas"]["Page_Conversation_"]
+type MessagePage = components["schemas"]["ConversationMessagesPage"]
 
-function toMessage(message: components["schemas"]["Message"]): Message {
-  const metadata = message.metadata as {
-    provider?: string
-    model?: string
-    usage?: {
-      input_tokens?: number
-      cached_input_tokens?: number
-      output_tokens?: number
-      total_tokens?: number
-      total_latency_ms?: number
-      computed_total_cost?: string
-    }
-  }
-  const usage = metadata.usage
-  const payload = message.payload ?? {}
-  return {
-    id: message.message_id,
-    roundtripId: message.roundtrip_id ?? undefined,
-    role: message.role === MESSAGE_ROLE_USER ? MESSAGE_ROLE_USER : MESSAGE_ROLE_ASSISTANT,
-    content: message.content,
-    createdAt: message.created_at ?? new Date().toISOString(),
-    metadata: usage
-      ? {
-          provider: metadata.provider,
-          model: metadata.model,
-          inputTokens: usage.input_tokens,
-          cachedInputTokens: usage.cached_input_tokens,
-          outputTokens: usage.output_tokens,
-          totalTokens: usage.total_tokens,
-          totalLatencyMs: usage.total_latency_ms,
-          estimatedCost: usage.computed_total_cost,
-        }
-      : metadata.model
-        ? { provider: metadata.provider, model: metadata.model }
-        : undefined,
-    resultBlocks: toResultBlocks(payload),
-    sources: toSources(payload),
-    followUp: typeof payload.next_question === "string" ? payload.next_question : undefined,
-  }
-}
-
-function toResultBlocks(
-  payload: Record<string, unknown>,
-  fallbackBlocks: Record<string, unknown>[] = [],
-): ResultBlock[] {
-  const rawBlocks: Record<string, unknown>[] = Array.isArray(payload.result)
-    ? payload.result.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object"))
-    : fallbackBlocks
-  const evidenceById =
-    payload.evidence_by_id && typeof payload.evidence_by_id === "object"
-      ? (payload.evidence_by_id as Record<string, Record<string, unknown>>)
-      : {}
-  return rawBlocks.map((rawBlock, index) => {
-    const evidenceIds = Array.isArray(rawBlock.evidence_ids)
-      ? rawBlock.evidence_ids.filter((value): value is string => typeof value === "string")
-      : []
-    const evidence = evidenceIds
-      .map((id): Evidence | null => {
-        const item = evidenceById[id]
-        if (!item) return null
-        return {
-          id,
-          source: typeof item.source === "string" ? item.source : "",
-          type: typeof item.type === "string" ? item.type : "",
-          summary: typeof item.summary === "string" ? item.summary : "",
-          data: item.data && typeof item.data === "object" ? (item.data as Record<string, unknown>) : {},
-          metadata:
-            item.metadata && typeof item.metadata === "object" ? (item.metadata as Record<string, unknown>) : {},
-        }
-      })
-      .filter((item): item is Evidence => item !== null)
-    return {
-      id: `block-${index}`,
-      content: typeof rawBlock.content === "string" ? rawBlock.content : undefined,
-      kind: "markdown",
-      evidenceIds,
-      evidence,
-      metadata: { payload },
-    }
+function flattenConversations(data: InfiniteData<ConversationPage, unknown> | undefined): Conversation[] {
+  const seen = new Set<string>()
+  return (data?.pages.flatMap((page) => page.items) ?? []).flatMap((item) => {
+    if (seen.has(item.conversation_id)) return []
+    seen.add(item.conversation_id)
+    return [toConversation(item)]
   })
 }
 
-function toSources(payload: Record<string, unknown>) {
-  const evidenceById =
-    payload.evidence_by_id && typeof payload.evidence_by_id === "object"
-      ? (payload.evidence_by_id as Record<string, Record<string, unknown>>)
-      : {}
-  const usedIds = Array.isArray(payload.used_evidence_ids)
-    ? payload.used_evidence_ids.filter((value): value is string => typeof value === "string")
-    : Object.keys(evidenceById)
-  return usedIds.flatMap((id) => {
-    const item = evidenceById[id]
-    if (!item) return []
-    const data = item.data && typeof item.data === "object" ? (item.data as Record<string, unknown>) : {}
-    const urls = Array.isArray(data.urls) ? data.urls : []
-    const urlValue = urls.find((value) => typeof value === "string" || (value && typeof value === "object"))
-    const url =
-      typeof urlValue === "string"
-        ? urlValue
-        : urlValue && typeof urlValue === "object" && "url" in urlValue
-          ? String(urlValue.url)
-          : undefined
-    return [
-      {
-        sourceId: id,
-        title: typeof data.title === "string" ? data.title : typeof item.summary === "string" ? item.summary : id,
-        url,
-        excerpt: typeof item.summary === "string" ? item.summary : undefined,
-      },
-    ]
-  })
-}
-
-function toConversation(
-  conversation: components["schemas"]["Conversation"],
-  messages: Message[] = [],
-  modelConfig?: components["schemas"]["ModelConfig"],
-): Conversation {
-  return {
-    id: conversation.conversation_id,
-    title: conversation.title ?? "New conversation",
-    updatedAt: conversation.updated_at ?? conversation.created_at ?? new Date().toISOString(),
-    messages,
-    modelProvider: modelConfig?.provider ?? undefined,
-    model: modelConfig?.model ?? undefined,
-    modelInherited: modelConfig?.inherited,
-  }
-}
-
-function mergeMessage(messages: Message[], message: Message): Message[] {
-  const existingIndex = messages.findIndex((item) => item.id === message.id)
-  if (existingIndex === -1) return [...messages, message]
-
-  return messages.map((item) => (item.id === message.id ? message : item))
+function flattenMessages(data: InfiniteData<MessagePage, unknown> | undefined): Message[] {
+  const seen = new Set<string>()
+  return (
+    data?.pages
+      .slice()
+      .reverse()
+      .flatMap((page) => page.items) ?? []
+  ).flatMap((roundtrip) =>
+    toRoundtripMessages(roundtrip).filter((message) => {
+      if (seen.has(message.id)) return false
+      seen.add(message.id)
+      return true
+    }),
+  )
 }
 
 function mergeMessages(messages: Message[], incoming: Message[]): Message[] {
-  return incoming.reduce(mergeMessage, messages)
+  const byId = new Map(messages.map((message) => [message.id, message]))
+  incoming.forEach((message) => byId.set(message.id, message))
+  return [...byId.values()]
 }
 
-type TurnSource = components["schemas"]["Source"]
-
-function toAssistantMessage(turn: components["schemas"]["Turn"], sources: TurnSource[] = []): Message | undefined {
-  if (!turn.answer) return undefined
-
-  return {
-    id: turn.turn_id,
-    role: MESSAGE_ROLE_ASSISTANT,
-    content: turn.answer,
-    createdAt: turn.completed_at ?? new Date().toISOString(),
-    roundtripId: turn.turn_id,
-    resultBlocks: toResultBlocks(turn.payload ?? {}, turn.result_blocks ?? []),
-    metadata: turn.usage
-      ? {
-          provider: turn.provider ?? undefined,
-          model: turn.model ?? undefined,
-          inputTokens: turn.usage.input_tokens,
-          cachedInputTokens: turn.usage.cached_input_tokens,
-          outputTokens: turn.usage.output_tokens,
-          totalTokens: turn.usage.total_tokens,
-          totalLatencyMs: turn.usage.total_latency_ms,
-          estimatedCost: turn.usage.computed_total_cost,
-        }
-      : turn.model || turn.duration_ms
-        ? {
-            provider: turn.provider ?? undefined,
-            model: turn.model ?? undefined,
-            totalLatencyMs: turn.duration_ms ?? undefined,
-          }
-        : undefined,
-    sources: sources.map((source) => ({
-      sourceId: source.source_id,
-      title: source.title ?? source.source_id,
-      url: source.url ?? undefined,
-      excerpt: source.excerpt ?? undefined,
-    })),
-  }
-}
-
-function toAgent(agent: components["schemas"]["Agent"]): Agent {
-  return {
-    id: agent.agent_id,
-    name: agent.name,
-    description: agent.description ?? "",
-    enabled: agent.configuration?.is_active ?? true,
-  }
-}
-
-async function waitForTurn(turnId: string) {
-  let current = await turnApi.get(turnId)
-  while (current.status === "queued" || current.status === "running") {
+async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQueryClient>) {
+  let current = await queryClient.fetchQuery({
+    queryKey: appQueryKeys.turn(turnId),
+    queryFn: () => turnApi.get(turnId),
+    staleTime: 0,
+  })
+  while (current.status === TURN_STATUS.QUEUED || current.status === TURN_STATUS.RUNNING) {
     await new Promise((resolve) => setTimeout(resolve, 500))
-    current = await turnApi.get(turnId)
+    current = await queryClient.fetchQuery({
+      queryKey: appQueryKeys.turn(turnId),
+      queryFn: () => turnApi.get(turnId),
+      staleTime: 0,
+    })
   }
   return current
 }
 
 export function useAppState() {
-  const [conversations, setConversations] = useState<Conversation[]>([])
-  const [activeId, setActiveId] = useState("")
-  const [users, setUsers] = useState<UserProfile[]>([])
+  const queryClient = useQueryClient()
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null)
   const [selectedUserId, setSelectedUserId] = useState("")
-  const [agents, setAgents] = useState<Agent[]>([])
+  const [users, setUsers] = useState<UserProfile[]>([])
+  const [activeId, setActiveId] = useState("")
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<AppDialog>(null)
   const [modelConversationId, setModelConversationId] = useState<string | null>(null)
-
-  const loadUser = useCallback(async (userId: string) => {
-    const session = await authApi.createSession({ user_id: userId })
-    setAccessToken(session.access_token)
-    const [profile, conversationPage, availableAgents] = await Promise.all([
-      identityApi.get(),
-      conversationApi.list(),
-      agentApi.list(),
-    ])
-    const loadedConversations = await Promise.all(
-      conversationPage.items.map(async (conversation) => {
-        const [messages, modelConfig] = await Promise.all([
-          conversationApi.messages(conversation.conversation_id),
-          conversationApi.modelConfig(conversation.conversation_id),
-        ])
-        return toConversation(conversation, messages.items.map(toMessage), modelConfig)
-      }),
-    )
-    setUsers((current) => {
-      const loadedUser = toUser(profile)
-      return current.some((user) => user.userId === loadedUser.userId)
-        ? current.map((user) => (user.userId === loadedUser.userId ? loadedUser : user))
-        : [...current, loadedUser]
-    })
-    setSelectedUserId(userId)
-    setAgents(availableAgents.map(toAgent))
-    setConversations(loadedConversations)
-    setActiveId(loadedConversations[0]?.id ?? "")
-    return loadedConversations
-  }, [])
+  const [optimisticMessages, setOptimisticMessages] = useState<Record<string, Message[]>>({})
+  const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
 
   useEffect(() => {
     let cancelled = false
     authApi
       .profiles()
       .then(async (profiles) => {
+        if (cancelled) return
+        setUsers(
+          profiles.map((profile) => ({
+            userId: profile.user_id,
+            displayName: profile.display_name ?? profile.user_id,
+          })),
+        )
         const userId = profiles[0]?.user_id ?? "dev-user"
-        if (!cancelled) {
-          setUsers(profiles.map(toUser))
-          await loadUser(userId)
-        }
+        const session = await authApi.createSession({ user_id: userId })
+        if (cancelled) return
+        setAccessToken(session.access_token)
+        setSelectedUserId(userId)
+        setSessionUserId(userId)
       })
       .catch(() => {
         if (!cancelled) setUsers([])
@@ -283,257 +113,222 @@ export function useAppState() {
     return () => {
       cancelled = true
     }
-  }, [loadUser])
+  }, [])
 
-  const activeConversation = conversations.find((conversation) => conversation.id === activeId) ?? {
-    id: "",
-    title: "New conversation",
-    updatedAt: new Date().toISOString(),
-    messages: [],
+  const profileQuery = useProfileQuery(sessionUserId)
+  const agentsQuery = useAgentsQuery(Boolean(sessionUserId))
+  const conversationsQuery = useConversationsQuery(sessionUserId)
+  const conversations = useMemo(() => flattenConversations(conversationsQuery.data), [conversationsQuery.data])
+  const resolvedActiveId = activeId || conversations[0]?.id || ""
+  const messageQuery = useConversationMessagesQuery(sessionUserId, resolvedActiveId)
+  const modelQuery = useConversationModelQuery(sessionUserId, resolvedActiveId)
+  const modelDialogQuery = useConversationModelQuery(sessionUserId, modelConversationId ?? "")
+
+  const profile = profileQuery.data ? toUser(profileQuery.data) : undefined
+  const visibleUsers = useMemo(
+    () =>
+      profile && !users.some((item) => item.userId === profile.userId)
+        ? [...users, profile]
+        : users.map((item) => (profile && item.userId === profile.userId ? profile : item)),
+    [profile, users],
+  )
+  const serverMessages = useMemo(() => flattenMessages(messageQuery.data), [messageQuery.data])
+  const activeSummary = conversations.find((conversation) => conversation.id === resolvedActiveId)
+  const activeMessages = mergeMessages(serverMessages, optimisticMessages[resolvedActiveId] ?? []).map((message) => ({
+    ...message,
+    feedback: feedback[message.id] ?? message.feedback,
+  }))
+  const activeConversation: Conversation = activeSummary
+    ? {
+        ...activeSummary,
+        messages: activeMessages,
+        modelProvider: modelQuery.data?.provider ?? activeSummary.modelProvider,
+        model: modelQuery.data?.model ?? activeSummary.model,
+        modelInherited: modelQuery.data?.inherited ?? activeSummary.modelInherited,
+      }
+    : {
+        id: resolvedActiveId,
+        title: DEFAULT_CONVERSATION_TITLE,
+        updatedAt: new Date().toISOString(),
+        messages: activeMessages,
+        modelProvider: modelQuery.data?.provider ?? undefined,
+        model: modelQuery.data?.model ?? undefined,
+        modelInherited: modelQuery.data?.inherited,
+      }
+
+  const selectConversation = useCallback((conversationId: string) => {
+    setActiveId(conversationId)
+    setSidebarOpen(false)
+  }, [])
+
+  const prependConversation = (conversation: components["schemas"]["Conversation"]) => {
+    queryClient.setQueryData<InfiniteData<ConversationPage, unknown>>(
+      appQueryKeys.conversations(sessionUserId ?? ""),
+      (old) => {
+        if (!old) return old
+        return {
+          ...old,
+          pages: old.pages.map((page, index) =>
+            index === 0 ? { ...page, items: [conversation, ...page.items] } : page,
+          ),
+        }
+      },
+    )
   }
 
-  const createConversation = async () => {
-    const created = await conversationApi.create({ title: "New conversation", metadata: {} })
-    const conversation = toConversation(created, [], await conversationApi.modelConfig(created.conversation_id))
-    setConversations((current) => [conversation, ...current])
+  const createConversation = async (): Promise<Conversation> => {
+    const created = await conversationApi.create({ metadata: {} })
+    prependConversation(created)
+    await queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") })
+    queryClient.setQueryData(appQueryKeys.conversationMessages(sessionUserId ?? "", created.conversation_id), undefined)
+    const conversation = toConversation(created)
     setActiveId(conversation.id)
     setSidebarOpen(false)
-  }
-
-  const deleteConversation = async (id: string) => {
-    await conversationApi.delete(id)
-    setConversations((current) => {
-      const remaining = current.filter((conversation) => conversation.id !== id)
-      setActiveId(id === activeId ? (remaining[0]?.id ?? "") : activeId)
-      return remaining
-    })
+    return conversation
   }
 
   const sendMessage = async (text: string, file?: File) => {
-    if (!activeId || busy) return
+    if (busy) return
     setBusy(true)
+    const conversationId = resolvedActiveId || (await createConversation()).id
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
       role: MESSAGE_ROLE_USER,
       content: text,
       createdAt: new Date().toISOString(),
-      attachments: file ? [{ name: file.name, type: file.type, status: "uploading" }] : undefined,
+      attachments: file ? [{ name: file.name, type: file.type, status: ATTACHMENT_STATUS.UPLOADING }] : undefined,
     }
-    setConversations((current) =>
-      current.map((conversation) =>
-        conversation.id === activeId
-          ? { ...conversation, messages: [...conversation.messages, userMessage] }
-          : conversation,
-      ),
-    )
+    setOptimisticMessages((current) => ({
+      ...current,
+      [conversationId]: [...(current[conversationId] ?? []), userMessage],
+    }))
     try {
       const asset = file ? await fileApi.upload(file) : undefined
-      const turn = await turnApi.create(activeId, {
+      const turn = await turnApi.create(conversationId, {
         query: text,
         asset_ids: asset ? [asset.asset_id] : [],
         metadata: {},
       })
-      const completedTurn = turn.answer ? turn : await waitForTurn(turn.turn_id)
-      if (completedTurn.status === "completed") {
+      const completedTurn = turn.answer ? turn : await waitForTurn(turn.turn_id, queryClient)
+      if (completedTurn.status === TURN_STATUS.COMPLETED) {
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
-        let assistantMessage = toAssistantMessage(completedTurn, sources)
-
-        if (!assistantMessage) {
-          const latestMessages = await conversationApi.messages(activeId)
-          assistantMessage = latestMessages.items
-            .map(toMessage)
-            .find((message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === completedTurn.turn_id)
-          if (assistantMessage && sources.length) {
-            assistantMessage = {
-              ...assistantMessage,
-              sources: sources.map((source) => ({
-                sourceId: source.source_id,
-                title: source.title ?? source.source_id,
-                url: source.url ?? undefined,
-                excerpt: source.excerpt ?? undefined,
-              })),
-            }
-          }
-        }
-
-        if (assistantMessage) {
-          setConversations((current) =>
-            current.map((conversation) =>
-              conversation.id === activeId
-                ? { ...conversation, messages: mergeMessage(conversation.messages, assistantMessage) }
-                : conversation,
-            ),
-          )
-        }
-      } else if (completedTurn.status === "failed") {
-        setConversations((current) =>
-          current.map((conversation) =>
-            conversation.id === activeId
-              ? {
-                  ...conversation,
-                  messages: [
-                    ...conversation.messages,
-                    {
-                      id: `${completedTurn.turn_id}-error`,
-                      role: MESSAGE_ROLE_ASSISTANT,
-                      content: "The request could not be completed.",
-                      createdAt: new Date().toISOString(),
-                      roundtripId: completedTurn.turn_id,
-                    },
-                  ],
-                }
-              : conversation,
-          ),
-        )
+        const assistant = toAssistantMessage(completedTurn, sources)
+        if (assistant)
+          setOptimisticMessages((current) => ({
+            ...current,
+            [conversationId]: [...(current[conversationId] ?? []), assistant],
+          }))
+        await Promise.all([
+          queryClient.refetchQueries({
+            queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", conversationId),
+          }),
+          queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
+        ])
+        setOptimisticMessages((current) => ({ ...current, [conversationId]: [] }))
+      } else if (completedTurn.status === TURN_STATUS.FAILED) {
+        setOptimisticMessages((current) => ({
+          ...current,
+          [conversationId]: [
+            ...(current[conversationId] ?? []),
+            {
+              id: `${completedTurn.turn_id}-error`,
+              role: MESSAGE_ROLE_ASSISTANT,
+              content: "The request could not be completed.",
+              createdAt: new Date().toISOString(),
+              roundtripId: completedTurn.turn_id,
+            },
+          ],
+        }))
       }
     } finally {
       setBusy(false)
     }
+  }
+
+  const deleteConversation = async (conversationId: string) => {
+    const key = appQueryKeys.conversations(sessionUserId ?? "")
+    const previous = queryClient.getQueryData<InfiniteData<ConversationPage, unknown>>(key)
+    queryClient.setQueryData<InfiniteData<ConversationPage, unknown>>(key, (old) =>
+      old
+        ? {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              items: page.items.filter((item) => item.conversation_id !== conversationId),
+            })),
+          }
+        : old,
+    )
+    try {
+      await conversationApi.delete(conversationId)
+      if (resolvedActiveId === conversationId) setActiveId("")
+      queryClient.removeQueries({ queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", conversationId) })
+      queryClient.removeQueries({ queryKey: appQueryKeys.conversationModel(sessionUserId ?? "", conversationId) })
+    } catch (error) {
+      queryClient.setQueryData(key, previous)
+      throw error
+    }
+  }
+
+  const loadPreviousMessages = async (conversationId: string) => {
+    if (conversationId === resolvedActiveId && messageQuery.hasNextPage && !messageQuery.isFetchingNextPage)
+      await messageQuery.fetchNextPage()
+  }
+
+  const loadMoreConversations = async () => {
+    if (conversationsQuery.hasNextPage && !conversationsQuery.isFetchingNextPage)
+      await conversationsQuery.fetchNextPage()
   }
 
   const replayMessage = async (turnId: string) => {
     if (busy) return
     setBusy(true)
     try {
-      const replayResponse = await turnApi.replay(turnId)
-
-      // Keep the UI usable while an already-running API process still returns
-      // the legacy pending Turn response. The new contract returns ReplayState
-      // and follows this branch with a separate turn submission below.
-      if ("turn_id" in replayResponse) {
-        const legacyTurn = replayResponse
-        const replayConversation = await conversationApi.get(legacyTurn.conversation_id)
-        const replayMessages = await conversationApi.messages(legacyTurn.conversation_id)
-        const replay = toConversation(replayConversation, replayMessages.items.map(toMessage))
-        setConversations((current) => [replay, ...current.filter((conversation) => conversation.id !== replay.id)])
-        setActiveId(replay.id)
-
-        const completedTurn = legacyTurn.answer ? legacyTurn : await waitForTurn(legacyTurn.turn_id)
-        if (completedTurn.status === "completed") {
-          const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
-          const assistantMessage = toAssistantMessage(completedTurn, sources)
-          const latestMessages = await conversationApi.messages(replay.id).catch(() => undefined)
-          const completedMessages = assistantMessage ? [assistantMessage] : []
-          setConversations((current) =>
-            current.map((conversation) =>
-              conversation.id === replay.id
-                ? {
-                    ...conversation,
-                    messages: mergeMessages(conversation.messages, [
-                      ...completedMessages,
-                      ...(latestMessages?.items.map(toMessage) ?? []),
-                    ]),
-                  }
-                : conversation,
-            ),
-          )
-        }
-        return
-      }
-
-      const replayState = replayResponse
-      const replay = toConversation(replayState.conversation, replayState.messages?.map(toMessage) ?? [])
-      setConversations((current) => [replay, ...current.filter((conversation) => conversation.id !== replay.id)])
-      setActiveId(replay.id)
-
-      const userMessage: Message = {
-        id: `pending-${Date.now()}`,
-        role: MESSAGE_ROLE_USER,
-        content: replayState.prompt,
-        createdAt: new Date().toISOString(),
-      }
-      setConversations((current) =>
-        current.map((conversation) =>
-          conversation.id === replay.id
-            ? { ...conversation, messages: [...conversation.messages, userMessage] }
-            : conversation,
-        ),
-      )
-
-      const replayTurn = await turnApi.create(replay.id, {
-        query: replayState.prompt,
+      const replay = await turnApi.replay(turnId)
+      if (!("conversation" in replay)) return
+      const replayConversation = toConversation(replay.conversation, (replay.messages ?? []).map(toMessage))
+      prependConversation(replay.conversation)
+      setActiveId(replayConversation.id)
+      const replayTurn = await turnApi.create(replayConversation.id, {
+        query: replay.prompt,
         asset_ids: [],
         metadata: { replay_of: turnId },
       })
-      const completedTurn = replayTurn.answer ? replayTurn : await waitForTurn(replayTurn.turn_id)
-
-      if (completedTurn.status === "completed") {
-        const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
-        let assistantMessage = toAssistantMessage(completedTurn, sources)
-
-        if (!assistantMessage) {
-          const latestMessages = await conversationApi.messages(replay.id)
-          assistantMessage = latestMessages.items
-            .map(toMessage)
-            .find((message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === completedTurn.turn_id)
-        }
-
-        if (assistantMessage) {
-          const latestMessages = await conversationApi.messages(replay.id).catch(() => undefined)
-          setConversations((current) =>
-            current.map((conversation) =>
-              conversation.id === replay.id
-                ? {
-                    ...conversation,
-                    messages: mergeMessages(
-                      mergeMessage(conversation.messages, assistantMessage),
-                      latestMessages?.items.map(toMessage) ?? [],
-                    ),
-                  }
-                : conversation,
-            ),
-          )
-        }
-      } else if (completedTurn.status === "failed") {
-        setConversations((current) =>
-          current.map((conversation) =>
-            conversation.id === replay.id
-              ? {
-                  ...conversation,
-                  messages: mergeMessage(conversation.messages, {
-                    id: `${completedTurn.turn_id}-error`,
-                    role: MESSAGE_ROLE_ASSISTANT,
-                    content: "The replay could not be completed.",
-                    createdAt: new Date().toISOString(),
-                    roundtripId: completedTurn.turn_id,
-                  }),
-                }
-              : conversation,
-          ),
-        )
+      const completedTurn = replayTurn.answer ? replayTurn : await waitForTurn(replayTurn.turn_id, queryClient)
+      if (completedTurn.status === TURN_STATUS.COMPLETED) {
+        await Promise.all([
+          queryClient.refetchQueries({
+            queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", replayConversation.id),
+          }),
+          queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
+        ])
       }
     } finally {
       setBusy(false)
     }
   }
 
-  const updateFeedback = async (messageId: string, value: "up" | "down") => {
-    const message = activeConversation.messages.find((item) => item.id === messageId)
-    if (message?.roundtripId) {
-      await turnApi.saveFeedback(message.roundtripId, { rating: value === "up" ? 1 : -1 })
+  const updateFeedback = async (messageId: string, value: FeedbackValue) => {
+    const message = activeMessages.find((item) => item.id === messageId)
+    const previous = feedback[messageId]
+    setFeedback((current) => ({ ...current, [messageId]: value }))
+    try {
+      if (message?.roundtripId)
+        await turnApi.saveFeedback(message.roundtripId, { rating: value === FEEDBACK_VALUE.UP ? 1 : -1 })
+    } catch (error) {
+      setFeedback((current) => {
+        const next = { ...current }
+        if (previous) next[messageId] = previous
+        else delete next[messageId]
+        return next
+      })
+      throw error
     }
-    setConversations((current) =>
-      current.map((conversation) => ({
-        ...conversation,
-        messages: conversation.messages.map((item) => (item.id === messageId ? { ...item, feedback: value } : item)),
-      })),
-    )
   }
 
   const saveConversationModel = async (conversationId: string, config: components["schemas"]["ModelConfig"]) => {
     const saved = await conversationApi.updateModelConfig(conversationId, config)
-    setConversations((current) =>
-      current.map((conversation) =>
-        conversation.id === conversationId
-          ? {
-              ...conversation,
-              modelProvider: saved.provider ?? undefined,
-              model: saved.model ?? undefined,
-              modelInherited: saved.inherited,
-            }
-          : conversation,
-      ),
-    )
+    queryClient.setQueryData(appQueryKeys.conversationModel(sessionUserId ?? "", conversationId), saved)
     return saved
   }
 
@@ -541,43 +336,34 @@ export function useAppState() {
     const profile = await identityApi.update({ default_model_provider: provider, default_model: model })
     const loadedUser = toUser(profile)
     setUsers((current) => current.map((user) => (user.userId === loadedUser.userId ? loadedUser : user)))
-    const currentConversations = conversations
-    const refreshedModels = await Promise.all(
-      currentConversations.map(
-        async (conversation) => [conversation.id, await conversationApi.modelConfig(conversation.id)] as const,
-      ),
-    )
-    const modelByConversation = new Map(refreshedModels)
-    setConversations((current) =>
-      current.map((conversation) => {
-        const config = modelByConversation.get(conversation.id)
-        return config && conversation.modelInherited
-          ? {
-              ...conversation,
-              modelProvider: config.provider ?? undefined,
-              model: config.model ?? undefined,
-              modelInherited: config.inherited,
-            }
-          : conversation
-      }),
-    )
-    return loadedUser
+    queryClient.setQueryData(appQueryKeys.profile(sessionUserId ?? ""), profile)
+    await queryClient.invalidateQueries({ queryKey: ["conversation-model"] })
   }
 
   return {
     conversations,
-    activeId,
+    activeId: resolvedActiveId,
     activeConversation,
-    users,
+    activeModelConfig: modelQuery.data,
+    modelDialogConfig: modelDialogQuery.data,
+    users: visibleUsers,
     selectedUserId,
-    agents,
+    agents: agentsQuery.data?.map(toAgent) ?? [],
     sidebarOpen,
     busy,
+    loadingPrevious: messageQuery.isFetchingNextPage,
+    loadingMoreConversations: conversationsQuery.isFetchingNextPage,
     dialog,
     modelConversationId,
-    setActiveId,
+    setActiveId: selectConversation,
     setUsers,
-    setSelectedUserId: (userId: string) => void loadUser(userId),
+    setSelectedUserId: async (userId: string) => {
+      const session = await authApi.createSession({ user_id: userId })
+      setAccessToken(session.access_token)
+      setSelectedUserId(userId)
+      setSessionUserId(userId)
+      setActiveId("")
+    },
     setSidebarOpen,
     setDialog,
     setModelConversationId,
@@ -585,6 +371,8 @@ export function useAppState() {
     deleteConversation,
     sendMessage,
     replayMessage,
+    loadPreviousMessages,
+    loadMoreConversations,
     updateFeedback,
     saveConversationModel,
     saveUserModel,

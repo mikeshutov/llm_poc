@@ -1,4 +1,5 @@
 import { X } from "lucide-react"
+import { createPortal } from "react-dom"
 import { Button } from "./button"
 
 type DialogProps = {
@@ -11,7 +12,7 @@ type DialogProps = {
 
 export function Dialog({ open, title, description, onClose, children }: DialogProps) {
   if (!open) return null
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
       role="dialog"
@@ -30,6 +31,7 @@ export function Dialog({ open, title, description, onClose, children }: DialogPr
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

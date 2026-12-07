@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import fnmatch
 import mimetypes
 import re
 import shutil
 from pathlib import Path
+from enum import Enum
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
@@ -12,19 +12,18 @@ from pydantic import BaseModel, Field
 from agent_runtime.context import current_agent_state
 from assets.files.storage import conversation_workspace_path, scoped_file_path
 from assets.files.urls import static_file_url
-from assets.files.models import FileListResult
 from assets.files.file_types import FileType, TEXT_CONTENT_FILE_TYPES, WORKSPACE_FILE_TYPES
 from assets.files.writer import normalize_file_format, write_file
 from assets.models import AssetOrigin
 from assets.repository.asset_repository import AssetRepository
 from common.config import ANONYMOUS_OWNER, UTF8_ENCODING
 from capabilities.registry.constants import (
-    TOOL_NAME_WORKSPACE_FILE_DELETE,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_DELETE,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_WRITE,
+    TOOL_NAME_FILE_PROMOTE,
     TOOL_RESULT_TYPE_WORKSPACE_FILE,
 )
 from retrieval.evidence import EvidenceView, ToolResult
@@ -74,20 +73,22 @@ class WorkspaceEditArgs(WorkspaceFileNameArgs):
     replace_all: bool = False
 
 
-class WorkspaceListArgs(BaseModel):
-    query: str | None = Field(
-        default=None,
-        description="Optional case-insensitive file name search or glob, such as '*.py' or 'report'.",
-    )
-    regex: str | None = Field(
-        default=None,
-        description="Optional regular expression matched against the relative file name.",
+class FileScope(str, Enum):
+    WORKSPACE = "workspace"
+    ARTIFACT = "artifact"
+    ALL = "all"
+
+
+class FileSearchArgs(BaseModel):
+    regex: str = Field(..., min_length=1, description="Regular expression matched against file names.")
+    scope: FileScope = Field(
+        default="all",
+        description="Search only conversation workspace files, only managed artifacts, or both.",
     )
     search_file_contents: bool = Field(
         default=False,
-        description="When true, also search matching text-file contents using query or regex.",
+        description="When true, also apply the regular expression to searchable text-file contents.",
     )
-    recursive: bool = Field(default=True, description="Search nested directories when true.")
 
 
 class WorkspacePromoteArgs(BaseModel):
@@ -183,8 +184,8 @@ def _result(
     return ToolResult(result=payload, evidence=[evidence])
 
 
-@tool(TOOL_NAME_WORKSPACE_FILE_WRITE, args_schema=WorkspaceWriteArgs, description="Write UTF-8 text to a file in the current conversation workspace, including arbitrary source-code extensions.")
-def workspace_file_write(
+@tool(TOOL_NAME_FILE_WRITE, args_schema=WorkspaceWriteArgs, description="Write UTF-8 text to a file in the current conversation workspace, including arbitrary source-code extensions.")
+def file_write(
     file_name: str,
     content: str = "",
     overwrite: bool = False,
@@ -210,8 +211,8 @@ def workspace_file_write(
     )
 
 
-@tool(TOOL_NAME_WORKSPACE_FILE_READ, args_schema=WorkspaceReadArgs, description="Read UTF-8 text from a file in the current conversation workspace.")
-def workspace_file_read(
+@tool(TOOL_NAME_FILE_READ, args_schema=WorkspaceReadArgs, description="Read UTF-8 text from a file in the current conversation workspace.")
+def file_read(
     file_name: str,
     options: WorkspaceReadOptions | None = None,
 ) -> ToolResult:
@@ -232,8 +233,8 @@ def workspace_file_read(
     return _result(target, "read", content=content)
 
 
-@tool(TOOL_NAME_WORKSPACE_FILE_EDIT, args_schema=WorkspaceEditArgs, description="Apply an exact text replacement to a named file in the root of the current conversation workspace.")
-def workspace_file_edit(
+@tool(TOOL_NAME_FILE_EDIT, args_schema=WorkspaceEditArgs, description="Apply an exact text replacement to a named file in the root of the current conversation workspace.")
+def file_edit(
     file_name: str,
     find: str,
     replace: str = "",
@@ -255,50 +256,65 @@ def workspace_file_edit(
     )
 
 
-@tool(TOOL_NAME_WORKSPACE_FILE_LIST, args_schema=WorkspaceListArgs, description="Search and list files in the current conversation workspace using a name query or regular expression, with optional text-content search.")
-def workspace_file_list(
-    query: str | None = None,
-    regex: str | None = None,
+@tool(TOOL_NAME_FILE_SEARCH, args_schema=FileSearchArgs, description="Search conversation workspace files and managed artifacts with a regular expression, optionally including searchable text-file contents.")
+def file_search(
+    regex: str,
+    scope: FileScope = FileScope.ALL,
     search_file_contents: bool = False,
-    recursive: bool = True,
 ) -> ToolResult:
-    directory = _workspace_root()
-    candidates = directory.rglob("*") if recursive else directory.iterdir()
-    normalized_query = query.strip().casefold() if query else ""
     try:
-        filename_pattern = re.compile(regex, re.IGNORECASE) if regex else None
+        pattern = re.compile(regex, re.IGNORECASE)
     except re.error as exc:
-        raise ValueError(f"Invalid file name regular expression: {exc}") from exc
-    items = []
-    for item in candidates:
-        if not item.is_file():
-            continue
-        relative = _relative(item)
-        normalized_relative = relative.casefold()
-        name_matches = not normalized_query and filename_pattern is None
-        if normalized_query and (
-            normalized_query in normalized_relative
-            or fnmatch.fnmatch(normalized_relative, normalized_query)
-        ):
-            name_matches = True
-        if filename_pattern and filename_pattern.search(relative):
-            name_matches = True
-        if search_file_contents and (normalized_query or filename_pattern):
-            text = _read_searchable_text(item)
-            if text is not None:
+        raise ValueError(f"Invalid file search regular expression: {exc}") from exc
+
+    matches: list[dict[str, object]] = []
+    if scope in {FileScope.WORKSPACE, FileScope.ALL}:
+        directory = _workspace_root()
+        for item in directory.rglob("*"):
+            if not item.is_file():
+                continue
+            relative = _relative(item)
+            name_matches = bool(pattern.search(relative))
+            content_matches = search_file_contents and bool(
+                (text := _read_searchable_text(item)) is not None and pattern.search(text)
+            )
+            if name_matches or content_matches:
+                matches.append({"name": relative, "type": "workspace"})
+
+    if scope in {FileScope.ARTIFACT, FileScope.ALL}:
+        active_state = current_agent_state.get()
+        user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
+        for file in AssetRepository().list_files(user_id=user_id):
+            name_matches = bool(pattern.search(file.name))
+            content_matches = False
+            if search_file_contents and not name_matches:
                 content_matches = bool(
-                    normalized_query and normalized_query in text.casefold()
-                ) or bool(filename_pattern and filename_pattern.search(text))
-                name_matches = name_matches or content_matches
-        if not name_matches:
-            continue
-        items.append(relative)
-    items.sort()
-    return _result(directory, "listed", items=items)
+                    (text := _read_searchable_text(Path(file.storage_path))) is not None and pattern.search(text)
+                )
+            if name_matches or content_matches:
+                matches.append({
+                    "name": file.name,
+                    "type": "artifact",
+                    "file_id": str(file.id),
+                    "mime_type": file.mime_type,
+                })
+
+    matches.sort(key=lambda item: (str(item["type"]), str(item["name"]).casefold()))
+    evidence = [
+        EvidenceView(
+            summary=f"Found {item['type']} file: {item['name']}",
+            source=TOOL_NAME_FILE_SEARCH,
+            type="file",
+            metadata=item,
+            data={"title": item["name"]},
+        )
+        for item in matches
+    ]
+    return ToolResult(result={"files": matches, "scope": scope.value, "regex": regex}, evidence=evidence)
 
 
-@tool(TOOL_NAME_WORKSPACE_FILE_DELETE, args_schema=WorkspaceFileNameArgs, description="Delete a named file from the current conversation workspace.")
-def workspace_file_delete(file_name: str) -> ToolResult:
+@tool(TOOL_NAME_FILE_DELETE, args_schema=WorkspaceFileNameArgs, description="Delete a named file from the current conversation workspace.")
+def file_delete(file_name: str) -> ToolResult:
     target = _safe_file_name(file_name)
     if not target.is_file():
         raise ValueError(f"Workspace file does not exist: '{file_name}'.")
@@ -307,11 +323,11 @@ def workspace_file_delete(file_name: str) -> ToolResult:
 
 
 @tool(
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_PROMOTE,
     args_schema=WorkspacePromoteArgs,
     description="Copy one or more completed workspace files into the user's managed files area, overwriting managed files with the same names, and return downloadable evidence for each.",
 )
-def workspace_file_promote(file_names: list[str]) -> ToolResult:
+def file_promote(file_names: list[str]) -> ToolResult:
     sources = [_safe_file_name(file_name) for file_name in file_names]
     for file_name, source in zip(file_names, sources):
         if not source.is_file():
@@ -351,7 +367,7 @@ def workspace_file_promote(file_names: list[str]) -> ToolResult:
         file_url = static_file_url(file.storage_path)
         evidence.append(EvidenceView(
             summary="Workspace file copied to managed files and is available for download.",
-            source=TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+            source=TOOL_NAME_FILE_PROMOTE,
         type="file",
         metadata={
                 "file_id": str(file.id),
@@ -371,14 +387,11 @@ def workspace_file_promote(file_names: list[str]) -> ToolResult:
 
 
 __all__ = [
-    "workspace_file_write",
-    "workspace_file_read",
-    "workspace_file_edit",
-    "workspace_file_list",
-    "workspace_file_delete",
-    "workspace_file_promote",
+    "file_write",
+    "file_read",
+    "file_edit",
+    "file_search",
+    "file_delete",
+    "file_promote",
 ]
-
-
-
 

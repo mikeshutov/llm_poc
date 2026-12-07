@@ -11,8 +11,8 @@ def test_delegate_domain_permissions_come_from_its_profile():
     assert DELEGATE_PROFILE.allowed_categories <= TOOL_CATEGORIES.keys()
     assert {
         "web_search", "web_fetch", "search_facts", "math_calculate", "add_checkpoint",
-        "discover_capabilities", "memory_lookup_evidence", "workspace_file_write",
-        "workspace_file_read", "workspace_file_promote",
+        "discover_capabilities", "memory_lookup_evidence", "file_write",
+        "file_read", "file_promote",
     } <= DELEGATE_PROFILE.tool_names
     assert "file_delete" not in DELEGATE_PROFILE.tool_names
     assert "writing_templates" not in DELEGATE_PROFILE.tool_names
@@ -50,7 +50,7 @@ def test_delegates_discover_research_and_lookup_before_first_reasoning_prompt(
         assert discovered == [child]
         _, tools = build_subagent_decision_prompt(child)
         assert required | {
-            "discover_capabilities", "workspace_file_write", "workspace_file_edit", "workspace_file_promote",
+            "discover_capabilities", "file_write", "file_edit", "file_promote",
         } <= {tool.name for tool in tools}
         return child
 

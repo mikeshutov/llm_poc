@@ -6,7 +6,7 @@ from agent_runtime.models.agent_profile import (
     AgentProfile,
 )
 from capabilities.discovery.discover_capabilities_tool import CAPABILITY_DISCOVERY_TOOL
-from capabilities.registry.tools import CHECKPOINT_TOOLS, WORKSPACE_TOOLS
+from capabilities.registry.tools import CHECKPOINT_TOOLS, FILE_TOOLS
 from capabilities.registry.constants import (
     TOOL_CATEGORY_PRODUCTS,
     TOOL_CATEGORY_WEATHER,
@@ -25,9 +25,9 @@ from capabilities.registry.constants import (
     TOOL_CATEGORY_MEMORIES,
     TOOL_CATEGORY_FILES,
     TOOL_CATEGORY_WORKSPACE,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_WRITE,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_PROMOTE,
 )
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -64,8 +64,8 @@ def build_delegate_profile() -> AgentProfile:
         },
         static_tools=[
             CAPABILITY_DISCOVERY_TOOL, *CHECKPOINT_TOOLS,
-            *(tool for tool in WORKSPACE_TOOLS if tool.name in {
-                TOOL_NAME_WORKSPACE_FILE_WRITE, TOOL_NAME_WORKSPACE_FILE_EDIT, TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+            *(tool for tool in FILE_TOOLS if tool.name in {
+                TOOL_NAME_FILE_WRITE, TOOL_NAME_FILE_EDIT, TOOL_NAME_FILE_PROMOTE,
             }),
         ],
         execution_strategy=AgentExecutionStrategy.REACT,

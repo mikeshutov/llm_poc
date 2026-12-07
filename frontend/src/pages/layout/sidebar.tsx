@@ -1,5 +1,7 @@
+import { useState } from "react"
 import { Plus, Settings2, Sparkles, Trash2, X } from "lucide-react"
 import { Button } from "../../components/ui/button"
+import { Dialog } from "../../components/ui/dialog"
 import { formatDateTime } from "../../lib/date"
 import { classNames } from "../../lib/utils"
 import type { Conversation } from "../../types/domain"
@@ -13,6 +15,8 @@ type SidebarProps = {
   onSelectConversation: (id: string) => void
   onDeleteConversation: (id: string) => void
   onOpenModelConfig: (id: string) => void
+  onLoadMore?: () => void
+  loadingMore?: boolean
 }
 
 export function Sidebar({
@@ -24,7 +28,11 @@ export function Sidebar({
   onSelectConversation,
   onDeleteConversation,
   onOpenModelConfig,
+  onLoadMore,
+  loadingMore = false,
 }: SidebarProps) {
+  const [pendingDelete, setPendingDelete] = useState<Conversation | null>(null)
+
   return (
     <>
       <div
@@ -57,45 +65,81 @@ export function Sidebar({
         <div className="mb-3 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
           Conversations
         </div>
-        <nav aria-label="Conversations" className="space-y-1 overflow-y-auto">
-          {conversations.map((conversation) => (
-            <div
-              key={conversation.id}
-              className={classNames(
-                "group flex items-center rounded-lg transition-colors",
-                activeConversation === conversation.id
-                  ? "bg-marble text-charcoal shadow-sm"
-                  : "text-marble-dim hover:bg-marble-bright/10 hover:text-marble",
-              )}
-            >
-              <button
-                className="min-w-0 flex-1 px-3 py-2.5 text-left"
-                onClick={() => onSelectConversation(conversation.id)}
+        <nav
+          aria-label="Conversations"
+          className="scrollbar-themed min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1"
+          onScroll={(event) => {
+            const element = event.currentTarget
+            if (element.scrollTop + element.clientHeight >= element.scrollHeight - 48 && !loadingMore) {
+              onLoadMore?.()
+            }
+          }}
+        >
+          {conversations.length === 0 ? (
+            <div className="px-2 py-6 text-center text-xs text-marble-faint">No conversations yet.</div>
+          ) : (
+            conversations.map((conversation) => (
+              <div
+                key={conversation.id}
+                className={classNames(
+                  "group flex items-center rounded-lg transition-colors",
+                  activeConversation === conversation.id
+                    ? "bg-marble text-charcoal shadow-sm"
+                    : "text-marble-dim hover:bg-marble-bright/10 hover:text-marble",
+                )}
               >
-                <div className="truncate text-[13px] font-medium">{conversation.title}</div>
-                <div className="mt-1 text-[11px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
-              </button>
-              <div className="hidden pr-1 group-hover:flex">
-                <Button
-                  aria-label={`Conversation settings for ${conversation.title}`}
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => onOpenModelConfig(conversation.id)}
+                <button
+                  className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  type="button"
+                  onClick={() => onSelectConversation(conversation.id)}
                 >
-                  <Settings2 size={13} />
-                </Button>
-                <Button
-                  aria-label={`Delete ${conversation.title}`}
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => onDeleteConversation(conversation.id)}
-                >
-                  <Trash2 size={13} />
-                </Button>
+                  <div className="truncate text-xs font-medium">{conversation.title}</div>
+                  <div className="mt-0.5 text-[10px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
+                </button>
+                <div className="hidden pr-1 group-hover:flex">
+                  <Button
+                    aria-label={`Conversation settings for ${conversation.title}`}
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => onOpenModelConfig(conversation.id)}
+                  >
+                    <Settings2 size={13} />
+                  </Button>
+                  <Button
+                    aria-label={`Delete ${conversation.title}`}
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setPendingDelete(conversation)}
+                  >
+                    <Trash2 size={13} />
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
+          {loadingMore && <div className="px-2 py-3 text-center text-xs text-marble-faint">Loading more…</div>}
         </nav>
+        <Dialog
+          open={pendingDelete !== null}
+          title="Delete conversation?"
+          description={`This will permanently delete “${pendingDelete?.title ?? "this conversation"}”.`}
+          onClose={() => setPendingDelete(null)}
+        >
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setPendingDelete(null)}>
+              Cancel
+            </Button>
+            <Button
+              className="bg-red-700 text-white hover:bg-red-800"
+              onClick={() => {
+                if (pendingDelete) onDeleteConversation(pendingDelete.id)
+                setPendingDelete(null)
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        </Dialog>
       </aside>
     </>
   )

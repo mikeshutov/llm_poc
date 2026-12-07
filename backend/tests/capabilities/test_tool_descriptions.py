@@ -59,7 +59,7 @@ def test_document_tool_routes_non_document_artifacts_to_coding():
 
 
 def test_research_uses_promotion_instead_of_obsolete_completion_tool():
-    assert "workspace_file_promote" in RESEARCH_PROFILE.tool_names
+    assert "file_promote" in RESEARCH_PROFILE.tool_names
     with pytest.raises(UnknownToolError):
         GLOBAL_TOOL_REGISTRY.get("workspace_file_complete")
 

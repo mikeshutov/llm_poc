@@ -1,17 +1,11 @@
-from capabilities.adapters.workspace.files import (
-    workspace_file_delete,
-    workspace_file_edit,
-    workspace_file_list,
-    workspace_file_read,
-    workspace_file_promote,
-    workspace_file_write,
-)
+from capabilities.adapters.workspace.files import FileScope, file_delete, file_edit, file_promote, file_read, file_search, file_write
 
 __all__ = [
-    "workspace_file_write",
-    "workspace_file_read",
-    "workspace_file_edit",
-    "workspace_file_list",
-    "workspace_file_delete",
-    "workspace_file_promote",
+    "file_write",
+    "file_read",
+    "file_edit",
+    "file_search",
+    "file_delete",
+    "file_promote",
+    "FileScope",
 ]

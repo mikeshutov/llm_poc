@@ -1,11 +1,12 @@
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { resolveApiResourceUrl } from "../../api"
+import { EVIDENCE_SOURCES, EVIDENCE_TYPES, RESULT_BLOCK_KIND } from "../../constants/domain-values"
 import type { Evidence, EvidenceCard, ResultBlock } from "../../types/domain"
 import { EvidenceCardGrid } from "./cards/evidence-card"
 
 export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; content: string }) {
-  const renderedBlocks = blocks?.length ? blocks : [{ id: "fallback", kind: "markdown" as const, content }]
+  const renderedBlocks = blocks?.length ? blocks : [{ id: "fallback", kind: RESULT_BLOCK_KIND.MARKDOWN, content }]
   return (
     <div className="space-y-4">
       {renderedBlocks.map((block) => (
@@ -17,18 +18,15 @@ export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; c
 
 function ResultBlockView({ block }: { block: ResultBlock }) {
   const evidence = block.evidence ?? []
-  const links = evidence
-    .map((item) => ({ label: evidenceTitle(item), url: evidenceUrl(item) }))
-    .filter((item) => item.url)
   const special = evidence.filter((item) => isMagicCard(item) || isMeal(item) || isRuling(item))
   const cards = evidence
     .filter((item) => !isInlineEvidence(item) && !isMagicCard(item) && !isMeal(item) && !isRuling(item))
     .map(toEvidenceCard)
     .filter((item): item is EvidenceCard => item !== null)
 
-  if (block.kind === "cards") return <EvidenceCardGrid cards={block.cards ?? cards} />
-  if (block.kind === "table") return <RulingsTable rows={block.rows ?? []} />
-  if (block.kind === "structured")
+  if (block.kind === RESULT_BLOCK_KIND.CARDS) return <EvidenceCardGrid cards={block.cards ?? cards} />
+  if (block.kind === RESULT_BLOCK_KIND.TABLE) return <RulingsTable rows={block.rows ?? []} />
+  if (block.kind === RESULT_BLOCK_KIND.STRUCTURED)
     return (
       <pre className="overflow-x-auto rounded-lg bg-marble-surface p-3 text-xs">
         {JSON.stringify(block.metadata ?? {}, null, 2)}
@@ -56,21 +54,6 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
           {block.content ?? ""}
         </ReactMarkdown>
       </div>
-      {links.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-marble-muted">
-          {links.map((link) => (
-            <a
-              key={`${link.label}-${link.url}`}
-              href={resolveApiResourceUrl(link.url)}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
-      )}
       {cards.length > 0 && (
         <div className="mt-4">
           <EvidenceCardGrid cards={cards} />
@@ -105,21 +88,21 @@ function stringValue(value: unknown): string {
 
 function isInlineEvidence(item: Evidence) {
   return (
-    ["file", "asset_details", "asset_results", "weather"].includes(item.type) ||
-    ["generic_web_search", "wikipedia_search", "structured_facts_lookup"].includes(item.source)
+    (EVIDENCE_TYPES.INLINE as readonly string[]).includes(item.type) ||
+    (EVIDENCE_SOURCES.INLINE as readonly string[]).includes(item.source)
   )
 }
 
 function isMagicCard(item: Evidence) {
-  return ["card_results", "magic_card_results"].includes(item.type)
+  return (EVIDENCE_TYPES.MAGIC_CARD as readonly string[]).includes(item.type)
 }
 
 function isMeal(item: Evidence) {
-  return ["meal_results", "meal"].includes(item.type)
+  return (EVIDENCE_TYPES.MEAL as readonly string[]).includes(item.type)
 }
 
 function isRuling(item: Evidence) {
-  return ["rules", "rulings"].includes(item.type)
+  return (EVIDENCE_TYPES.RULING as readonly string[]).includes(item.type)
 }
 
 function toEvidenceCard(item: Evidence): EvidenceCard | null {

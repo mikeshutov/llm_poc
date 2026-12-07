@@ -38,7 +38,7 @@ from capabilities.registry.global_registry import (
 )
 from capabilities.registry.repository.message_repository import MessageToolRepository
 from capabilities.registry.constants import (
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
+    TOOL_NAME_FILE_PROMOTE,
 )
 from agent_runtime.execution.message_history import append_execution_messages
 from agent_runtime.evidence_refs import resolve_evidence_refs
@@ -431,7 +431,7 @@ def _agent_completion_result(
         if result.status != "completed":
             continue
         for item in result.evidence:
-            if result.tool_name == TOOL_NAME_WORKSPACE_FILE_PROMOTE or item.source == TOOL_NAME_WORKSPACE_FILE_PROMOTE:
+            if result.tool_name == TOOL_NAME_FILE_PROMOTE or item.source == TOOL_NAME_FILE_PROMOTE:
                 path = item.metadata.get("storage_path")
                 if path:
                     artifact_paths[path] = None
