@@ -88,14 +88,14 @@ export function Sidebar({
                     : "text-marble-dim hover:bg-marble-bright/10 hover:text-marble",
                 )}
               >
-                <Button
-                  className="h-auto min-w-0 flex-1 justify-start rounded-lg px-3 py-2 text-left"
-                  variant="ghost"
+                <button
+                  className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  type="button"
                   onClick={() => onSelectConversation(conversation.id)}
                 >
                   <div className="truncate text-xs font-medium">{conversation.title}</div>
                   <div className="mt-0.5 text-[10px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
-                </Button>
+                </button>
                 <div className="hidden pr-1 group-hover:flex">
                   <Button
                     aria-label={`Conversation settings for ${conversation.title}`}
