@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { FileUp, Paperclip, Send, Settings2, X } from "lucide-react"
-import { Button } from "../../components/ui/button"
+import { Button } from "../ui/button"
 import { classNames } from "../../lib/utils"
+import { RESPONSE_MODE, type ResponseMode } from "../../constants/domain-values"
 
 type ConversationComposerProps = {
   disabled?: boolean
@@ -11,6 +12,8 @@ type ConversationComposerProps = {
   onSubmit: (text: string, file?: File) => void
   modelLabel?: string
   onOpenModelConfig?: () => void
+  responseMode?: ResponseMode
+  onResponseModeChange?: (mode: ResponseMode) => void
 }
 
 export function ConversationComposer({
@@ -21,6 +24,8 @@ export function ConversationComposer({
   onSubmit,
   modelLabel,
   onOpenModelConfig,
+  responseMode = RESPONSE_MODE.POLLING,
+  onResponseModeChange,
 }: ConversationComposerProps) {
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<File | undefined>()
@@ -117,6 +122,24 @@ export function ConversationComposer({
           </Button>
         </div>
         <div className="flex items-center gap-1">
+          {onResponseModeChange && (
+            <label className="sr-only" htmlFor="response-mode">
+              Response mode
+            </label>
+          )}
+          {onResponseModeChange && (
+            <select
+              id="response-mode"
+              aria-label="Response mode"
+              value={responseMode}
+              disabled={disabled}
+              onChange={(event) => onResponseModeChange(event.target.value as ResponseMode)}
+              className="h-9 rounded-full border border-marble-border bg-marble-raised px-3 text-xs text-marble-text outline-none transition-colors hover:bg-marble-surface focus-visible:ring-2 focus-visible:ring-charcoal"
+            >
+              <option value={RESPONSE_MODE.POLLING}>Polling</option>
+              <option value={RESPONSE_MODE.SSE}>Live (SSE)</option>
+            </select>
+          )}
           {onOpenModelConfig && (
             <Button
               aria-label="Change conversation model"

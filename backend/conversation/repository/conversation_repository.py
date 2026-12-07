@@ -66,7 +66,9 @@ class ConversationRepository:
             cur.execute(
                 """
                 WITH conversation_index AS (
-                    UPDATE conversation SET next_message_index = next_message_index + 1
+                    UPDATE conversation
+                    SET next_message_index = next_message_index + 1,
+                        updated_at = now()
                     WHERE id = (SELECT conversation_id FROM conversation_roundtrip WHERE id = %s)
                     RETURNING id, next_message_index - 1 AS message_index
                 ), local_index AS (
@@ -276,7 +278,7 @@ class ConversationRepository:
                 """
                 INSERT INTO conversation (user_id, metadata, title, tone_state)
                 VALUES (%s, %s, %s, %s)
-                RETURNING id, user_id, title, created_at, metadata, tone_state, summary
+                RETURNING id, user_id, title, created_at, updated_at, metadata, tone_state, summary
                 """,
                 (
                     user_id,
@@ -305,7 +307,9 @@ class ConversationRepository:
             cur.execute(
                 """
                 WITH turn_index AS (
-                    UPDATE conversation SET next_roundtrip_index = next_roundtrip_index + 1
+                    UPDATE conversation
+                    SET next_roundtrip_index = next_roundtrip_index + 1,
+                        updated_at = now()
                     WHERE id = %s RETURNING id, next_roundtrip_index - 1 AS message_index
                 )
                 INSERT INTO conversation_roundtrip (conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, metadata, model_provider, model)
@@ -522,7 +526,7 @@ class ConversationRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, user_id, title, created_at, metadata, tone_state, summary, summary_embedding
+                SELECT id, user_id, title, created_at, updated_at, metadata, tone_state, summary, summary_embedding
                 FROM conversation
                 WHERE id = %s
                 """,
@@ -619,18 +623,18 @@ class ConversationRepository:
         self,
         user_id: str,
         limit: int = 50,
-        before_created_at: str | None = None,
+        before_updated_at: str | None = None,
     ) -> list[Conversation]:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cursor_filter = ""
             params: list[Any] = [user_id]
-            if before_created_at is not None:
-                cursor_filter = "AND created_at < %s"
-                params.append(before_created_at)
+            if before_updated_at is not None:
+                cursor_filter = "AND updated_at < %s"
+                params.append(before_updated_at)
             params.append(limit)
             cur.execute(
                 f"""
-                SELECT id, user_id, created_at, metadata, title, tone_state, summary, summary_embedding
+                SELECT id, user_id, created_at, updated_at, metadata, title, tone_state, summary, summary_embedding
                 FROM conversation
                 WHERE user_id = %s
                   {cursor_filter}
@@ -902,7 +906,7 @@ class ConversationRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, user_id, title, created_at, metadata, tone_state, summary, summary_embedding
+                SELECT id, user_id, title, created_at, updated_at, metadata, tone_state, summary, summary_embedding
                 FROM conversation
                 WHERE user_id = %s
                 order by updated_at DESC

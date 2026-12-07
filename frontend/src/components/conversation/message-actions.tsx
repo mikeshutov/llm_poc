@@ -1,5 +1,5 @@
 import { RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react"
-import { Button } from "../../components/ui/button"
+import { Button } from "../ui/button"
 import { FEEDBACK_VALUE, type FeedbackValue } from "../../constants/domain-values"
 import type { Message } from "../../types/domain"
 import { RoundtripMetadata } from "./roundtrip-metadata"

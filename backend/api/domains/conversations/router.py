@@ -32,9 +32,10 @@ def _to_conversation(value) -> Conversation:
         conversation_id=value.id,
         user_id=value.user_id,
         title=value.title,
+        summary=value.summary,
         metadata=value.metadata.model_dump(mode="json"),
         created_at=iso(value.created_at),
-        updated_at=iso(value.created_at),
+        updated_at=iso(value.updated_at),
     )
 
 
@@ -71,7 +72,7 @@ def list_conversations(
     items = get_conversation_repo().list_conversations(
         user_id,
         limit=page.limit + 1,
-        before_created_at=page.before,
+        before_updated_at=page.before,
     )
     has_more = len(items) > page.limit
     visible_items = items[:page.limit]
@@ -79,7 +80,7 @@ def list_conversations(
         items=[_to_conversation(item) for item in visible_items],
         has_more=has_more,
         next_cursor=None,
-        previous_cursor=iso(visible_items[-1].created_at) if has_more and visible_items else None,
+        previous_cursor=iso(visible_items[-1].updated_at) if has_more and visible_items else None,
     )
 
 @router.post("", response_model=Conversation, status_code=HTTPStatus.CREATED, summary="Create conversation", description="Creates a conversation owned by the authenticated user.")

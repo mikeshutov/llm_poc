@@ -6,6 +6,7 @@ import type { Agent, Conversation, Evidence, Message, ResultBlock, UserProfile }
 export function toUser(profile: components["schemas"]["UserProfile"]): UserProfile {
   return {
     userId: profile.user_id,
+    conversationCount: profile.conversation_count,
     displayName: profile.display_name ?? profile.user_id,
     firstName: profile.first_name ?? undefined,
     lastName: profile.last_name ?? undefined,
@@ -31,6 +32,8 @@ export function toConversation(
   return {
     id: conversation.conversation_id,
     title: conversation.title ?? DEFAULT_CONVERSATION_TITLE,
+    summary: conversation.summary ?? undefined,
+    createdAt: conversation.created_at ?? undefined,
     updatedAt: conversation.updated_at ?? conversation.created_at ?? new Date().toISOString(),
     messages,
     modelProvider: modelConfig?.provider ?? undefined,

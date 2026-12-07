@@ -1,6 +1,6 @@
-import { Button } from "../../components/ui/button"
-import { Card } from "../../components/card/card"
-import { Dialog } from "../../components/ui/dialog"
+import { Button } from "../ui/button"
+import { Card } from "../ui/card"
+import { Dialog } from "../ui/dialog"
 import type { Job } from "../../types/domain"
 
 export function JobsDialog({ open, jobs, onClose }: { open: boolean; jobs: Job[]; onClose: () => void }) {

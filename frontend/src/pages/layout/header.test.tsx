@@ -2,12 +2,20 @@ import { render, screen, setupUser } from "../../test/test-utils"
 import { describe, expect, it, vi } from "vitest"
 import { Header } from "./header"
 
+const conversation = {
+  id: "conversation-1",
+  title: "New conversation",
+  updatedAt: "2026-01-01T00:00:00Z",
+  messages: [],
+}
+
 describe("Header", () => {
   it("opens the sidebar from the mobile menu button", async () => {
     const user = setupUser()
     const onOpenSidebar = vi.fn()
     render(
       <Header
+        conversation={conversation}
         users={[{ userId: "anonymous", displayName: "Anonymous" }]}
         selectedUserId="anonymous"
         onOpenSidebar={onOpenSidebar}
@@ -31,6 +39,7 @@ describe("Header", () => {
     const onOpenJobs = vi.fn()
     render(
       <Header
+        conversation={conversation}
         users={[{ userId: "anonymous", displayName: "Anonymous" }]}
         selectedUserId="anonymous"
         onOpenSidebar={vi.fn()}
@@ -55,6 +64,7 @@ describe("Header", () => {
     const onNewUser = vi.fn()
     render(
       <Header
+        conversation={conversation}
         users={[
           { userId: "anonymous", displayName: "Anonymous" },
           { userId: "mike", displayName: "Mike" },

@@ -5,7 +5,13 @@ import { formatDateTime } from "../../lib/date"
 import { testConversation } from "../../test/fixtures"
 
 const conversations = [
-  { ...testConversation, id: "conversation-1", title: "Explore a new topic", updatedAt: "2026-01-01T12:00:00.000Z" },
+  {
+    ...testConversation,
+    id: "conversation-1",
+    title: "Explore a new topic",
+    createdAt: "2026-01-01T12:00:00.000Z",
+    updatedAt: "2026-01-02T12:00:00.000Z",
+  },
 ]
 const props = {
   conversations,

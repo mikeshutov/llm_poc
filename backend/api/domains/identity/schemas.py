@@ -6,6 +6,7 @@ from personalization.tone.models import TonePreferences
 
 class UserProfile(BaseModel):
     user_id: str
+    conversation_count: int = 0
     display_name: str | None = None
     first_name: str | None = None
     last_name: str | None = None

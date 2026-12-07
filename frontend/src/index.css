@@ -138,9 +138,13 @@
   }
 
   .markdown-content a {
-    color: #6b4f35;
+    color: hsl(var(--muted-foreground));
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+
+  .markdown-content a:hover {
+    color: hsl(var(--foreground));
   }
 
   .markdown-content blockquote {

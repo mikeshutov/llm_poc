@@ -11,6 +11,7 @@ export type TonePreferences = {
 
 export type UserProfile = {
   userId: string
+  conversationCount?: number
   displayName: string
   firstName?: string
   lastName?: string
@@ -87,6 +88,8 @@ export type Message = {
 export type Conversation = {
   id: string
   title: string
+  summary?: string
+  createdAt?: string
   updatedAt: string
   messages: Message[]
   modelProvider?: string

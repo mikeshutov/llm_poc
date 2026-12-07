@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { Button } from "../../components/ui/button"
-import { Dialog } from "../../components/ui/dialog"
-import { FormActions } from "../../components/ui/form-actions"
+import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
+import { FormActions } from "../ui/form-actions"
 import { MODEL_OPTIONS, ModelPicker } from "./model-picker"
 import type { components } from "../../api/generated"
 

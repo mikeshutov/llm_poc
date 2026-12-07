@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { Button } from "../../../components/ui/button"
-import { Dialog } from "../../../components/ui/dialog"
-import { Field, fieldClassName, selectClassName } from "../../../components/ui/field"
-import { FormActions } from "../../../components/ui/form-actions"
-import { FEEDBACK_VALUE, type FeedbackValue } from "../../../constants/domain-values"
+import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
+import { Field, fieldClassName, selectClassName } from "../ui/field"
+import { FormActions } from "../ui/form-actions"
+import { FEEDBACK_VALUE, type FeedbackValue } from "../../constants/domain-values"
 
 type FeedbackState = { messageId: string; value: FeedbackValue }
 

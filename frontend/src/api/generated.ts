@@ -663,6 +663,8 @@ export interface components {
             user_id: string;
             /** Title */
             title?: string | null;
+            /** Summary */
+            summary?: string | null;
             /** Metadata */
             metadata?: {
                 [key: string]: unknown;
@@ -1078,6 +1080,8 @@ export interface components {
         UserProfile: {
             /** User Id */
             user_id: string;
+            /** Conversation Count */
+            conversation_count: number;
             /** Display Name */
             display_name?: string | null;
             /** First Name */

@@ -6,6 +6,7 @@ import pytest
 
 from conversation.context_builder import build_roundtrip_context
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
+from conversation.models.conversation_models import Conversation, ConversationSummary
 
 
 def test_context_uses_ordered_visible_messages(context_repository_factory):
@@ -16,6 +17,40 @@ def test_context_uses_ordered_visible_messages(context_repository_factory):
     assert [message.content for message in context.messages] == ["Find boots.", "Here are boots."]
     assert context.conversation_summary == ""
     assert repository.message_queries == [(repository.roundtrip.id, True)]
+
+
+def test_context_omits_duplicate_latest_summary_on_second_roundtrip(context_repository_factory):
+    repository = context_repository_factory()
+    conversation_id = repository.roundtrip.conversation_id
+    repository.get_conversation = lambda _: Conversation(
+        conversation_id, "user-1", "Test", "", {}, {}, "rolling summary", None,
+    )
+    repository.get_latest_summary = lambda _: ConversationSummary(
+        uuid4(), conversation_id, "latest summary", 0, "",
+    )
+
+    with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
+        context = build_roundtrip_context(str(conversation_id))
+
+    assert context.conversation_summary == "rolling summary"
+    assert context.latest_conversation_summary == ""
+
+
+def test_context_keeps_latest_summary_after_second_roundtrip(context_repository_factory):
+    repository = context_repository_factory()
+    conversation_id = repository.roundtrip.conversation_id
+    repository.get_conversation = lambda _: Conversation(
+        conversation_id, "user-1", "Test", "", {}, {}, "rolling summary", None,
+    )
+    repository.get_latest_summary = lambda _: ConversationSummary(
+        uuid4(), conversation_id, "latest summary", 1, "",
+    )
+
+    with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
+        context = build_roundtrip_context(str(conversation_id))
+
+    assert context.conversation_summary == "rolling summary"
+    assert context.latest_conversation_summary == "latest summary"
 
 
 def test_context_keeps_pairs_and_filters_only_evidence(
