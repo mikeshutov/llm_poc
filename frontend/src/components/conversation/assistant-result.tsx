@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm"
 import { resolveApiResourceUrl } from "../../api"
 import { EVIDENCE_SOURCES, EVIDENCE_TYPES, RESULT_BLOCK_KIND } from "../../constants/domain-values"
 import type { Evidence, EvidenceCard, ResultBlock } from "../../types/domain"
-import { EvidenceCardGrid } from "./cards/evidence-card"
+import { EvidenceCardGrid } from "./evidence-card"
 
 export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; content: string }) {
   const renderedBlocks = blocks?.length ? blocks : [{ id: "fallback", kind: RESULT_BLOCK_KIND.MARKDOWN, content }]
@@ -44,7 +44,7 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
                 href={resolveApiResourceUrl(href)}
                 target="_blank"
                 rel="noreferrer"
-                className="text-warm-accent-dark underline"
+                className="text-marble-muted underline hover:text-marble-bright"
               >
                 {children}
               </a>
@@ -150,7 +150,7 @@ function MagicCardGrid({ cards }: { cards: Evidence[] }) {
               {oracleText && <p className="whitespace-pre-wrap text-marble-text">{oracleText}</p>}
               {card.url && (
                 <a
-                  className="text-warm-accent-dark underline"
+                  className="text-marble-text underline hover:text-charcoal"
                   href={resolveApiResourceUrl(card.url)}
                   target="_blank"
                   rel="noreferrer"

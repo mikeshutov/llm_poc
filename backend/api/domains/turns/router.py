@@ -241,7 +241,7 @@ def replay_turn(
             title=replay_conversation.title,
             metadata=replay_conversation.metadata.model_dump(mode="json"),
             created_at=iso(replay_conversation.created_at),
-            updated_at=iso(replay_conversation.created_at),
+            updated_at=iso(replay_conversation.updated_at),
         ),
         messages=messages,
         prompt=populated_replay.user_prompt,

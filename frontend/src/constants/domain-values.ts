@@ -1,5 +1,13 @@
 export const DEFAULT_CONVERSATION_TITLE = "New conversation"
 
+export const APP_DIALOG = {
+  PROFILE: "profile",
+  AGENTS: "agents",
+  JOBS: "jobs",
+  MODEL: "model",
+  NEW_USER: "new-user",
+} as const
+
 export const TURN_STATUS = {
   QUEUED: "queued",
   RUNNING: "running",
@@ -8,6 +16,13 @@ export const TURN_STATUS = {
 } as const
 
 export type TurnStatus = (typeof TURN_STATUS)[keyof typeof TURN_STATUS]
+
+export const RESPONSE_MODE = {
+  POLLING: "polling",
+  SSE: "sse",
+} as const
+
+export type ResponseMode = (typeof RESPONSE_MODE)[keyof typeof RESPONSE_MODE]
 
 export const FEEDBACK_VALUE = {
   UP: "up",

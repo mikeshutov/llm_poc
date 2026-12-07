@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { Button } from "../../components/ui/button"
-import { Dialog } from "../../components/ui/dialog"
-import { Field, fieldClassName } from "../../components/ui/field"
-import { FormActions } from "../../components/ui/form-actions"
+import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
+import { Field, fieldClassName } from "../ui/field"
+import { FormActions } from "../ui/form-actions"
 import type { UserProfile } from "../../types/domain"
 
 export function NewUserDialog({

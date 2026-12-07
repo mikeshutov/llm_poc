@@ -106,7 +106,7 @@ class OpenMeteoClient:
                 "longitude": geocoded.longitude,
                 "start_date": start_date,
                 "end_date": end_date,
-                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max",
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
                 "timezone": "auto",
             },
             error_cls=WeatherArchiveError,
@@ -120,7 +120,7 @@ class OpenMeteoClient:
         temp_max = daily_payload.get("temperature_2m_max")
         temp_min = daily_payload.get("temperature_2m_min")
         precip = daily_payload.get("precipitation_sum")
-        wind = daily_payload.get("windspeed_10m_max")
+        wind = daily_payload.get("wind_speed_10m_max")
 
         if not all(isinstance(v, list) for v in [dates, temp_max, temp_min, precip, wind]):
             raise WeatherArchiveError("Malformed archive response: one or more daily arrays are missing.")
@@ -162,17 +162,33 @@ class OpenMeteoClient:
             params={
                 "latitude": latitude,
                 "longitude": longitude,
-                "current_weather": "true",
+                "current": "temperature_2m,wind_speed_10m,wind_direction_10m,weather_code,is_day",
                 "timezone": timezone,
             },
             error_cls=WeatherArchiveError,
         )
-        cw = data["current_weather"]
-        return CurrentWeather.model_validate({
-            **data,
-            **cw,
-            "units": data.get("current_weather_units", {"temperature": "°C", "windspeed": "km/h", "winddirection": "°"}),
-        })
+        current = data.get("current")
+        if not isinstance(current, dict):
+            raise WeatherArchiveError("Malformed current weather response: missing 'current' object.")
+        current_units = data.get("current_units")
+        units = current_units if isinstance(current_units, dict) else {}
+        return CurrentWeather(
+            latitude=float(data["latitude"]),
+            longitude=float(data["longitude"]),
+            timezone=str(data.get("timezone") or timezone),
+            elevation=float(data.get("elevation") or 0),
+            time=str(current["time"]),
+            temperature=float(current["temperature_2m"]),
+            windspeed=float(current["wind_speed_10m"]),
+            winddirection=float(current["wind_direction_10m"]),
+            weathercode=int(current["weather_code"]),
+            is_day=bool(current["is_day"]),
+            units={
+                "temperature": str(units.get("temperature_2m", "°C")),
+                "windspeed": str(units.get("wind_speed_10m", "km/h")),
+                "winddirection": str(units.get("wind_direction_10m", "°")),
+            },
+        )
 
     def get_current_for_location(self, location_name: str) -> tuple[GeocodedLocation, CurrentWeather] | None:
         try:
@@ -209,7 +225,7 @@ class OpenMeteoClient:
                 "longitude": loc.longitude,
                 "start_date": start.isoformat(),
                 "end_date": end.isoformat(),
-                "daily": "weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
                 "timezone": loc.timezone or "auto",
             },
             error_cls=WeatherArchiveError,
@@ -220,11 +236,11 @@ class OpenMeteoClient:
 
         values = [
             daily_payload.get("time"),
-            daily_payload.get("weathercode"),
+            daily_payload.get("weather_code"),
             daily_payload.get("temperature_2m_max"),
             daily_payload.get("temperature_2m_min"),
             daily_payload.get("precipitation_sum"),
-            daily_payload.get("windspeed_10m_max"),
+            daily_payload.get("wind_speed_10m_max"),
         ]
         if not all(isinstance(value, list) for value in values):
             raise WeatherArchiveError("Malformed forecast response: one or more daily arrays are missing.")
@@ -245,6 +261,10 @@ class OpenMeteoClient:
 def _to_float_or_none(value: Any) -> float | None:
     if value is None:
         return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _to_int_or_none(value: Any) -> int | None:
@@ -252,10 +272,6 @@ def _to_int_or_none(value: Any) -> int | None:
         return None
     try:
         return int(value)
-    except (TypeError, ValueError):
-        return None
-    try:
-        return float(value)
     except (TypeError, ValueError):
         return None
 

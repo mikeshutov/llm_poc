@@ -61,6 +61,23 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return response.json() as Promise<T>
 }
 
+export async function apiStream(path: string, options: Omit<RequestInit, "body"> = {}): Promise<Response> {
+  const accessToken = typeof window === "undefined" ? null : window.localStorage.getItem("llm-poc.access-token")
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...options.headers,
+    },
+  })
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response))
+  }
+
+  return response
+}
+
 export function setAccessToken(token: string | null) {
   if (typeof window === "undefined") return
   if (token) window.localStorage.setItem("llm-poc.access-token", token)

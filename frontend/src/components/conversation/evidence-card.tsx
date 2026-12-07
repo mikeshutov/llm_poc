@@ -1,6 +1,6 @@
-import type { EvidenceCard as EvidenceCardData } from "../../../types/domain"
-import { Card } from "../../../components/card/card"
-import { resolveApiResourceUrl } from "../../../api"
+import type { EvidenceCard as EvidenceCardData } from "../../types/domain"
+import { Card } from "../ui/card"
+import { resolveApiResourceUrl } from "../../api"
 
 export function EvidenceCardGrid({ cards }: { cards: EvidenceCardData[] }) {
   if (!cards.length) return null
@@ -16,7 +16,7 @@ export function EvidenceCardGrid({ cards }: { cards: EvidenceCardData[] }) {
           <div className="p-3">
             {card.url ? (
               <a
-                className="text-sm font-semibold text-marble underline"
+                className="text-sm font-semibold text-marble underline hover:text-marble-bright"
                 href={resolveApiResourceUrl(card.url)}
                 target="_blank"
                 rel="noreferrer"

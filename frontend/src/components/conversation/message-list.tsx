@@ -3,9 +3,11 @@ import { MESSAGE_ROLE_THINKING, MESSAGE_ROLE_USER } from "../../constants/messag
 import type { FeedbackValue } from "../../constants/domain-values"
 import { AssistantResult } from "./assistant-result"
 import { MessageActions } from "./message-actions"
-import { FeedbackDialog } from "./dialogs/feedback-dialog"
-import { SourcesDialog } from "./dialogs/sources-dialog"
+import { FeedbackDialog } from "./feedback-dialog"
+import { SourcesDialog } from "./sources-dialog"
+import { formatDateTime } from "../../lib/date"
 import type { Message, Source } from "../../types/domain"
+import { SpeakerHeading } from "../ui/speaker-heading"
 
 type MessageListProps = {
   messages: Message[]
@@ -31,9 +33,9 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
 
   return (
     <>
-      <div className="space-y-7" data-testid="message-list">
+      <div className="space-y-6" data-testid="message-list">
         {roundtrips.map((roundtrip) => (
-          <div key={roundtrip.id} className="space-y-7 first:pt-[10px] last:pb-[10px]">
+          <div key={roundtrip.id} className="space-y-6 first:pt-6 last:pb-6">
             {[roundtrip.user, roundtrip.assistant]
               .filter((message): message is Message => Boolean(message))
               .map((message) =>
@@ -46,13 +48,13 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
                     key={message.id}
                     className={
                       message.role === MESSAGE_ROLE_USER
-                        ? "ml-auto max-w-2xl rounded-2xl rounded-br-md bg-charcoal-raised px-4 py-3 text-sm text-marble"
-                        : "max-w-3xl rounded-2xl rounded-bl-md border border-charcoal-subtle-border bg-charcoal-surface px-4 py-3 text-sm text-marble"
+                        ? "ml-auto max-w-3xl rounded-2xl rounded-br-md bg-charcoal-raised px-4 py-3 text-sm text-marble"
+                        : "max-w-4xl rounded-2xl rounded-bl-md border border-charcoal-subtle-border bg-charcoal-surface px-4 py-3 text-sm text-marble"
                     }
                   >
-                    <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
+                    <SpeakerHeading timestamp={formatDateTime(message.createdAt)}>
                       {message.role === MESSAGE_ROLE_USER ? "You" : "Assistant"}
-                    </div>
+                    </SpeakerHeading>
                     {message.role === MESSAGE_ROLE_USER ? (
                       <p className="whitespace-pre-wrap leading-6">{message.content}</p>
                     ) : (

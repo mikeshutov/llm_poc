@@ -37,6 +37,13 @@ class LlmClient:
         tools: Sequence[dict],
         model: Optional[str] = None,
         temperature: float | None = None,
+        provider: Optional[str] = None,
+        conversation_id: str | None = None,
+        roundtrip_id: str | None = None,
+        user_id: str | None = None,
+        agent: str = "utility",
+        stage: str = "tool_calling",
+        callsite: str = "llm_client.call_with_tools",
     ) -> ToolCallResult:
         resolved_model = model or self.default_model
         started_at = perf_counter()
@@ -51,20 +58,26 @@ class LlmClient:
         )
         latency_ms = int((perf_counter() - started_at) * 1000)
         active_state = current_agent_state.get()
-        active_conversation_id = active_state.execution_context.conversation_id if active_state is not None else None
-        active_roundtrip_id = active_state.execution_context.roundtrip_id if active_state is not None else None
+        active_conversation_id = conversation_id or (
+            active_state.execution_context.conversation_id if active_state is not None else None
+        )
+        active_roundtrip_id = roundtrip_id or (
+            active_state.execution_context.roundtrip_id if active_state is not None else None
+        )
         active_roundtrip_id = str(active_roundtrip_id) if active_roundtrip_id is not None else None
-        active_user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
+        active_user_id = user_id or (
+            active_state.execution_context.user_profile.user_id if active_state is not None else None
+        )
         record_llm_call(
             raw_response=resp,
             model_name=resolved_model,
-            provider=OPENAI_PROVIDER,
+            provider=provider or OPENAI_PROVIDER,
             conversation_id=active_conversation_id,
             roundtrip_id=active_roundtrip_id,
             user_id=active_user_id,
-            agent="utility",
-            stage="tool_calling",
-            callsite="llm_client.call_with_tools",
+            agent=agent,
+            stage=stage,
+            callsite=callsite,
             metadata={"tool_count": len(tools)},
             latency_ms=latency_ms,
             input_object={

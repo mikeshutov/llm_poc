@@ -6,6 +6,7 @@ describe("ThinkingBubble", () => {
   it("renders the assistant thinking bubble when visible", () => {
     render(<ThinkingBubble visible />)
     expect(screen.getByRole("status", { name: "Thinking" })).toBeInTheDocument()
+    expect(screen.getByText("Assistant")).toBeInTheDocument()
     expect(screen.getByText("Thinking…")).toBeInTheDocument()
   })
 

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Plus, Settings2, Sparkles, Trash2, X } from "lucide-react"
+import { Plus, Sparkles, Trash2, X } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Dialog } from "../../components/ui/dialog"
 import { formatDateTime } from "../../lib/date"
@@ -14,7 +14,6 @@ type SidebarProps = {
   onNewSearch: () => void
   onSelectConversation: (id: string) => void
   onDeleteConversation: (id: string) => void
-  onOpenModelConfig: (id: string) => void
   onLoadMore?: () => void
   loadingMore?: boolean
 }
@@ -27,7 +26,6 @@ export function Sidebar({
   onNewSearch,
   onSelectConversation,
   onDeleteConversation,
-  onOpenModelConfig,
   onLoadMore,
   loadingMore = false,
 }: SidebarProps) {
@@ -97,14 +95,6 @@ export function Sidebar({
                   <div className="mt-0.5 text-[10px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
                 </button>
                 <div className="hidden pr-1 group-hover:flex">
-                  <Button
-                    aria-label={`Conversation settings for ${conversation.title}`}
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => onOpenModelConfig(conversation.id)}
-                  >
-                    <Settings2 size={13} />
-                  </Button>
                   <Button
                     aria-label={`Delete ${conversation.title}`}
                     size="icon"

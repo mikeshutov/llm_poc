@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from api.dependencies import get_current_user_id
 from api.domains.identity.schemas import UserProfile, UserProfileUpdate
 from personalization.profile.repository.repo_factory import get_user_profile_repo
+from conversation.repository.repo_factory import get_conversation_repo
 
 router = APIRouter(prefix="/api/v1/me", tags=["Identity"], dependencies=[Depends(get_current_user_id)])
 
@@ -13,6 +14,7 @@ def get_me(user_id: Annotated[str, Depends(get_current_user_id)]) -> UserProfile
         profile = get_user_profile_repo().ensure_profile(user_id)
     return UserProfile(
         user_id=profile.user_id or user_id,
+        conversation_count=get_conversation_repo().count_conversations(user_id),
         display_name=profile.display_name,
         first_name=profile.first_name,
         last_name=profile.last_name,
@@ -49,6 +51,7 @@ def patch_me(request: UserProfileUpdate, user_id: Annotated[str, Depends(get_cur
         )
     return UserProfile(
         user_id=profile.user_id or user_id,
+        conversation_count=get_conversation_repo().count_conversations(user_id),
         display_name=profile.display_name,
         first_name=profile.first_name,
         last_name=profile.last_name,

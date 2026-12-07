@@ -1,14 +1,16 @@
 import { Header } from "./layout/header"
 import { Sidebar } from "./layout/sidebar"
 import { ConversationPage } from "./conversation-page"
-import { AgentsDialog, JobsDialog, ModelConfigDialog, NewUserDialog, ProfileDetailsDialog } from "./settings"
+import { AgentsDialog, JobsDialog, ModelConfigDialog, NewUserDialog, ProfileDetailsDialog } from "../components/dialogs"
 import { initialJobs, useAppState } from "./use-app-state"
 import { formatProviderName } from "../lib/model"
+import { APP_DIALOG } from "../constants/domain-values"
 
 export function AppPage() {
   const state = useAppState()
   const selectedProfile = state.users.find((user) => user.userId === state.selectedUserId) ?? {
     userId: state.selectedUserId,
+    conversationCount: state.conversationCount,
     displayName: state.selectedUserId || "Loading",
   }
   const currentModelLabel =
@@ -29,24 +31,20 @@ export function AppPage() {
           state.setSidebarOpen(false)
         }}
         onDeleteConversation={state.deleteConversation}
-        onOpenModelConfig={(id) => {
-          state.setModelConversationId(id)
-          state.setDialog("model")
-        }}
         onLoadMore={state.loadMoreConversations}
         loadingMore={state.loadingMoreConversations}
       />
       <main className="min-h-screen lg:pl-[280px]">
         <Header
-          conversationTitle={state.activeConversation.title}
+          conversation={state.activeConversation}
           users={state.users}
           selectedUserId={state.selectedUserId}
           onOpenSidebar={() => state.setSidebarOpen(true)}
           onSelectUser={state.setSelectedUserId}
-          onNewUser={() => state.setDialog("new-user")}
-          onOpenProfile={() => state.setDialog("profile")}
-          onOpenAgents={() => state.setDialog("agents")}
-          onOpenJobs={() => state.setDialog("jobs")}
+          onNewUser={() => state.setDialog(APP_DIALOG.NEW_USER)}
+          onOpenProfile={() => state.setDialog(APP_DIALOG.PROFILE)}
+          onOpenAgents={() => state.setDialog(APP_DIALOG.AGENTS)}
+          onOpenJobs={() => state.setDialog(APP_DIALOG.JOBS)}
         />
         <ConversationPage
           conversation={state.activeConversation}
@@ -55,8 +53,10 @@ export function AppPage() {
           modelLabel={currentModelLabel}
           onOpenModelConfig={() => {
             state.setModelConversationId(state.activeConversation.id)
-            state.setDialog("model")
+            state.setDialog(APP_DIALOG.MODEL)
           }}
+          responseMode={state.responseMode}
+          onResponseModeChange={state.setResponseMode}
           onLoadPrevious={() => state.loadPreviousMessages(state.activeConversation.id)}
           loadingPrevious={state.loadingPrevious}
           onFeedback={state.updateFeedback}
@@ -67,7 +67,7 @@ export function AppPage() {
         />
       </main>
       <NewUserDialog
-        open={state.dialog === "new-user"}
+        open={state.dialog === APP_DIALOG.NEW_USER}
         onClose={() => state.setDialog(null)}
         onCreate={(profile) => {
           state.setUsers((current) => [...current, profile])
@@ -76,17 +76,22 @@ export function AppPage() {
         }}
       />
       <ProfileDetailsDialog
-        open={state.dialog === "profile"}
+        open={state.dialog === APP_DIALOG.PROFILE}
         profile={selectedProfile}
+        conversationCount={state.conversationCount}
         onClose={() => state.setDialog(null)}
         onSaveDefault={async (provider, model) => {
           await state.saveUserModel(provider, model)
         }}
       />
-      <AgentsDialog open={state.dialog === "agents"} agents={state.agents} onClose={() => state.setDialog(null)} />
-      <JobsDialog open={state.dialog === "jobs"} jobs={initialJobs} onClose={() => state.setDialog(null)} />
+      <AgentsDialog
+        open={state.dialog === APP_DIALOG.AGENTS}
+        agents={state.agents}
+        onClose={() => state.setDialog(null)}
+      />
+      <JobsDialog open={state.dialog === APP_DIALOG.JOBS} jobs={initialJobs} onClose={() => state.setDialog(null)} />
       <ModelConfigDialog
-        open={state.dialog === "model" && state.modelConversationId !== null}
+        open={state.dialog === APP_DIALOG.MODEL && state.modelConversationId !== null}
         config={state.modelDialogConfig}
         onSave={(config) => state.saveConversationModel(state.modelConversationId ?? "", config)}
         onClose={() => {

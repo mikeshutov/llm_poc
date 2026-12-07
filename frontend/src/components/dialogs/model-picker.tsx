@@ -1,4 +1,4 @@
-import { Field, selectClassName } from "../../components/ui/field"
+import { Field, selectClassName } from "../ui/field"
 import { formatProviderName } from "../../lib/model"
 
 export const MODEL_OPTIONS: Record<string, string[]> = {

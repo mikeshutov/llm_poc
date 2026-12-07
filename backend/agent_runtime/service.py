@@ -1,3 +1,4 @@
+import logging
 from time import perf_counter
 from uuid import UUID
 
@@ -14,8 +15,11 @@ from conversation.context_builder import build_roundtrip_context
 from conversation.conversation import generate_conversation_title
 from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
+from conversation.summary_service import rebuild_conversation_summaries
 from agents.main.request import initialize_request_agent_state
 from llm.conversation_model_config import ConversationModelConfig
+
+logger = logging.getLogger(__name__)
 
 
 def run_request_orchestrator_for_query(
@@ -104,6 +108,18 @@ def run_request_orchestrator_for_query(
         roundtrip_summary_embedding=roundtrip_summary_embedding,
         metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
     )
+    try:
+        rebuild_conversation_summaries(
+            conversation_id,
+            summary_batch_size=1,
+            summary_trigger_size=1,
+            model=roundtrip.model,
+            provider=roundtrip.model_provider,
+            roundtrip_id=str(roundtrip.id),
+            user_id=resolved_user_id,
+        )
+    except Exception:
+        logger.exception("Failed to update conversation summary", extra={"conversation_id": conversation_id})
     # Temporary: restore first-prompt conversation titles during the migration.
     conversation = repo.get_conversation(conversation_id)
     current_title = (conversation.title or "").strip().casefold() if conversation else ""

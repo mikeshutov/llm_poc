@@ -22,6 +22,12 @@ def generate_conversation_title(prompt: str) -> str:
 def generate_conversation_summary(
     roundtrips: list[ConversationRoundtrip],
     previous_summary: str | None = None,
+    *,
+    model: str | None = None,
+    provider: str | None = None,
+    conversation_id: str | None = None,
+    roundtrip_id: str | None = None,
+    user_id: str | None = None,
 ) -> ConversationSummaryResponse:
     repository = get_conversation_repo()
     entries = []
@@ -40,6 +46,14 @@ def generate_conversation_summary(
             }
         ],
         tools=[],
+        model=model,
+        provider=provider,
+        conversation_id=conversation_id,
+        roundtrip_id=roundtrip_id,
+        user_id=user_id,
+        agent="conversation",
+        stage="summary",
+        callsite="conversation.generate_conversation_summary",
     )
     raw = strip_code_fences(result.raw_message.content or "")
     try:

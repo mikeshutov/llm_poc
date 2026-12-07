@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { ThinkingBubble } from "../components/ui/thinking-bubble"
-import type { FeedbackValue } from "../constants/domain-values"
-import { ConversationComposer } from "./conversation/conversation-composer"
-import { MessageList } from "./conversation/message-list"
+import type { FeedbackValue, ResponseMode } from "../constants/domain-values"
+import { ConversationComposer } from "../components/conversation/conversation-composer"
+import { MessageList } from "../components/conversation/message-list"
 import type { Conversation } from "../types/domain"
 
 type ConversationPageProps = {
@@ -12,6 +12,8 @@ type ConversationPageProps = {
   onReplay: (messageId: string) => void
   modelLabel?: string
   onOpenModelConfig?: () => void
+  responseMode?: ResponseMode
+  onResponseModeChange?: (mode: ResponseMode) => void
   onLoadPrevious: () => void
   loadingPrevious?: boolean
   busy?: boolean
@@ -24,6 +26,8 @@ export function ConversationPage({
   onReplay,
   modelLabel,
   onOpenModelConfig,
+  responseMode,
+  onResponseModeChange,
   onLoadPrevious,
   loadingPrevious = false,
   busy = false,
@@ -53,9 +57,11 @@ export function ConversationPage({
       element.scrollTop = element.scrollHeight
       initializedScroll.current = true
       previousConversationId.current = conversation.id
+    } else if (conversation.messages.length > previousMessageCount.current && !loadingPrevious) {
+      element.scrollTop = element.scrollHeight
     }
     previousMessageCount.current = conversation.messages.length
-  }, [conversation.id, conversation.messages.length])
+  }, [conversation.id, conversation.messages.length, loadingPrevious])
 
   const handleScroll = () => {
     const element = scrollRef.current
@@ -71,7 +77,7 @@ export function ConversationPage({
         onScroll={handleScroll}
         className="scrollbar-themed -mx-5 min-h-0 flex-1 overflow-y-auto pl-5 pr-1 sm:-mx-10 sm:pl-10"
       >
-        <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col">
+        <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col">
           {loadingPrevious && (
             <div className="pb-3 text-center text-xs text-marble-faint">Loading earlier messages…</div>
           )}
@@ -96,6 +102,8 @@ export function ConversationPage({
             }}
             modelLabel={modelLabel}
             onOpenModelConfig={onOpenModelConfig}
+            responseMode={responseMode}
+            onResponseModeChange={onResponseModeChange}
           />
         </div>
       </div>

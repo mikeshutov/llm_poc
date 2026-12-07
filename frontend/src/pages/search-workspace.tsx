@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ConversationComposer } from "./conversation/conversation-composer"
+import { ConversationComposer } from "../components/conversation/conversation-composer"
 
 export function SearchWorkspace() {
   const [draft, setDraft] = useState("")

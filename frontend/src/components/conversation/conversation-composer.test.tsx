@@ -34,6 +34,17 @@ describe("ConversationComposer", () => {
     expect(onOpenModelConfig).toHaveBeenCalledOnce()
   })
 
+  it("defaults to polling and allows selecting the SSE transport", async () => {
+    const user = setupUser()
+    const onResponseModeChange = vi.fn()
+    render(<ConversationComposer onSubmit={vi.fn()} onResponseModeChange={onResponseModeChange} />)
+
+    const selector = screen.getByRole("combobox", { name: "Response mode" })
+    expect(selector).toHaveValue("polling")
+    await user.selectOptions(selector, "sse")
+    expect(onResponseModeChange).toHaveBeenCalledWith("sse")
+  })
+
   it("accepts a dropped file", async () => {
     const user = setupUser()
     const onSubmit = vi.fn()

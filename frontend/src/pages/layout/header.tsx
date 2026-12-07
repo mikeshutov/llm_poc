@@ -1,11 +1,14 @@
 import { ChevronDown, BriefcaseBusiness, Menu, UserRound, Users } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { DEFAULT_CONVERSATION_TITLE } from "../../constants/domain-values"
+import { formatDateTime } from "../../lib/date"
+import { Popover } from "../../components/ui/popover"
+import { KEYBOARD_KEY } from "../../constants/keyboard-keys"
 import { useState, type ReactNode } from "react"
-import type { UserProfile } from "../../types/domain"
+import type { Conversation, UserProfile } from "../../types/domain"
 
 type HeaderProps = {
-  conversationTitle?: string
+  conversation: Conversation
   users: UserProfile[]
   selectedUserId: string
   onOpenSidebar: () => void
@@ -17,7 +20,7 @@ type HeaderProps = {
 }
 
 export function Header({
-  conversationTitle = DEFAULT_CONVERSATION_TITLE,
+  conversation,
   users,
   selectedUserId,
   onOpenSidebar,
@@ -28,16 +31,57 @@ export function Header({
   onOpenJobs,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const selectedUser = users.find((user) => user.userId === selectedUserId) ?? users[0]
+  const conversationTitle = conversation.title || DEFAULT_CONVERSATION_TITLE
+  const conversationSummary = conversation.summary
+  const hasConversationSummary = Boolean(conversationSummary?.trim())
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <Button aria-label="Open sidebar" className="lg:hidden" size="icon" variant="ghost" onClick={onOpenSidebar}>
           <Menu size={19} />
         </Button>
-        <h1 className="truncate text-sm font-semibold text-marble" title={conversationTitle}>
-          {conversationTitle}
-        </h1>
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-sm font-semibold text-marble" title={conversationTitle}>
+              {conversationTitle}
+            </h1>
+            {hasConversationSummary && (
+              <Popover
+                open={historyOpen}
+                onClose={() => setHistoryOpen(false)}
+                content={
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
+                      Conversation summary
+                    </div>
+                    <div className="whitespace-pre-line text-left">{conversationSummary?.trim()}</div>
+                  </div>
+                }
+              >
+                <span
+                  className="shrink-0 cursor-help text-[10px] text-marble-faint"
+                  onClick={() => setHistoryOpen((open) => !open)}
+                  onMouseEnter={() => setHistoryOpen(true)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === KEYBOARD_KEY.ENTER || event.key === KEYBOARD_KEY.SPACE) {
+                      event.preventDefault()
+                      setHistoryOpen((open) => !open)
+                    }
+                  }}
+                >
+                  Summary
+                </span>
+              </Popover>
+            )}
+          </div>
+          {conversation.createdAt && (
+            <div className="mt-0.5 text-[10px] text-marble-faint">Started {formatDateTime(conversation.createdAt)}</div>
+          )}
+        </div>
       </div>
       <div className="relative ml-auto">
         <Button

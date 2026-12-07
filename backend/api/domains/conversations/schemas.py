@@ -9,6 +9,7 @@ class Conversation(BaseModel):
     conversation_id: UUID
     user_id: str
     title: str | None = None
+    summary: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime | None = None
     updated_at: datetime | None = None

@@ -25,7 +25,7 @@ def list_memories(
             memory_id=conversation.id,
             content=conversation.summary or conversation.title or "",
             conversation_id=conversation.id,
-            metadata={"title": conversation.title, "updated_at": conversation.created_at},
+            metadata={"title": conversation.title, "updated_at": conversation.updated_at},
         )
         for conversation in conversations
         if (not normalized_query or normalized_query in (conversation.summary or "").casefold() or normalized_query in (conversation.title or "").casefold())
@@ -42,5 +42,5 @@ def get_memory(memory_id: UUID, user_id: str = Depends(get_current_user_id)) -> 
         memory_id=conversation.id,
         content=conversation.summary or conversation.title or "",
         conversation_id=conversation.id,
-        metadata={"title": conversation.title, "updated_at": conversation.created_at},
+        metadata={"title": conversation.title, "updated_at": conversation.updated_at},
     )

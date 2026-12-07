@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { Button } from "../../components/ui/button"
-import { Card } from "../../components/card/card"
-import { Dialog } from "../../components/ui/dialog"
-import { Field, fieldClassName } from "../../components/ui/field"
-import { FormActions } from "../../components/ui/form-actions"
+import { Button } from "../ui/button"
+import { Card } from "../ui/card"
+import { Dialog } from "../ui/dialog"
+import { Field, fieldClassName } from "../ui/field"
+import { FormActions } from "../ui/form-actions"
 import type { Agent } from "../../types/domain"
 
 export function AgentsDialog({ open, agents, onClose }: { open: boolean; agents: Agent[]; onClose: () => void }) {

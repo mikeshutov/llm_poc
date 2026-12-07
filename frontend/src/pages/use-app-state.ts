@@ -3,9 +3,12 @@ import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
 import {
   ATTACHMENT_STATUS,
+  APP_DIALOG,
   DEFAULT_CONVERSATION_TITLE,
   FEEDBACK_VALUE,
   TURN_STATUS,
+  RESPONSE_MODE,
+  type ResponseMode,
   type FeedbackValue,
 } from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
@@ -21,7 +24,7 @@ import {
 import { toAgent, toAssistantMessage, toConversation, toMessage, toRoundtripMessages, toUser } from "../lib/api-mappers"
 import type { Conversation, Job, Message, UserProfile } from "../types/domain"
 
-export type AppDialog = "profile" | "agents" | "jobs" | "model" | "new-user" | null
+export type AppDialog = (typeof APP_DIALOG)[keyof typeof APP_DIALOG] | null
 export const initialJobs: Job[] = []
 
 type ConversationPage = components["schemas"]["Page_Conversation_"]
@@ -87,6 +90,7 @@ export function useAppState() {
   const [modelConversationId, setModelConversationId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<Record<string, Message[]>>({})
   const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
+  const [responseMode, setResponseMode] = useState<ResponseMode>(RESPONSE_MODE.POLLING)
 
   useEffect(() => {
     let cancelled = false
@@ -187,6 +191,22 @@ export function useAppState() {
     return conversation
   }
 
+  const waitForSelectedTurn = async (turnId: string) => {
+    if (responseMode === RESPONSE_MODE.SSE) {
+      try {
+        const streamedTurn = await turnApi.streamEvents(turnId)
+        if (
+          streamedTurn &&
+          (streamedTurn.status === TURN_STATUS.COMPLETED || streamedTurn.status === TURN_STATUS.FAILED)
+        )
+          return streamedTurn
+      } catch {
+        // The stream is an optional transport. Preserve the established polling path if it is unavailable.
+      }
+    }
+    return waitForTurn(turnId, queryClient)
+  }
+
   const sendMessage = async (text: string, file?: File) => {
     if (busy) return
     setBusy(true)
@@ -209,7 +229,7 @@ export function useAppState() {
         asset_ids: asset ? [asset.asset_id] : [],
         metadata: {},
       })
-      const completedTurn = turn.answer ? turn : await waitForTurn(turn.turn_id, queryClient)
+      const completedTurn = turn.answer ? turn : await waitForSelectedTurn(turn.turn_id)
       if (completedTurn.status === TURN_STATUS.COMPLETED) {
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
         const assistant = toAssistantMessage(completedTurn, sources)
@@ -294,7 +314,7 @@ export function useAppState() {
         asset_ids: [],
         metadata: { replay_of: turnId },
       })
-      const completedTurn = replayTurn.answer ? replayTurn : await waitForTurn(replayTurn.turn_id, queryClient)
+      const completedTurn = replayTurn.answer ? replayTurn : await waitForSelectedTurn(replayTurn.turn_id)
       if (completedTurn.status === TURN_STATUS.COMPLETED) {
         await Promise.all([
           queryClient.refetchQueries({
@@ -342,6 +362,7 @@ export function useAppState() {
 
   return {
     conversations,
+    conversationCount: profile?.conversationCount ?? 0,
     activeId: resolvedActiveId,
     activeConversation,
     activeModelConfig: modelQuery.data,
@@ -376,5 +397,7 @@ export function useAppState() {
     updateFeedback,
     saveConversationModel,
     saveUserModel,
+    responseMode,
+    setResponseMode,
   }
 }

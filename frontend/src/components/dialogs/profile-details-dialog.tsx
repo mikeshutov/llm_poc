@@ -1,21 +1,23 @@
 import { useState } from "react"
-import { Button } from "../../components/ui/button"
-import { Card } from "../../components/card/card"
-import { Dialog } from "../../components/ui/dialog"
-import { Field, fieldClassName, selectClassName } from "../../components/ui/field"
-import { FormActions } from "../../components/ui/form-actions"
-import { Tabs } from "../../components/ui/tabs"
+import { Button } from "../ui/button"
+import { Card } from "../ui/card"
+import { Dialog } from "../ui/dialog"
+import { Field, fieldClassName } from "../ui/field"
+import { FormActions } from "../ui/form-actions"
+import { Tabs } from "../ui/tabs"
 import type { UserProfile } from "../../types/domain"
 import { MODEL_OPTIONS, ModelPicker } from "./model-picker"
 
 export function ProfileDetailsDialog({
   open,
   profile,
+  conversationCount,
   onClose,
   onSaveDefault,
 }: {
   open: boolean
   profile: UserProfile
+  conversationCount?: number
   onClose: () => void
   onSaveDefault: (provider: string | null, model: string | null) => Promise<void>
 }) {
@@ -65,10 +67,10 @@ export function ProfileDetailsDialog({
         ))}
       {tab === "Tone" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <ToneField label="Verbosity" value={profile.tone?.verbosity} options={["concise", "balanced", "detailed"]} />
-          <ToneField label="Formality" value={profile.tone?.formality} options={["casual", "neutral", "formal"]} />
-          <ToneField label="Directness" value={profile.tone?.directness} options={["low", "medium", "high"]} />
-          <ToneField label="Technical depth" value={profile.tone?.technicalDepth} options={["low", "medium", "high"]} />
+          <ToneField label="Verbosity" value={profile.tone?.verbosity} />
+          <ToneField label="Formality" value={profile.tone?.formality} />
+          <ToneField label="Directness" value={profile.tone?.directness} />
+          <ToneField label="Technical depth" value={profile.tone?.technicalDepth} />
         </div>
       )}
       {tab === "Model" && (
@@ -117,7 +119,7 @@ export function ProfileDetailsDialog({
       )}
       {tab === "Activity" && (
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Conversations" value="3" />
+          <Stat label="Conversations" value={(conversationCount ?? 0).toLocaleString()} />
           <Stat label="Attributes" value="0" />
         </div>
       )}
@@ -125,17 +127,12 @@ export function ProfileDetailsDialog({
   )
 }
 
-function ToneField({ label, value, options }: { label: string; value?: string; options: string[] }) {
+function ToneField({ label, value }: { label: string; value?: string }) {
   return (
     <Field label={label}>
-      <select className={selectClassName} disabled value={value ?? "default"}>
-        <option value="default">Default</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option.charAt(0).toUpperCase() + option.slice(1)}
-          </option>
-        ))}
-      </select>
+      <div className="rounded-md border border-charcoal-subtle-border bg-charcoal-surface px-3 py-2 text-sm text-marble">
+        {value ? value.charAt(0).toUpperCase() + value.slice(1) : "Default"}
+      </div>
     </Field>
   )
 }
