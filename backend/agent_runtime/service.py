@@ -15,7 +15,7 @@ from conversation.context_builder import build_roundtrip_context
 from conversation.conversation import generate_conversation_title
 from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
-from conversation.summary_service import rebuild_conversation_summaries
+from conversation.summary_service import update_conversation_summary
 from agents.main.request import initialize_request_agent_state
 from llm.conversation_model_config import ConversationModelConfig
 
@@ -109,7 +109,7 @@ def run_request_orchestrator_for_query(
         metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
     )
     try:
-        rebuild_conversation_summaries(
+        update_conversation_summary(
             conversation_id,
             summary_batch_size=1,
             summary_trigger_size=1,

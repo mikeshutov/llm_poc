@@ -86,7 +86,7 @@ def _update_batched_conversation_summaries(
         )
 
 
-def rebuild_conversation_summaries(
+def update_conversation_summary(
     conversation_id: str,
     *,
     summary_batch_size: int,
