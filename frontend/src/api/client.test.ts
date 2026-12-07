@@ -13,4 +13,8 @@ describe("resolveApiResourceUrl", () => {
   it("preserves external URLs", () => {
     expect(resolveApiResourceUrl("https://example.com/report.pdf")).toBe("https://example.com/report.pdf")
   })
+
+  it("maps sandbox API URLs to the application API", () => {
+    expect(resolveApiResourceUrl("sandbox:/api/files/anonymous/report.pdf")).toBe("/api/files/anonymous/report.pdf")
+  })
 })

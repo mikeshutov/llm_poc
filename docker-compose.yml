@@ -168,6 +168,7 @@ services:
       start_period: 30s
       retries: 4
     volumes:
+      - ./static/files:/app/static/files
       - /var/run/docker.sock:/var/run/docker.sock
     stop_grace_period: 40s
     restart: unless-stopped
