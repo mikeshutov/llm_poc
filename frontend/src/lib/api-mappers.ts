@@ -1,4 +1,5 @@
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
+import { DEFAULT_CONVERSATION_TITLE, RESULT_BLOCK_KIND } from "../constants/domain-values"
 import type { components } from "../api/generated"
 import type { Agent, Conversation, Evidence, Message, ResultBlock, UserProfile } from "../types/domain"
 
@@ -29,7 +30,7 @@ export function toConversation(
 ): Conversation {
   return {
     id: conversation.conversation_id,
-    title: conversation.title ?? "New conversation",
+    title: conversation.title ?? DEFAULT_CONVERSATION_TITLE,
     updatedAt: conversation.updated_at ?? conversation.created_at ?? new Date().toISOString(),
     messages,
     modelProvider: modelConfig?.provider ?? undefined,
@@ -166,7 +167,7 @@ function toResultBlocks(
     return {
       id: `block-${index}`,
       content: typeof rawBlock.content === "string" ? rawBlock.content : undefined,
-      kind: "markdown",
+      kind: RESULT_BLOCK_KIND.MARKDOWN,
       evidenceIds,
       evidence,
       metadata: { payload },

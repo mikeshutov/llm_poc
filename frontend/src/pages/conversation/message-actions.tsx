@@ -1,12 +1,13 @@
 import { RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react"
 import { Button } from "../../components/ui/button"
+import { FEEDBACK_VALUE, type FeedbackValue } from "../../constants/domain-values"
 import type { Message } from "../../types/domain"
 import { RoundtripMetadata } from "./roundtrip-metadata"
 
 type MessageActionsProps = {
   message: Message
   onSources: () => void
-  onFeedback: (value: "up" | "down") => void
+  onFeedback: (value: FeedbackValue) => void
   onReplay: () => void
 }
 
@@ -25,19 +26,19 @@ export function MessageActions({ message, onSources, onFeedback, onReplay }: Mes
       </Button>
       <Button
         aria-label="Thumbs up"
-        className={message.feedback === "up" ? "bg-emerald-100 text-emerald-800" : ""}
+        className={message.feedback === FEEDBACK_VALUE.UP ? "bg-emerald-100 text-emerald-800" : ""}
         size="icon"
         variant="ghost"
-        onClick={() => onFeedback("up")}
+        onClick={() => onFeedback(FEEDBACK_VALUE.UP)}
       >
         <ThumbsUp size={14} />
       </Button>
       <Button
         aria-label="Thumbs down"
-        className={message.feedback === "down" ? "bg-red-100 text-red-800" : ""}
+        className={message.feedback === FEEDBACK_VALUE.DOWN ? "bg-red-100 text-red-800" : ""}
         size="icon"
         variant="ghost"
-        onClick={() => onFeedback("down")}
+        onClick={() => onFeedback(FEEDBACK_VALUE.DOWN)}
       >
         <ThumbsDown size={14} />
       </Button>

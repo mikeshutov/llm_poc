@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { MESSAGE_ROLE_THINKING, MESSAGE_ROLE_USER } from "../../constants/message-roles"
+import type { FeedbackValue } from "../../constants/domain-values"
 import { AssistantResult } from "./assistant-result"
 import { MessageActions } from "./message-actions"
 import { FeedbackDialog } from "./dialogs/feedback-dialog"
@@ -8,13 +9,13 @@ import type { Message, Source } from "../../types/domain"
 
 type MessageListProps = {
   messages: Message[]
-  onFeedback: (messageId: string, value: "up" | "down") => void
+  onFeedback: (messageId: string, value: FeedbackValue) => void
   onReplay: (messageId: string) => void
 }
 
 export function MessageList({ messages, onFeedback, onReplay }: MessageListProps) {
   const [sources, setSources] = useState<Source[] | null>(null)
-  const [feedback, setFeedback] = useState<{ messageId: string; value: "up" | "down" } | null>(null)
+  const [feedback, setFeedback] = useState<{ messageId: string; value: FeedbackValue } | null>(null)
 
   const roundtrips = messages.reduce<Array<{ id: string; user?: Message; assistant?: Message }>>((groups, message) => {
     const id = message.roundtripId ?? message.id

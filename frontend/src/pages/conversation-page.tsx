@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { ThinkingBubble } from "../components/ui/thinking-bubble"
+import type { FeedbackValue } from "../constants/domain-values"
 import { ConversationComposer } from "./conversation/conversation-composer"
 import { MessageList } from "./conversation/message-list"
 import type { Conversation } from "../types/domain"
@@ -7,7 +8,7 @@ import type { Conversation } from "../types/domain"
 type ConversationPageProps = {
   conversation: Conversation
   onSend: (text: string, file?: File) => void
-  onFeedback: (messageId: string, value: "up" | "down") => void
+  onFeedback: (messageId: string, value: FeedbackValue) => void
   onReplay: (messageId: string) => void
   modelLabel?: string
   onOpenModelConfig?: () => void

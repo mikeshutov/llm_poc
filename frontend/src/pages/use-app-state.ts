@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
+import {
+  ATTACHMENT_STATUS,
+  DEFAULT_CONVERSATION_TITLE,
+  FEEDBACK_VALUE,
+  TURN_STATUS,
+  type FeedbackValue,
+} from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
 import type { components } from "../api/generated"
 import {
@@ -57,7 +64,7 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
     queryFn: () => turnApi.get(turnId),
     staleTime: 0,
   })
-  while (current.status === "queued" || current.status === "running") {
+  while (current.status === TURN_STATUS.QUEUED || current.status === TURN_STATUS.RUNNING) {
     await new Promise((resolve) => setTimeout(resolve, 500))
     current = await queryClient.fetchQuery({
       queryKey: appQueryKeys.turn(turnId),
@@ -79,7 +86,7 @@ export function useAppState() {
   const [dialog, setDialog] = useState<AppDialog>(null)
   const [modelConversationId, setModelConversationId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<Record<string, Message[]>>({})
-  const [feedback, setFeedback] = useState<Record<string, "up" | "down">>({})
+  const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
 
   useEffect(() => {
     let cancelled = false
@@ -141,7 +148,7 @@ export function useAppState() {
       }
     : {
         id: resolvedActiveId,
-        title: "New conversation",
+        title: DEFAULT_CONVERSATION_TITLE,
         updatedAt: new Date().toISOString(),
         messages: activeMessages,
         modelProvider: modelQuery.data?.provider ?? undefined,
@@ -189,7 +196,7 @@ export function useAppState() {
       role: MESSAGE_ROLE_USER,
       content: text,
       createdAt: new Date().toISOString(),
-      attachments: file ? [{ name: file.name, type: file.type, status: "uploading" }] : undefined,
+      attachments: file ? [{ name: file.name, type: file.type, status: ATTACHMENT_STATUS.UPLOADING }] : undefined,
     }
     setOptimisticMessages((current) => ({
       ...current,
@@ -203,7 +210,7 @@ export function useAppState() {
         metadata: {},
       })
       const completedTurn = turn.answer ? turn : await waitForTurn(turn.turn_id, queryClient)
-      if (completedTurn.status === "completed") {
+      if (completedTurn.status === TURN_STATUS.COMPLETED) {
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
         const assistant = toAssistantMessage(completedTurn, sources)
         if (assistant)
@@ -218,7 +225,7 @@ export function useAppState() {
           queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
         ])
         setOptimisticMessages((current) => ({ ...current, [conversationId]: [] }))
-      } else if (completedTurn.status === "failed") {
+      } else if (completedTurn.status === TURN_STATUS.FAILED) {
         setOptimisticMessages((current) => ({
           ...current,
           [conversationId]: [
@@ -288,7 +295,7 @@ export function useAppState() {
         metadata: { replay_of: turnId },
       })
       const completedTurn = replayTurn.answer ? replayTurn : await waitForTurn(replayTurn.turn_id, queryClient)
-      if (completedTurn.status === "completed") {
+      if (completedTurn.status === TURN_STATUS.COMPLETED) {
         await Promise.all([
           queryClient.refetchQueries({
             queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", replayConversation.id),
@@ -301,12 +308,13 @@ export function useAppState() {
     }
   }
 
-  const updateFeedback = async (messageId: string, value: "up" | "down") => {
+  const updateFeedback = async (messageId: string, value: FeedbackValue) => {
     const message = activeMessages.find((item) => item.id === messageId)
     const previous = feedback[messageId]
     setFeedback((current) => ({ ...current, [messageId]: value }))
     try {
-      if (message?.roundtripId) await turnApi.saveFeedback(message.roundtripId, { rating: value === "up" ? 1 : -1 })
+      if (message?.roundtripId)
+        await turnApi.saveFeedback(message.roundtripId, { rating: value === FEEDBACK_VALUE.UP ? 1 : -1 })
     } catch (error) {
       setFeedback((current) => {
         const next = { ...current }

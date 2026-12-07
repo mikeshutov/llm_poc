@@ -3,8 +3,8 @@ import { Button } from "../../../components/ui/button"
 import { Dialog } from "../../../components/ui/dialog"
 import { Field, fieldClassName, selectClassName } from "../../../components/ui/field"
 import { FormActions } from "../../../components/ui/form-actions"
+import { FEEDBACK_VALUE, type FeedbackValue } from "../../../constants/domain-values"
 
-type FeedbackValue = "up" | "down"
 type FeedbackState = { messageId: string; value: FeedbackValue }
 
 export function FeedbackDialog({
@@ -23,7 +23,7 @@ export function FeedbackDialog({
       description="Tell us what worked well or what was missing."
       onClose={onClose}
     >
-      <FeedbackForm initialValue={feedback?.value ?? "up"} onCancel={onClose} onSave={onSave} />
+      <FeedbackForm initialValue={feedback?.value ?? FEEDBACK_VALUE.UP} onCancel={onClose} onSave={onSave} />
     </Dialog>
   )
 }
@@ -46,8 +46,8 @@ function FeedbackForm({
           value={value}
           onChange={(event) => setValue(event.target.value as FeedbackValue)}
         >
-          <option value="up">Yes</option>
-          <option value="down">No</option>
+          <option value={FEEDBACK_VALUE.UP}>Yes</option>
+          <option value={FEEDBACK_VALUE.DOWN}>No</option>
         </select>
       </Field>
       <Field label="Reason">

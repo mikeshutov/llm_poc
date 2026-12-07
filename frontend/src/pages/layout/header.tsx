@@ -1,5 +1,6 @@
 import { ChevronDown, BriefcaseBusiness, Menu, UserRound, Users } from "lucide-react"
 import { Button } from "../../components/ui/button"
+import { DEFAULT_CONVERSATION_TITLE } from "../../constants/domain-values"
 import { useState, type ReactNode } from "react"
 import type { UserProfile } from "../../types/domain"
 
@@ -16,7 +17,7 @@ type HeaderProps = {
 }
 
 export function Header({
-  conversationTitle = "New conversation",
+  conversationTitle = DEFAULT_CONVERSATION_TITLE,
   users,
   selectedUserId,
   onOpenSidebar,

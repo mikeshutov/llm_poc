@@ -1,0 +1,45 @@
+export const DEFAULT_CONVERSATION_TITLE = "New conversation"
+
+export const TURN_STATUS = {
+  QUEUED: "queued",
+  RUNNING: "running",
+  COMPLETED: "completed",
+  FAILED: "failed",
+} as const
+
+export type TurnStatus = (typeof TURN_STATUS)[keyof typeof TURN_STATUS]
+
+export const FEEDBACK_VALUE = {
+  UP: "up",
+  DOWN: "down",
+} as const
+
+export type FeedbackValue = (typeof FEEDBACK_VALUE)[keyof typeof FEEDBACK_VALUE]
+
+export const ATTACHMENT_STATUS = {
+  READY: "ready",
+  UPLOADING: "uploading",
+  FAILED: "failed",
+} as const
+
+export type AttachmentStatus = (typeof ATTACHMENT_STATUS)[keyof typeof ATTACHMENT_STATUS]
+
+export const RESULT_BLOCK_KIND = {
+  MARKDOWN: "markdown",
+  CARDS: "cards",
+  TABLE: "table",
+  STRUCTURED: "structured",
+} as const
+
+export type ResultBlockKind = (typeof RESULT_BLOCK_KIND)[keyof typeof RESULT_BLOCK_KIND]
+
+export const EVIDENCE_TYPES = {
+  INLINE: ["file", "asset_details", "asset_results", "weather"],
+  MAGIC_CARD: ["card_results", "magic_card_results"],
+  MEAL: ["meal_results", "meal"],
+  RULING: ["rules", "rulings"],
+} as const
+
+export const EVIDENCE_SOURCES = {
+  INLINE: ["generic_web_search", "wikipedia_search", "structured_facts_lookup"],
+} as const
