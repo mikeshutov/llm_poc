@@ -17,9 +17,6 @@ export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; c
 
 function ResultBlockView({ block }: { block: ResultBlock }) {
   const evidence = block.evidence ?? []
-  const links = evidence
-    .map((item) => ({ label: evidenceTitle(item), url: evidenceUrl(item) }))
-    .filter((item) => item.url)
   const special = evidence.filter((item) => isMagicCard(item) || isMeal(item) || isRuling(item))
   const cards = evidence
     .filter((item) => !isInlineEvidence(item) && !isMagicCard(item) && !isMeal(item) && !isRuling(item))
@@ -56,21 +53,6 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
           {block.content ?? ""}
         </ReactMarkdown>
       </div>
-      {links.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-marble-muted">
-          {links.map((link) => (
-            <a
-              key={`${link.label}-${link.url}`}
-              href={resolveApiResourceUrl(link.url)}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
-      )}
       {cards.length > 0 && (
         <div className="mt-4">
           <EvidenceCardGrid cards={cards} />

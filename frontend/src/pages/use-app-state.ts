@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
 import { agentApi, authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
 import type { components } from "../api/generated"
@@ -67,6 +67,12 @@ function toMessage(message: components["schemas"]["Message"]): Message {
     sources: toSources(payload),
     followUp: typeof payload.next_question === "string" ? payload.next_question : undefined,
   }
+}
+
+function toRoundtripMessages(roundtrip: components["schemas"]["RoundtripMessages"]): Message[] {
+  return [roundtrip.user_request, roundtrip.assistant_response]
+    .filter((message): message is components["schemas"]["Message"] => Boolean(message))
+    .map(toMessage)
 }
 
 function toResultBlocks(
@@ -157,6 +163,10 @@ function toConversation(
   }
 }
 
+function isDefaultConversationTitle(title: string): boolean {
+  return ["New conversation", "Unnamed", "Untitled"].includes(title.trim())
+}
+
 function mergeMessage(messages: Message[], message: Message): Message[] {
   const existingIndex = messages.findIndex((item) => item.id === message.id)
   if (existingIndex === -1) return [...messages, message]
@@ -225,6 +235,17 @@ async function waitForTurn(turnId: string) {
   return current
 }
 
+async function waitForConversationTitle(conversationId: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const conversation = await conversationApi.get(conversationId).catch(() => null)
+    if (conversation?.title && !isDefaultConversationTitle(conversation.title)) {
+      return conversation.title
+    }
+    if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  return null
+}
+
 export function useAppState() {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState("")
@@ -235,6 +256,47 @@ export function useAppState() {
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<AppDialog>(null)
   const [modelConversationId, setModelConversationId] = useState<string | null>(null)
+  const [loadingPrevious, setLoadingPrevious] = useState(false)
+  const [loadingMoreConversations, setLoadingMoreConversations] = useState(false)
+  const loadedConversationIds = useRef(new Set<string>())
+  const loadingConversationIds = useRef(new Set<string>())
+  const previousMessageCursors = useRef(new Map<string, string | null>())
+  const loadingPreviousConversationIds = useRef(new Set<string>())
+  const conversationCursor = useRef<string | null>(null)
+
+  const loadConversationDetails = useCallback(async (conversationId: string) => {
+    if (loadedConversationIds.current.has(conversationId) || loadingConversationIds.current.has(conversationId)) {
+      return
+    }
+
+    loadingConversationIds.current.add(conversationId)
+    try {
+      const [messages, modelConfig] = await Promise.all([
+        conversationApi.messages(conversationId),
+        conversationApi.modelConfig(conversationId),
+      ])
+      previousMessageCursors.current.set(conversationId, messages.previous_cursor ?? null)
+      loadedConversationIds.current.add(conversationId)
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === conversationId
+            ? {
+                ...item,
+                messages: messages.items.flatMap(toRoundtripMessages),
+                modelProvider: modelConfig.provider ?? undefined,
+                model: modelConfig.model ?? undefined,
+                modelInherited: modelConfig.inherited,
+                title: isDefaultConversationTitle(item.title)
+                  ? (messages.conversation.title ?? item.title)
+                  : item.title,
+              }
+            : item,
+        ),
+      )
+    } finally {
+      loadingConversationIds.current.delete(conversationId)
+    }
+  }, [])
 
   const loadUser = useCallback(async (userId: string) => {
     const session = await authApi.createSession({ user_id: userId })
@@ -244,15 +306,12 @@ export function useAppState() {
       conversationApi.list(),
       agentApi.list(),
     ])
-    const loadedConversations = await Promise.all(
-      conversationPage.items.map(async (conversation) => {
-        const [messages, modelConfig] = await Promise.all([
-          conversationApi.messages(conversation.conversation_id),
-          conversationApi.modelConfig(conversation.conversation_id),
-        ])
-        return toConversation(conversation, messages.items.map(toMessage), modelConfig)
-      }),
-    )
+    loadedConversationIds.current = new Set()
+    loadingConversationIds.current.clear()
+    previousMessageCursors.current.clear()
+    loadingPreviousConversationIds.current.clear()
+    conversationCursor.current = conversationPage.previous_cursor ?? null
+    const loadedConversations = conversationPage.items.map((conversation) => toConversation(conversation))
     setUsers((current) => {
       const loadedUser = toUser(profile)
       return current.some((user) => user.userId === loadedUser.userId)
@@ -262,7 +321,32 @@ export function useAppState() {
     setSelectedUserId(userId)
     setAgents(availableAgents.map(toAgent))
     setConversations(loadedConversations)
-    setActiveId(loadedConversations[0]?.id ?? "")
+    const firstConversationId = loadedConversations[0]?.id ?? ""
+    setActiveId(firstConversationId)
+    if (firstConversationId) {
+      const [messages, modelConfig] = await Promise.all([
+        conversationApi.messages(firstConversationId),
+        conversationApi.modelConfig(firstConversationId),
+      ])
+      previousMessageCursors.current.set(firstConversationId, messages.previous_cursor ?? null)
+      loadedConversationIds.current.add(firstConversationId)
+      setConversations((current) =>
+        current.map((conversation) =>
+          conversation.id === firstConversationId
+            ? {
+                ...conversation,
+                messages: messages.items.flatMap(toRoundtripMessages),
+                modelProvider: modelConfig.provider ?? undefined,
+                model: modelConfig.model ?? undefined,
+                modelInherited: modelConfig.inherited,
+                title: isDefaultConversationTitle(conversation.title)
+                  ? (messages.conversation.title ?? conversation.title)
+                  : conversation.title,
+              }
+            : conversation,
+        ),
+      )
+    }
     return loadedConversations
   }, [])
 
@@ -292,16 +376,42 @@ export function useAppState() {
     messages: [],
   }
 
-  const createConversation = async () => {
-    const created = await conversationApi.create({ title: "New conversation", metadata: {} })
+  const createConversation = async (): Promise<Conversation> => {
+    const created = await conversationApi.create({ metadata: {} })
     const conversation = toConversation(created, [], await conversationApi.modelConfig(created.conversation_id))
+    loadedConversationIds.current.add(conversation.id)
+    previousMessageCursors.current.set(conversation.id, null)
+    loadingConversationIds.current.delete(conversation.id)
     setConversations((current) => [conversation, ...current])
     setActiveId(conversation.id)
     setSidebarOpen(false)
+    return conversation
   }
+
+  const loadMoreConversations = useCallback(async () => {
+    const before = conversationCursor.current
+    if (!before || loadingMoreConversations) return
+
+    setLoadingMoreConversations(true)
+    try {
+      const page = await conversationApi.list(20, before)
+      conversationCursor.current = page.previous_cursor ?? null
+      const incoming = page.items.map((conversation) => toConversation(conversation))
+      setConversations((current) => {
+        const existingIds = new Set(current.map((conversation) => conversation.id))
+        return [...current, ...incoming.filter((conversation) => !existingIds.has(conversation.id))]
+      })
+    } finally {
+      setLoadingMoreConversations(false)
+    }
+  }, [loadingMoreConversations])
 
   const deleteConversation = async (id: string) => {
     await conversationApi.delete(id)
+    loadedConversationIds.current.delete(id)
+    loadingConversationIds.current.delete(id)
+    previousMessageCursors.current.delete(id)
+    loadingPreviousConversationIds.current.delete(id)
     setConversations((current) => {
       const remaining = current.filter((conversation) => conversation.id !== id)
       setActiveId(id === activeId ? (remaining[0]?.id ?? "") : activeId)
@@ -310,8 +420,9 @@ export function useAppState() {
   }
 
   const sendMessage = async (text: string, file?: File) => {
-    if (!activeId || busy) return
+    if (busy) return
     setBusy(true)
+    const conversationId = activeId || (await createConversation()).id
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
       role: MESSAGE_ROLE_USER,
@@ -321,27 +432,37 @@ export function useAppState() {
     }
     setConversations((current) =>
       current.map((conversation) =>
-        conversation.id === activeId
+        conversation.id === conversationId
           ? { ...conversation, messages: [...conversation.messages, userMessage] }
           : conversation,
       ),
     )
     try {
       const asset = file ? await fileApi.upload(file) : undefined
-      const turn = await turnApi.create(activeId, {
+      const turn = await turnApi.create(conversationId, {
         query: text,
         asset_ids: asset ? [asset.asset_id] : [],
         metadata: {},
       })
       const completedTurn = turn.answer ? turn : await waitForTurn(turn.turn_id)
       if (completedTurn.status === "completed") {
+        const latestTitle = await waitForConversationTitle(conversationId)
+        if (latestTitle) {
+          setConversations((current) =>
+            current.map((conversation) =>
+              conversation.id === conversationId && isDefaultConversationTitle(conversation.title)
+                ? { ...conversation, title: latestTitle }
+                : conversation,
+            ),
+          )
+        }
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
         let assistantMessage = toAssistantMessage(completedTurn, sources)
 
         if (!assistantMessage) {
-          const latestMessages = await conversationApi.messages(activeId)
+          const latestMessages = await conversationApi.messages(conversationId)
           assistantMessage = latestMessages.items
-            .map(toMessage)
+            .flatMap(toRoundtripMessages)
             .find((message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === completedTurn.turn_id)
           if (assistantMessage && sources.length) {
             assistantMessage = {
@@ -359,7 +480,7 @@ export function useAppState() {
         if (assistantMessage) {
           setConversations((current) =>
             current.map((conversation) =>
-              conversation.id === activeId
+              conversation.id === conversationId
                 ? { ...conversation, messages: mergeMessage(conversation.messages, assistantMessage) }
                 : conversation,
             ),
@@ -368,7 +489,7 @@ export function useAppState() {
       } else if (completedTurn.status === "failed") {
         setConversations((current) =>
           current.map((conversation) =>
-            conversation.id === activeId
+            conversation.id === conversationId
               ? {
                   ...conversation,
                   messages: [
@@ -391,6 +512,43 @@ export function useAppState() {
     }
   }
 
+  const selectConversation = useCallback(
+    (conversationId: string) => {
+      setActiveId(conversationId)
+      void loadConversationDetails(conversationId)
+    },
+    [loadConversationDetails],
+  )
+
+  const loadPreviousMessages = useCallback(async (conversationId: string) => {
+    const before = previousMessageCursors.current.get(conversationId)
+    if (!before || loadingPreviousConversationIds.current.has(conversationId)) return
+
+    loadingPreviousConversationIds.current.add(conversationId)
+    setLoadingPrevious(true)
+    try {
+      const page = await conversationApi.messages(conversationId, 10, before)
+      previousMessageCursors.current.set(conversationId, page.previous_cursor ?? null)
+      const olderMessages = page.items.flatMap(toRoundtripMessages)
+      setConversations((current) =>
+        current.map((conversation) => {
+          if (conversation.id !== conversationId) return conversation
+          const existingIds = new Set(conversation.messages.map((message) => message.id))
+          return {
+            ...conversation,
+            title: isDefaultConversationTitle(conversation.title)
+              ? (page.conversation.title ?? conversation.title)
+              : conversation.title,
+            messages: [...olderMessages.filter((message) => !existingIds.has(message.id)), ...conversation.messages],
+          }
+        }),
+      )
+    } finally {
+      loadingPreviousConversationIds.current.delete(conversationId)
+      setLoadingPrevious(false)
+    }
+  }, [])
+
   const replayMessage = async (turnId: string) => {
     if (busy) return
     setBusy(true)
@@ -404,7 +562,7 @@ export function useAppState() {
         const legacyTurn = replayResponse
         const replayConversation = await conversationApi.get(legacyTurn.conversation_id)
         const replayMessages = await conversationApi.messages(legacyTurn.conversation_id)
-        const replay = toConversation(replayConversation, replayMessages.items.map(toMessage))
+        const replay = toConversation(replayConversation, replayMessages.items.flatMap(toRoundtripMessages))
         setConversations((current) => [replay, ...current.filter((conversation) => conversation.id !== replay.id)])
         setActiveId(replay.id)
 
@@ -421,7 +579,7 @@ export function useAppState() {
                     ...conversation,
                     messages: mergeMessages(conversation.messages, [
                       ...completedMessages,
-                      ...(latestMessages?.items.map(toMessage) ?? []),
+                      ...(latestMessages?.items.flatMap(toRoundtripMessages) ?? []),
                     ]),
                   }
                 : conversation,
@@ -464,7 +622,7 @@ export function useAppState() {
         if (!assistantMessage) {
           const latestMessages = await conversationApi.messages(replay.id)
           assistantMessage = latestMessages.items
-            .map(toMessage)
+            .flatMap(toRoundtripMessages)
             .find((message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === completedTurn.turn_id)
         }
 
@@ -477,7 +635,7 @@ export function useAppState() {
                     ...conversation,
                     messages: mergeMessages(
                       mergeMessage(conversation.messages, assistantMessage),
-                      latestMessages?.items.map(toMessage) ?? [],
+                      latestMessages?.items.flatMap(toRoundtripMessages) ?? [],
                     ),
                   }
                 : conversation,
@@ -573,9 +731,11 @@ export function useAppState() {
     agents,
     sidebarOpen,
     busy,
+    loadingPrevious,
+    loadingMoreConversations,
     dialog,
     modelConversationId,
-    setActiveId,
+    setActiveId: selectConversation,
     setUsers,
     setSelectedUserId: (userId: string) => void loadUser(userId),
     setSidebarOpen,
@@ -585,6 +745,8 @@ export function useAppState() {
     deleteConversation,
     sendMessage,
     replayMessage,
+    loadPreviousMessages,
+    loadMoreConversations,
     updateFeedback,
     saveConversationModel,
     saveUserModel,

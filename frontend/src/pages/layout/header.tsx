@@ -73,7 +73,7 @@ export function Header({
               </label>
               <select
                 aria-label="Select user"
-                className="w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 pr-10 text-xs text-marble"
+                className="select-themed w-full rounded-md border border-charcoal-border bg-charcoal px-2 py-2 pr-2 text-xs text-marble"
                 id="user-switcher"
                 value={selectedUserId}
                 onChange={(event) => {

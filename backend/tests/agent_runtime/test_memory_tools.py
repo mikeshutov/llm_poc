@@ -20,14 +20,14 @@ def test_checkpoint_tool_automatically_condenses_current_roundtrip() -> None:
 def test_workspace_write_and_edit_only_update_files(runtime_workspace) -> None:
     module = importlib.import_module("capabilities.adapters.workspace.files")
 
-    write_result = module.workspace_file_write.invoke({
+    write_result = module.file_write.invoke({
         "file_name": "notes.md",
         "content": "before",
     })
     assert "source_tool_call_ids" not in write_result.result
     assert "condensed_tool_call_ids" not in write_result.result
 
-    edit_result = module.workspace_file_edit.invoke({
+    edit_result = module.file_edit.invoke({
         "file_name": "notes.md",
         "find": "before",
         "replace": "after",

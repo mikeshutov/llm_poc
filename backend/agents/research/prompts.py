@@ -21,7 +21,7 @@ def build_research_rules() -> str:
         "source quality, disagreements, uncertainty, and remaining gaps. Use source links for durable "
         "citations; canonical evidence IDs are carried separately in the handoff.\n"
         "- Use a task-specific .md filename in the workspace. Read the file back to verify the brief, "
-        "then promote it with workspace_file_promote. Record the brief filename in a checkpoint "
+        "then promote it with file_promote. Record the brief filename in a checkpoint "
         "before completing. A downstream document-writing agent can turn this brief into the requested format."
     )
 

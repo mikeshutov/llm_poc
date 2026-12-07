@@ -14,9 +14,9 @@ def test_workspace_groups_are_disjoint_and_reuse_the_same_tool_definitions():
     reads = {tool.name for tool in WORKSPACE_READ_TOOLS}
     edits = {tool.name for tool in WORKSPACE_MUTATION_TOOLS}
     promotions = {tool.name for tool in WORKSPACE_PROMOTION_TOOLS}
-    assert reads == {"workspace_file_read", "workspace_file_list"}
-    assert edits == {"workspace_file_write", "workspace_file_edit", "workspace_file_delete"}
-    assert promotions == {"workspace_file_promote"}
+    assert reads == {"file_read", "file_search"}
+    assert edits == {"file_write", "file_edit", "file_delete"}
+    assert promotions == {"file_promote"}
     assert not (reads & edits or reads & promotions or edits & promotions)
     assert {tool.name for tool in WORKSPACE_COMMON_TOOLS} == reads | edits
     assert {tool.name for tool in WORKSPACE_TOOLS} == reads | edits | promotions

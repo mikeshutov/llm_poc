@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
 import { ThinkingBubble } from "../components/ui/thinking-bubble"
 import { ConversationComposer } from "./conversation/conversation-composer"
 import { MessageList } from "./conversation/message-list"
@@ -11,6 +11,8 @@ type ConversationPageProps = {
   onReplay: (messageId: string) => void
   modelLabel?: string
   onOpenModelConfig?: () => void
+  onLoadPrevious: () => void
+  loadingPrevious?: boolean
   busy?: boolean
 }
 
@@ -21,48 +23,80 @@ export function ConversationPage({
   onReplay,
   modelLabel,
   onOpenModelConfig,
+  onLoadPrevious,
+  loadingPrevious = false,
   busy = false,
 }: ConversationPageProps) {
-  const showIntro = conversation.messages.length === 0
   const scrollRef = useRef<HTMLDivElement>(null)
+  const previousScrollHeight = useRef<number | null>(null)
+  const previousConversationId = useRef(conversation.id)
+  const initializedScroll = useRef(false)
+  const previousMessageCount = useRef(0)
 
   useEffect(() => {
     if (busy && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [busy])
 
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+
+    if (previousScrollHeight.current !== null) {
+      element.scrollTop += element.scrollHeight - previousScrollHeight.current
+      previousScrollHeight.current = null
+    } else if (
+      !initializedScroll.current ||
+      previousConversationId.current !== conversation.id ||
+      (previousMessageCount.current === 0 && conversation.messages.length > 0)
+    ) {
+      element.scrollTop = element.scrollHeight
+      initializedScroll.current = true
+      previousConversationId.current = conversation.id
+    }
+    previousMessageCount.current = conversation.messages.length
+  }, [conversation.id, conversation.messages.length])
+
+  const handleScroll = () => {
+    const element = scrollRef.current
+    if (!element || loadingPrevious || element.scrollTop > 48) return
+    previousScrollHeight.current = element.scrollHeight
+    onLoadPrevious()
+  }
+
   return (
-    <section className="mx-auto flex h-[calc(100vh-4rem)] min-h-0 w-full max-w-4xl flex-col px-5 py-6 sm:px-10">
-      <div ref={scrollRef} className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto pr-1">
-        {showIntro && (
-          <div className="mb-8 rounded-xl border border-charcoal-subtle-border bg-charcoal-surface p-6">
-            <p className="text-sm font-medium text-marble-muted">LLM POC</p>
-            <h2 className="mt-2 text-2xl font-semibold">What are you looking for?</h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-marble-dim">
-              Ask questions, explore ideas, and get a clear response tailored to your needs.
-            </p>
-          </div>
-        )}
-        {conversation.messages.length ? (
-          <>
-            <MessageList messages={conversation.messages} onFeedback={onFeedback} onReplay={onReplay} />
-          </>
-        ) : (
-          <div className="flex min-h-40 items-center justify-center text-sm text-marble-dim">
-            Start a conversation below.
-          </div>
-        )}
-        <ThinkingBubble visible={busy} />
+    <section className="flex h-[calc(100vh-4rem)] min-h-0 w-full flex-col px-5 pb-2 sm:px-10">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="scrollbar-themed -mx-5 min-h-0 flex-1 overflow-y-auto pl-5 pr-1 sm:-mx-10 sm:pl-10"
+      >
+        <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col">
+          {loadingPrevious && (
+            <div className="pb-3 text-center text-xs text-marble-faint">Loading earlier messages…</div>
+          )}
+          {conversation.messages.length ? (
+            <>
+              <MessageList messages={conversation.messages} onFeedback={onFeedback} onReplay={onReplay} />
+            </>
+          ) : (
+            <div className="flex flex-1 items-center justify-center text-center text-sm text-marble-dim">
+              Type anything into the text area below to search or do something.
+            </div>
+          )}
+          <ThinkingBubble visible={busy} />
+        </div>
       </div>
-      <div className="shrink-0 pt-4">
-        <ConversationComposer
-          disabled={busy}
-          onSubmit={(text, file) => {
-            onSend(text, file)
-          }}
-          modelLabel={modelLabel}
-          onOpenModelConfig={onOpenModelConfig}
-        />
-        <p className="mt-2 text-center text-[11px] text-marble-faint">Enter to send Â· Shift+Enter for a new line</p>
+      <div className="composer-dock relative z-10 -mx-5 shrink-0 px-5 pt-2 sm:-mx-10 sm:px-10">
+        <div className="mx-auto w-full max-w-4xl">
+          <ConversationComposer
+            disabled={busy}
+            onSubmit={(text, file) => {
+              onSend(text, file)
+            }}
+            modelLabel={modelLabel}
+            onOpenModelConfig={onOpenModelConfig}
+          />
+        </div>
       </div>
     </section>
   )

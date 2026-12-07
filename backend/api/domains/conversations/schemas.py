@@ -35,6 +35,25 @@ class Message(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
+class RoundtripMessages(BaseModel):
+    """The user request and assistant response belonging to one roundtrip."""
+
+    roundtrip_id: UUID
+    conversation_id: UUID
+    user_request: Message | None = None
+    assistant_response: Message | None = None
+
+
+class ConversationMessagesPage(BaseModel):
+    """Roundtrips plus the conversation metadata needed to render them."""
+
+    conversation: Conversation
+    items: list[RoundtripMessages]
+    next_cursor: str | None = None
+    previous_cursor: str | None = None
+    has_more: bool = False
+
+
 class ModelConfig(BaseModel):
     provider: str | None = None
     model: str | None = None

@@ -3,6 +3,7 @@ import { Sidebar } from "./layout/sidebar"
 import { ConversationPage } from "./conversation-page"
 import { AgentsDialog, JobsDialog, ModelConfigDialog, NewUserDialog, ProfileDetailsDialog } from "./settings"
 import { initialJobs, useAppState } from "./use-app-state"
+import { formatProviderName } from "../lib/model"
 
 export function AppPage() {
   const state = useAppState()
@@ -10,6 +11,10 @@ export function AppPage() {
     userId: state.selectedUserId,
     displayName: state.selectedUserId || "Loading",
   }
+  const currentModelLabel =
+    state.activeConversation.modelProvider && state.activeConversation.model
+      ? `${formatProviderName(state.activeConversation.modelProvider)} | ${state.activeConversation.model}`
+      : "System default"
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -28,6 +33,8 @@ export function AppPage() {
           state.setModelConversationId(id)
           state.setDialog("model")
         }}
+        onLoadMore={state.loadMoreConversations}
+        loadingMore={state.loadingMoreConversations}
       />
       <main className="min-h-screen lg:pl-[280px]">
         <Header
@@ -45,15 +52,13 @@ export function AppPage() {
           conversation={state.activeConversation}
           busy={state.busy}
           onSend={state.sendMessage}
-          modelLabel={
-            state.activeConversation.modelProvider && state.activeConversation.model
-              ? `${state.activeConversation.modelProvider}/${state.activeConversation.model}`
-              : (state.activeConversation.model ?? "System default")
-          }
+          modelLabel={currentModelLabel}
           onOpenModelConfig={() => {
             state.setModelConversationId(state.activeConversation.id)
             state.setDialog("model")
           }}
+          onLoadPrevious={() => state.loadPreviousMessages(state.activeConversation.id)}
+          loadingPrevious={state.loadingPrevious}
           onFeedback={state.updateFeedback}
           onReplay={(messageId) => {
             const message = state.activeConversation.messages.find((item) => item.id === messageId)

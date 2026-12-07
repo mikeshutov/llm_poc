@@ -793,6 +793,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** RoundtripMessages */
+        RoundtripMessages: {
+            /** Roundtrip Id */
+            roundtrip_id: string;
+            /** Conversation Id */
+            conversation_id: string;
+            /** User Request */
+            user_request?: components["schemas"]["Message"] | null;
+            /** Assistant Response */
+            assistant_response?: components["schemas"]["Message"] | null;
+        };
         /** ModelConfig */
         ModelConfig: {
             /** Provider */
@@ -859,6 +870,22 @@ export interface components {
              * Has More
              * @default false
              */
+            has_more: boolean;
+        };
+        /** Page[RoundtripMessages] */
+        Page_RoundtripMessages_: {
+            /** Items */
+            items: components["schemas"]["RoundtripMessages"][];
+            next_cursor?: string | null;
+            previous_cursor?: string | null;
+            has_more: boolean;
+        };
+        /** ConversationMessagesPage */
+        ConversationMessagesPage: {
+            conversation: components["schemas"]["Conversation"];
+            items: components["schemas"]["RoundtripMessages"][];
+            next_cursor?: string | null;
+            previous_cursor?: string | null;
             has_more: boolean;
         };
         /** Page[Turn] */
@@ -1498,7 +1525,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_Message_"];
+                    "application/json": components["schemas"]["ConversationMessagesPage"];
                 };
             };
             /** @description Validation Error */

@@ -11,6 +11,7 @@ from agent_runtime.models.main_state import MainState
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
 from conversation.context_builder import build_roundtrip_context
+from conversation.conversation import generate_conversation_title
 from conversation.models.roundtrips import ConversationRoundtrip
 from conversation.repository.repo_factory import get_conversation_repo
 from agents.main.request import initialize_request_agent_state
@@ -101,5 +102,19 @@ def run_request_orchestrator_for_query(
         payload,
         roundtrip_summary=roundtrip_summary,
         roundtrip_summary_embedding=roundtrip_summary_embedding,
+        metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
     )
+    # Temporary: restore first-prompt conversation titles during the migration.
+    conversation = repo.get_conversation(conversation_id)
+    current_title = (conversation.title or "").strip().casefold() if conversation else ""
+    # "Unnamed" is only a legacy placeholder from conversations created
+    # before the frontend-owned default was introduced; new rows use NULL.
+    title_is_unset = current_title in {"", "unnamed", "new conversation", "untitled"}
+    if title_is_unset:
+        fallback_title = " ".join(user_query.split()).strip()[:60] or "Untitled"
+        try:
+            title = generate_conversation_title(user_query) or fallback_title
+        except Exception:
+            title = fallback_title
+        repo.set_conversation_title(conversation_id, title)
     return orchestrator_result, roundtrip

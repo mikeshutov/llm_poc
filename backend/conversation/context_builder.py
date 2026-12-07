@@ -72,11 +72,17 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
     # Keep the ordered message stream for model callers. The
     # visible subset is derived separately for summaries and chat history.
     messages: list[dict] = []
+    related_evidence_ids: list[str] = []
+    seen_related_evidence_ids: set[str] = set()
     # list_roundtrips returns only completed roundtrips. ConversationRepository
     # returns this result in chronological order even
     # when newest_first=True is used to select the most recent window. Keep
     # the selected window in oldest-to-newest order for the LLM message list.
     for roundtrip in conversation_roundtrips:
+        for evidence_id in (roundtrip.metadata or {}).get("related_evidence_ids", []):
+            if isinstance(evidence_id, str) and evidence_id.strip() and evidence_id not in seen_related_evidence_ids:
+                seen_related_evidence_ids.add(evidence_id)
+                related_evidence_ids.append(evidence_id)
         roundtrip_messages = conversation_repository.list_messages(
             roundtrip.id,
             include_internal=True,
@@ -84,6 +90,16 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
         )
         for message in roundtrip_messages:
             if not message.content.strip() and not message.payload:
+                continue
+            if message.kind in {ConversationMessageKind.ASSISTANT, ConversationMessageKind.SYNTHESIS}:
+                for evidence_id in (message.payload or {}).get("used_evidence_ids", []):
+                    if isinstance(evidence_id, str) and evidence_id.strip() and evidence_id not in seen_related_evidence_ids:
+                        seen_related_evidence_ids.add(evidence_id)
+                        related_evidence_ids.append(evidence_id)
+            # Previous tool traces are execution details, not conversation
+            # history. Their durable output is represented by the selected
+            # evidence IDs stored on the completed roundtrip.
+            if message.kind in {ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT}:
                 continue
             projected = _project_context_message(message)
             if projected:
@@ -102,5 +118,6 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
     return ConversationContext(
         conversation_summary=conversation.summary if conversation else "",
         latest_conversation_summary=latest_summary.summary if latest_summary else "",
+        related_evidence_ids=related_evidence_ids,
         messages=messages,
     )

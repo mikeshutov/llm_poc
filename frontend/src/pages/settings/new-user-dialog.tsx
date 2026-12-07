@@ -15,10 +15,12 @@ export function NewUserDialog({
   onCreate: (profile: UserProfile) => void
 }) {
   const [displayName, setDisplayName] = useState("")
+  const [firstName, setFirstName] = useState("")
+  const [lastName, setLastName] = useState("")
   return (
     <Dialog open={open} title="New user" description="Create a profile for a new user context." onClose={onClose}>
       <div className="space-y-4">
-        <Field label="Display name">
+        <Field label="Display name (optional)">
           <input
             className={fieldClassName}
             placeholder="New user"
@@ -26,21 +28,28 @@ export function NewUserDialog({
             onChange={(event) => setDisplayName(event.target.value)}
           />
         </Field>
-        <Field label="First name">
-          <input className={fieldClassName} />
+        <Field label="First name (optional)">
+          <input className={fieldClassName} value={firstName} onChange={(event) => setFirstName(event.target.value)} />
         </Field>
-        <Field label="Last name">
-          <input className={fieldClassName} />
+        <Field label="Last name (optional)">
+          <input className={fieldClassName} value={lastName} onChange={(event) => setLastName(event.target.value)} />
         </Field>
         <FormActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            disabled={!displayName.trim()}
             onClick={() => {
-              onCreate({ userId: `user-${Date.now()}`, displayName: displayName.trim() })
+              const userId = `user-${Date.now()}`
+              onCreate({
+                userId,
+                displayName: displayName.trim() || userId,
+                firstName: firstName.trim() || undefined,
+                lastName: lastName.trim() || undefined,
+              })
               setDisplayName("")
+              setFirstName("")
+              setLastName("")
             }}
           >
             Create user

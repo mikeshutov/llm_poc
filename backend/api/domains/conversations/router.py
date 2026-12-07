@@ -1,11 +1,19 @@
 from typing import Annotated
 from http import HTTPStatus
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
-from api.domains.conversations.schemas import Conversation, ConversationCreate, ConversationUpdate, Message, ModelConfig
-from api.services import not_found, page, iso
+from api.domains.conversations.schemas import (
+    Conversation,
+    ConversationCreate,
+    ConversationUpdate,
+    ConversationMessagesPage,
+    Message,
+    ModelConfig,
+    RoundtripMessages,
+)
+from api.services import not_found, iso
 from conversation.models.conversation import ConversationMetadata
 from conversation.repository.repo_factory import get_conversation_repo
 from llm.repository.repo_factory import get_conversation_model_config_repo
@@ -60,14 +68,27 @@ def list_conversations(
     page: Annotated[PaginationParams, Depends(pagination)],
     user_id: Annotated[str, Depends(get_current_user_id)],
 ) -> Page[Conversation]:
-    items = get_conversation_repo().list_conversations(user_id, limit=page.limit + 1)
-    return Page[Conversation](**page_result(items, page.limit, _to_conversation))
+    items = get_conversation_repo().list_conversations(
+        user_id,
+        limit=page.limit + 1,
+        before_created_at=page.before,
+    )
+    has_more = len(items) > page.limit
+    visible_items = items[:page.limit]
+    return Page[Conversation](
+        items=[_to_conversation(item) for item in visible_items],
+        has_more=has_more,
+        next_cursor=None,
+        previous_cursor=iso(visible_items[-1].created_at) if has_more and visible_items else None,
+    )
 
 @router.post("", response_model=Conversation, status_code=HTTPStatus.CREATED, summary="Create conversation", description="Creates a conversation owned by the authenticated user.")
 def create_conversation(request: ConversationCreate, user_id: Annotated[str, Depends(get_current_user_id)]) -> Conversation:
     metadata = ConversationMetadata.model_validate({key: value for key, value in request.metadata.items() if key in ConversationMetadata.model_fields})
     get_user_profile_repo().ensure_profile(user_id)
-    return _to_conversation(get_conversation_repo().create_conversation(user_id, metadata))
+    return _to_conversation(
+        get_conversation_repo().create_conversation(user_id, metadata, request.title)
+    )
 
 @router.get("/{conversation_id}", response_model=Conversation, summary="Get conversation", description="Gets a conversation owned by the authenticated user.")
 def get_conversation(conversation_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Conversation:
@@ -89,28 +110,65 @@ def delete_conversation(conversation_id: UUID, user_id: Annotated[str, Depends(g
     if not get_conversation_repo().delete_conversation(str(conversation_id), user_id):
         raise not_found("Conversation")
 
-@router.get("/{conversation_id}/messages", response_model=Page[Message], summary="List visible messages", description="Lists visible messages owned by the authenticated user using opaque before/after cursors.")
+@router.get("/{conversation_id}/messages", response_model=ConversationMessagesPage, summary="List visible roundtrips", description="Lists conversation roundtrips, each containing the user request and assistant response, plus conversation metadata.")
 def list_messages(
     conversation_id: UUID,
     page: Annotated[PaginationParams, Depends(pagination)],
     user_id: Annotated[str, Depends(get_current_user_id)],
-) -> Page[Message]:
-    _owned_conversation(conversation_id, user_id)
-    messages = get_conversation_repo().list_messages_for_conversation(conversation_id, include_internal=False, exclude_subagents=True)
-    items = [
-        Message(
-            message_id=message.id,
-            roundtrip_id=message.roundtrip_id,
-            conversation_id=conversation_id,
-            role=message.role,
-            content=message.content,
-            created_at=iso(message.created_at),
-            metadata=_message_metadata(message),
-            payload=message.payload if message.role == ROLE_ASSISTANT else {},
+) -> ConversationMessagesPage:
+    conversation = _owned_conversation(conversation_id, user_id)
+    repo = get_conversation_repo()
+    try:
+        before_message_index = int(page.before) if page.before is not None else None
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="before must be a valid roundtrip cursor") from error
+    # The API limit is measured in roundtrips, not individual persisted
+    # messages. Each roundtrip normally contributes a user message and an
+    # assistant response, while internal tool messages remain excluded.
+    roundtrips = repo.list_roundtrips(
+        conversation_id,
+        limit=page.limit + 1,
+        before_message_index=before_message_index,
+        newest_first=True,
+    )
+    has_more = len(roundtrips) > page.limit
+    recent_roundtrips = roundtrips[-page.limit:]
+    items = []
+    for roundtrip in recent_roundtrips:
+        messages = repo.list_messages(
+            roundtrip.id,
+            include_internal=False,
+            exclude_subagents=True,
         )
-        for message in messages
-    ]
-    return Page[Message](**page_result(items, page.limit, lambda item: item))
+        by_role = {
+            message.role: Message(
+                message_id=message.id,
+                roundtrip_id=message.roundtrip_id,
+                conversation_id=conversation_id,
+                role=message.role,
+                content=message.content,
+                created_at=iso(message.created_at),
+                metadata=_message_metadata(message),
+                payload=message.payload if message.role == ROLE_ASSISTANT else {},
+            )
+            for message in messages
+            if message.role in {"user", ROLE_ASSISTANT}
+        }
+        items.append(
+            RoundtripMessages(
+                roundtrip_id=roundtrip.id,
+                conversation_id=conversation_id,
+                user_request=by_role.get("user"),
+                assistant_response=by_role.get(ROLE_ASSISTANT),
+            )
+        )
+    return ConversationMessagesPage(
+        conversation=_to_conversation(conversation),
+        items=items,
+        has_more=has_more,
+        next_cursor=None,
+        previous_cursor=str(recent_roundtrips[0].message_index) if has_more and recent_roundtrips else None,
+    )
 
 @router.get("/{conversation_id}/model-config", response_model=ModelConfig, summary="Get model configuration")
 def get_model_config(conversation_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> ModelConfig:

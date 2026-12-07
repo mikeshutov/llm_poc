@@ -343,7 +343,7 @@ def test_executor_persists_agent_result_with_original_step_and_accepted_ids_only
     evidence = evidence_factory(id=str(uuid4()), type="file", source="test", summary="Document saved")
 
     def run_child(state):
-        state.direct_tool_results.append(ToolResult(tool_name="workspace_file_write", result={"saved": True}, evidence=[evidence]))
+        state.direct_tool_results.append(ToolResult(tool_name="file_write", result={"saved": True}, evidence=[evidence]))
         add_checkpoint.invoke({"relevant_evidence": selected_evidence(evidence.id)})
         return state
 

@@ -12,19 +12,18 @@ class DocumentWritingDelegationArgs(AgentDelegationArgs):
     """LLM-facing parameters for delegating work to the document writer."""
 from agents.document_writing.prompts import build_document_writing_rules
 from capabilities.registry.constants import (
-    TOOL_NAME_FILE_LIST,
+    TOOL_NAME_FILE_SEARCH,
     TOOL_NAME_FILE_READ,
     TOOL_NAME_LOOKUP_EVIDENCE,
     TOOL_NAME_WEB_FETCH,
     TOOL_NAME_WRITING_TEMPLATES,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_PROMOTE,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_WRITE,
 )
 from capabilities.registry.tools import (
-    FILE_MANAGEMENT_TOOLS,
     MEMORY_TOOLS,
     TOOL_CATEGORIES,
     WEB_SEARCH_TOOLS,
@@ -37,22 +36,22 @@ from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
 _DOCUMENT_WRITING_TOOL_NAMES = {
     TOOL_NAME_FILE_READ,
-    TOOL_NAME_FILE_LIST,
+    TOOL_NAME_FILE_SEARCH,
     TOOL_NAME_LOOKUP_EVIDENCE,
     TOOL_NAME_WEB_FETCH,
     TOOL_NAME_WRITING_TEMPLATES,
-    TOOL_NAME_WORKSPACE_FILE_EDIT,
-    TOOL_NAME_WORKSPACE_FILE_LIST,
-    TOOL_NAME_WORKSPACE_FILE_PROMOTE,
-    TOOL_NAME_WORKSPACE_FILE_READ,
-    TOOL_NAME_WORKSPACE_FILE_WRITE,
+    TOOL_NAME_FILE_EDIT,
+    TOOL_NAME_FILE_SEARCH,
+    TOOL_NAME_FILE_PROMOTE,
+    TOOL_NAME_FILE_READ,
+    TOOL_NAME_FILE_WRITE,
 }
 
 
 def build_document_writing_profile() -> AgentProfile:
     static_tools = [
         tool
-        for tool in [*FILE_MANAGEMENT_TOOLS, *WORKSPACE_TOOLS, *MEMORY_TOOLS, *WEB_SEARCH_TOOLS, *WRITING_TOOLS]
+        for tool in [*WORKSPACE_TOOLS, *MEMORY_TOOLS, *WEB_SEARCH_TOOLS, *WRITING_TOOLS]
         if tool.name in _DOCUMENT_WRITING_TOOL_NAMES
     ]
     return AgentProfile(
