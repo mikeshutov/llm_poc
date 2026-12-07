@@ -16,9 +16,6 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
   const [sources, setSources] = useState<Source[] | null>(null)
   const [feedback, setFeedback] = useState<{ messageId: string; value: "up" | "down" } | null>(null)
 
-  // Conversation history is roundtrip-based: one user request followed by
-  // its assistant response. Keep that relationship explicit at render time
-  // instead of relying on adjacent entries in the flattened message array.
   const roundtrips = messages.reduce<Array<{ id: string; user?: Message; assistant?: Message }>>((groups, message) => {
     const id = message.roundtripId ?? message.id
     let group = groups.find((candidate) => candidate.id === id)

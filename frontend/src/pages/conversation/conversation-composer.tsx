@@ -98,9 +98,15 @@ export function ConversationComposer({
       {file && (
         <div className="mx-3 mb-2 flex items-center gap-2 rounded-md bg-marble-raised px-2 py-1.5 text-xs">
           <FileUp size={14} /> <span className="truncate">{file.name}</span>
-          <button aria-label="Remove attachment" className="ml-auto" onClick={() => setFile(undefined)}>
+          <Button
+            aria-label="Remove attachment"
+            className="ml-auto h-6 w-6"
+            size="icon"
+            variant="ghost"
+            onClick={() => setFile(undefined)}
+          >
             <X size={14} />
-          </button>
+          </Button>
         </div>
       )}
       <div className="flex items-center justify-between border-t border-marble-border px-2 pt-2">

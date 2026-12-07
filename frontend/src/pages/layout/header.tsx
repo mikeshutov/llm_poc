@@ -122,13 +122,14 @@ export function Header({
 
 function MenuItem({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <button
-      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-charcoal-hover"
+    <Button
+      className="h-auto w-full justify-start rounded-md px-2 py-2 text-left text-sm hover:bg-charcoal-hover"
+      variant="ghost"
       role="menuitem"
       onClick={onClick}
     >
       {icon}
       {label}
-    </button>
+    </Button>
   )
 }
