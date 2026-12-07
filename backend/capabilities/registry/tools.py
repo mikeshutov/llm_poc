@@ -177,7 +177,7 @@ MEMORY_TOOLS = [
     Tool(lookup_evidence, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
     Tool(search_memories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
 ]
-FILE_TOOLS = [Tool(search_assets, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
+ASSET_TOOLS = [Tool(search_assets, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
 WRITING_TOOLS = [
     Tool(
         writing_templates, can_run_concurrently=True,
@@ -186,24 +186,24 @@ WRITING_TOOLS = [
         cache_policy=ToolCachePolicy(3600),
     ),
 ]
-WORKSPACE_READ_TOOLS = [
+FILE_READ_TOOLS = [
     Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
     Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=1),
 ]
-WORKSPACE_COMMON_TOOLS = [
+FILE_COMMON_TOOLS = [
     Tool(file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
-    *WORKSPACE_READ_TOOLS,
+    *FILE_READ_TOOLS,
     Tool(file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
     Tool(file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
 ]
 CHECKPOINT_TOOLS = [Tool(add_checkpoint, progress_message="Saving progress", version=3)]
 # Promotion publishes managed artifacts; keep it separate from workspace edits.
-WORKSPACE_PROMOTION_TOOLS = [
+FILE_PROMOTION_TOOLS = [
     Tool(file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=3),
 ]
-WORKSPACE_TOOLS = [*WORKSPACE_COMMON_TOOLS, *WORKSPACE_PROMOTION_TOOLS]
-WORKSPACE_MUTATION_TOOLS = [
-    tool for tool in WORKSPACE_COMMON_TOOLS if tool.name not in {item.name for item in WORKSPACE_READ_TOOLS}
+FILE_TOOLS = [*FILE_COMMON_TOOLS, *FILE_PROMOTION_TOOLS]
+FILE_MUTATION_TOOLS = [
+    tool for tool in FILE_COMMON_TOOLS if tool.name not in {item.name for item in FILE_READ_TOOLS}
 ]
 PROFILE_TOOLS = [
     Tool(
@@ -302,7 +302,7 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
         ],
     ),
     TOOL_CATEGORY_FILES: ToolCategory(
-        tools=FILE_TOOLS,
+        tools=ASSET_TOOLS,
         description="To be utilized for any searches involving files. Search and retrieve content from uploaded files. To be used when files are in the context either with a name or ID.",
         result_rules=[
             "If a file_id is already known in the evidence or context, treat it as the authoritative file reference rather than implying a new file discovery step.",
@@ -314,7 +314,7 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
         ],
     ),
     TOOL_CATEGORY_FILE_MANAGEMENT: ToolCategory(
-        tools=WORKSPACE_TOOLS,
+        tools=FILE_TOOLS,
         description="Search, read, write, edit, delete, and promote files using the conversation workspace and managed artifacts.",
         rules=[
             "Use only for explicit file-management requests; do not use to answer ordinary file-search questions.",
@@ -332,7 +332,7 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
         ],
     ),
     TOOL_CATEGORY_WORKSPACE: ToolCategory(
-        tools=WORKSPACE_READ_TOOLS,
+        tools=FILE_READ_TOOLS,
         description="Read and search files in the current conversation workspace without modifying them.",
         rules=[
             "Use file_search with scope=workspace to find conversation workspace files, scope=artifact to find managed artifacts, or omit scope to search both.",
@@ -341,7 +341,7 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     ),
 }
 
-tools = [*PRODUCT_TOOLS, *WEATHER_TOOLS, *FINANCE_TOOLS, *CRYPTO_TOOLS, *WEB_SEARCH_TOOLS, *KNOWLEDGE_TOOLS, *CALENDAR_TOOLS, *LOCATION_TOOLS, *BOOKS_TOOLS, *LANGUAGE_TOOLS, *FOOD_TOOLS, *MATH_TOOLS, *CODE_EXECUTION_TOOLS, *GAMES_TOOLS, *MEMORY_TOOLS, *FILE_TOOLS, *WRITING_TOOLS, *PROFILE_TOOLS, *WORKSPACE_TOOLS]
+tools = [*PRODUCT_TOOLS, *WEATHER_TOOLS, *FINANCE_TOOLS, *CRYPTO_TOOLS, *WEB_SEARCH_TOOLS, *KNOWLEDGE_TOOLS, *CALENDAR_TOOLS, *LOCATION_TOOLS, *BOOKS_TOOLS, *LANGUAGE_TOOLS, *FOOD_TOOLS, *MATH_TOOLS, *CODE_EXECUTION_TOOLS, *GAMES_TOOLS, *MEMORY_TOOLS, *ASSET_TOOLS, *WRITING_TOOLS, *PROFILE_TOOLS, *FILE_TOOLS]
 
 TOOLS_BY_NAME = {tool.name: tool for tool in tools}
 

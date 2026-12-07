@@ -30,7 +30,7 @@ from capabilities.registry.constants import (
     TOOL_NAME_WEB_FETCH,
 )
 from capabilities.registry.tools import MEMORY_TOOLS
-from capabilities.registry.tools import CHECKPOINT_TOOLS, WORKSPACE_TOOLS
+from capabilities.registry.tools import CHECKPOINT_TOOLS, FILE_TOOLS
 from agents.coding.prompts import build_coding_prompt
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -58,7 +58,7 @@ def build_coding_profile() -> AgentProfile:
             get_crypto_historical_prices,
             web_fetch,
             *MEMORY_TOOLS,
-            *WORKSPACE_TOOLS,
+            *FILE_TOOLS,
         )
         if tool.name in _CODING_TOOL_NAMES
     ]
