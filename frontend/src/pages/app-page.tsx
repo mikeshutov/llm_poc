@@ -87,7 +87,7 @@ export function AppPage() {
       <JobsDialog open={state.dialog === "jobs"} jobs={initialJobs} onClose={() => state.setDialog(null)} />
       <ModelConfigDialog
         open={state.dialog === "model" && state.modelConversationId !== null}
-        conversationId={state.modelConversationId ?? ""}
+        config={state.modelDialogConfig}
         onSave={(config) => state.saveConversationModel(state.modelConversationId ?? "", config)}
         onClose={() => {
           state.setDialog(null)

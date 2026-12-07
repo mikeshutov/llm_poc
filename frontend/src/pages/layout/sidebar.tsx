@@ -15,7 +15,7 @@ type SidebarProps = {
   onSelectConversation: (id: string) => void
   onDeleteConversation: (id: string) => void
   onOpenModelConfig: (id: string) => void
-  onLoadMore: () => void
+  onLoadMore?: () => void
   loadingMore?: boolean
 }
 
@@ -71,7 +71,7 @@ export function Sidebar({
           onScroll={(event) => {
             const element = event.currentTarget
             if (element.scrollTop + element.clientHeight >= element.scrollHeight - 48 && !loadingMore) {
-              onLoadMore()
+              onLoadMore?.()
             }
           }}
         >

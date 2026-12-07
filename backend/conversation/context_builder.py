@@ -96,9 +96,6 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
                     if isinstance(evidence_id, str) and evidence_id.strip() and evidence_id not in seen_related_evidence_ids:
                         seen_related_evidence_ids.add(evidence_id)
                         related_evidence_ids.append(evidence_id)
-            # Previous tool traces are execution details, not conversation
-            # history. Their durable output is represented by the selected
-            # evidence IDs stored on the completed roundtrip.
             if message.kind in {ConversationMessageKind.TOOL_CALL, ConversationMessageKind.TOOL_RESULT}:
                 continue
             projected = _project_context_message(message)

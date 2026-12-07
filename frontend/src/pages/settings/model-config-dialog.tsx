@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Button } from "../../components/ui/button"
 import { Dialog } from "../../components/ui/dialog"
 import { FormActions } from "../../components/ui/form-actions"
-import { conversationApi } from "../../api"
 import { MODEL_OPTIONS, ModelPicker } from "./model-picker"
+import type { components } from "../../api/generated"
 
 export function ModelConfigDialog({
   open,
-  conversationId,
+  config,
   onClose,
   onSave,
 }: {
   open: boolean
-  conversationId: string
+  config?: components["schemas"]["ModelConfig"]
   onClose: () => void
   onSave: (config: { provider?: string | null; model?: string | null; inherited: boolean }) => Promise<unknown>
 }) {
@@ -20,26 +20,22 @@ export function ModelConfigDialog({
   const [model, setModel] = useState(MODEL_OPTIONS.openai[0])
   const [inherited, setInherited] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(false)
 
-  useEffect(() => {
-    if (!open || !conversationId) return
-    conversationApi.modelConfig(conversationId).then((config) => {
-      const nextProvider = config.provider ?? "openai"
-      setProvider(nextProvider)
-      setModel(config.model ?? MODEL_OPTIONS[nextProvider]?.[0] ?? MODEL_OPTIONS.openai[0])
-      setInherited(config.inherited)
-    })
-  }, [open, conversationId])
+  const configuredProvider = editing ? provider : (config?.provider ?? provider)
+  const configuredModel = editing ? model : (config?.model ?? model)
+  const configuredInherited = editing ? inherited : (config?.inherited ?? inherited)
 
   const save = async () => {
     setSaving(true)
     try {
-      const saved = (await onSave({ provider, model, inherited: false })) as {
+      const saved = (await onSave({ provider: configuredProvider, model: configuredModel, inherited: false })) as {
         provider?: string | null
         model?: string | null
         inherited: boolean
       }
       setInherited(saved.inherited)
+      setEditing(false)
       onClose()
     } finally {
       setSaving(false)
@@ -57,6 +53,7 @@ export function ModelConfigDialog({
       setProvider(saved.provider ?? "openai")
       setModel(saved.model ?? MODEL_OPTIONS.openai[0])
       setInherited(true)
+      setEditing(false)
     } finally {
       setSaving(false)
     }
@@ -70,19 +67,23 @@ export function ModelConfigDialog({
       onClose={onClose}
     >
       <ModelPicker
-        provider={provider}
-        model={model}
+        provider={configuredProvider}
+        model={configuredModel}
         onProviderChange={(value) => {
+          setEditing(true)
           setProvider(value)
           setModel(MODEL_OPTIONS[value]?.[0] ?? "")
         }}
-        onModelChange={setModel}
+        onModelChange={(value) => {
+          setEditing(true)
+          setModel(value)
+        }}
       />
       <p className="mt-3 text-xs text-marble-dim">
-        {inherited ? "Using your saved default model." : "Using a conversation-specific model."}
+        {configuredInherited ? "Using your saved default model." : "Using a conversation-specific model."}
       </p>
       <FormActions>
-        <Button variant="outline" disabled={saving || inherited} onClick={reset}>
+        <Button variant="outline" disabled={saving || configuredInherited} onClick={reset}>
           Use my default
         </Button>
         <Button disabled={saving} onClick={save}>
