@@ -5,10 +5,11 @@ import json
 from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.domains.conversations.schemas import Conversation, Message
-from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnUsageSummary
+from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnPhase, TurnStateEvent, TurnStatus, TurnUsageSummary
 from api.services import not_found, iso
 from common.logging import fetch_llm_trace_for_roundtrip
 from llm.usage import build_llm_usage_payload
@@ -16,6 +17,7 @@ from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
+from agent_runtime.constants import NodeName
 from conversation.models.roundtrips import ConversationRoundtripStatus
 from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.repository.repo_factory import get_conversation_repo
@@ -29,19 +31,19 @@ SSE_HEARTBEAT_INTERVAL_SECONDS = 15.0
 SSE_MAX_DURATION_SECONDS = 30 * 60
 
 _PUBLIC_PHASES = {
-    "load_agents": ("preparing", "Preparing your request"),
-    "enrich_state": ("preparing", "Preparing your request"),
-    "main_request_strategy": ("planning", "Planning the response"),
-    "planner": ("planning", "Planning the response"),
-    "reasoner": ("planning", "Reasoning about the request"),
-    "capability_discovery": ("planning", "Selecting the right capabilities"),
-    "attribute_discovery": ("planning", "Selecting the right capabilities"),
-    "execute_tools": ("executing", "Gathering information"),
-    "evaluator": ("evaluating", "Checking the gathered information"),
-    "completion_evaluator": ("evaluating", "Checking the gathered information"),
-    "validate_execution_result": ("evaluating", "Checking the gathered information"),
-    "synthesis": ("synthesizing", "Preparing the response"),
-    "synthesize": ("synthesizing", "Preparing the response"),
+    NodeName.LOAD_AGENTS.value: TurnPhase.PREPARING,
+    NodeName.ENRICH_STATE.value: TurnPhase.PREPARING,
+    NodeName.MAIN_REQUEST_STRATEGY.value: TurnPhase.PLANNING,
+    NodeName.PLANNER.value: TurnPhase.PLANNING,
+    NodeName.REASONER.value: TurnPhase.PLANNING,
+    NodeName.CAPABILITY_DISCOVERY.value: TurnPhase.PLANNING,
+    NodeName.ATTRIBUTE_DISCOVERY.value: TurnPhase.PLANNING,
+    NodeName.EXECUTOR.value: TurnPhase.EXECUTING,
+    NodeName.EVALUATOR.value: TurnPhase.EVALUATING,
+    NodeName.COMPLETION_EVALUATOR.value: TurnPhase.EVALUATING,
+    NodeName.VALIDATE_EXECUTION_RESULT.value: TurnPhase.EVALUATING,
+    NodeName.SYNTHESIS.value: TurnPhase.SYNTHESIZING,
+    NodeName.SYNTHESIZE.value: TurnPhase.SYNTHESIZING,
 }
 
 
@@ -52,55 +54,56 @@ def _execution_progress(turn_id: UUID) -> dict[str, object] | None:
         return None
 
 
-def _turn_status(roundtrip) -> str:
+def _turn_status(roundtrip) -> TurnStatus:
     # The roundtrip is the persisted conversational result. Once it is marked
     # completed, an older or more granular execution snapshot must not make
     # the client replace the authoritative answer with an error message.
     if roundtrip.status == ConversationRoundtripStatus.COMPLETED:
-        return "completed"
+        return TurnStatus.COMPLETED
     progress = _execution_progress(roundtrip.id)
     execution_status = str(progress.get("status")) if progress else ""
     if execution_status == AgentLifecycleStatus.PENDING.value:
-        return "queued"
-    if execution_status in {status.value for status in AgentLifecycleStatus if status != AgentLifecycleStatus.PENDING}:
-        return execution_status
-    return "queued"
+        return TurnStatus.QUEUED
+    public_statuses = {status.value for status in AgentLifecycleStatus if status != AgentLifecycleStatus.PENDING}
+    if execution_status in public_statuses:
+        return TurnStatus(execution_status)
+    return TurnStatus.QUEUED
 
 
-def _public_state_event(turn_id: UUID, *, sequence: int, status: str, node: str | None = None) -> dict[str, object]:
-    phase, message = _PUBLIC_PHASES.get(node or "", (status, "Working on your request"))
-    if status == "queued":
-        phase, message = "queued", "Queued"
-    elif status == "waiting_for_input":
-        phase, message = "waiting_for_input", "Waiting for your input"
-    elif status == "paused":
-        phase, message = "paused", "Paused"
-    elif status == "completed":
-        phase, message = "completed", "Request complete"
-    elif status == "failed":
-        phase, message = "failed", "Unable to complete your request"
-    return {
-        "turn_id": str(turn_id),
-        "sequence": sequence,
-        "status": status,
-        "phase": phase,
-        "message": message,
-    }
+def _public_state_event(
+    turn_id: UUID,
+    *,
+    sequence: int,
+    status: TurnStatus,
+    node: str | None = None,
+    progress_message: str | None = None,
+) -> TurnStateEvent:
+    phase = _PUBLIC_PHASES.get(node or "", TurnPhase(status.value))
+    if status in set(TurnStatus):
+        phase = TurnPhase(status.value)
+    message = progress_message or status.value.replace("_", " ").capitalize()
+    return TurnStateEvent(
+        turn_id=turn_id,
+        sequence=sequence,
+        status=status,
+        phase=phase,
+        message=message,
+    )
 
 
-def _node_log_state_event(turn_id: UUID, log) -> dict[str, object]:
+def _node_log_state_event(turn_id: UUID, log) -> TurnStateEvent:
     raw_status = (log.payload or {}).get("status")
-    status = raw_status if raw_status in {status.value for status in AgentLifecycleStatus} else "running"
+    status = raw_status if raw_status in {status.value for status in AgentLifecycleStatus} else TurnStatus.RUNNING.value
     if status == AgentLifecycleStatus.PENDING.value:
-        status = "queued"
+        status = TurnStatus.QUEUED.value
     event = _public_state_event(
         turn_id,
         sequence=log.sequence,
-        status=status,
+        status=TurnStatus(status),
         node=log.node_name,
+        progress_message=log.message,
     )
-    event["created_at"] = iso(log.created_at)
-    return event
+    return event.model_copy(update={"created_at": iso(log.created_at)})
 
 def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, after: str | None = None) -> PaginationParams:
     return PaginationParams(limit=limit, before=before, after=after)
@@ -198,7 +201,13 @@ def _sse_event(event_name: str, data: object, *, event_id: int | None = None) ->
     lines = [f"event: {event_name}"]
     if event_id is not None:
         lines.append(f"id: {event_id}")
-    lines.append(f"data: {data if isinstance(data, str) else json.dumps(data)}")
+    if isinstance(data, str):
+        serialized = data
+    elif isinstance(data, BaseModel):
+        serialized = json.dumps(data.model_dump(mode="json"))
+    else:
+        serialized = json.dumps(data)
+    lines.append(f"data: {serialized}")
     return "\n".join(lines) + "\n\n"
 
 
@@ -237,6 +246,7 @@ def turn_events(
                     sequence=current_sequence,
                     status=_turn_status(current_turn),
                     node=(progress or {}).get("progress_node"),
+                    progress_message=(progress or {}).get("progress_message"),
                 ),
                 event_id=current_sequence,
             )
@@ -258,7 +268,7 @@ def turn_events(
                 yield _sse_event("state", _node_log_state_event(turn_id, log), event_id=event_cursor)
 
             status = _turn_status(current_turn)
-            if status in {"completed", "failed", "cancelled"}:
+            if status in {TurnStatus.COMPLETED, TurnStatus.FAILED, TurnStatus.CANCELLED}:
                 final_turn = _roundtrip_turn(current_turn)
                 yield _sse_event("turn", final_turn.model_dump_json())
                 yield _sse_event("done", {"status": status})

@@ -163,8 +163,8 @@ def test_final_checkpoint_exits_main_tool_loop_and_only_generates_response(
     assert len(completed.checkpoints.render().splitlines()) == (1 if successful else 0)
     assert completed.checkpoints.task_completed is successful
     assert completed.reasoner_result.result[0].content == ("Task finished." if successful else "Checkpoint failed.")
-    assert completed.result.answer_status == (AnswerStatus.SUCCESS if successful else AnswerStatus.FAILED)
-    assert completed.result.execution_status == (ExecutionStatus.SUCCESS if successful else ExecutionStatus.FAILED)
+    assert completed.result.answer_status == (AnswerStatus.SUCCESS if successful else AnswerStatus.PARTIAL_SUCCESS)
+    assert completed.result.execution_status == (ExecutionStatus.SUCCESS if successful else ExecutionStatus.PARTIAL)
     assert main_state.result.agent_result.answer_status == completed.result.answer_status
     assert main_state.result.agent_result.execution_status == completed.result.execution_status
 

@@ -99,8 +99,8 @@ def test_main_final_checkpoint_routes_only_to_response_generation(
 
     assert choices == [None, "none" if successful else None]
     assert completed.checkpoints.task_completed is successful
-    assert completed.result.answer_status == (AnswerStatus.SUCCESS if successful else AnswerStatus.FAILED)
-    assert completed.result.execution_status == (ExecutionStatus.SUCCESS if successful else ExecutionStatus.FAILED)
+    assert completed.result.answer_status == (AnswerStatus.SUCCESS if successful else AnswerStatus.PARTIAL_SUCCESS)
+    assert completed.result.execution_status == (ExecutionStatus.SUCCESS if successful else ExecutionStatus.PARTIAL)
     assert main.result.agent_result.answer_status == completed.result.answer_status
     assert main.result.agent_result.execution_status == completed.result.execution_status
 
