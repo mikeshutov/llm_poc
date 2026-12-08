@@ -26,6 +26,7 @@ from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
 from agent_runtime.strategies.single_pass.graph import DirectReturnStrategy
 from agent_runtime.context import current_agent_state
 from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from agent_runtime.models.agent_question import QUESTION_TOOL_NAME
 from tests.fixtures.evidence import selected_evidence
 
 
@@ -105,6 +106,31 @@ def test_run_executor_parallelizes_typed_plan_steps(
         {"tool": "tool_a", "value": "a"},
         {"tool": "tool_b", "value": "b"},
     ]
+
+
+def test_question_step_is_the_only_operation_in_a_plan(
+    monkeypatch,
+    agent_state_factory,
+    plan_factory,
+    plan_step_factory,
+) -> None:
+    plan = plan_factory(steps=[
+        plan_step_factory(id="question", tool=QUESTION_TOOL_NAME, plan="Ask for clarification"),
+        plan_step_factory(id="search", tool="tool_a", plan="Search before asking"),
+    ])
+    state = agent_state_factory(plan=plan)
+    called: list[str] = []
+
+    def fake_call_tool(*, name: str, **kwargs) -> ToolResult:
+        called.append(name)
+        return ToolResult(result={"ok": True}, tool_name=name)
+
+    monkeypatch.setattr("agent_runtime.execution.tool_executor.call_tool", fake_call_tool)
+
+    run_executor(state)
+
+    assert called == [QUESTION_TOOL_NAME]
+    assert [result.tool_name for result in state.gather_tool_results()] == [QUESTION_TOOL_NAME]
 
 
 def test_run_executor_propagates_runtime_context_to_worker_threads(

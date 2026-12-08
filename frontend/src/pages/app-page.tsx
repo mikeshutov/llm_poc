@@ -59,6 +59,7 @@ export function AppPage() {
           onResponseModeChange={state.setResponseMode}
           progressStatus={state.progressStatus}
           pendingQuestions={state.pendingQuestions}
+          onAnswerQuestion={state.answerQuestion}
           allowQuestions={state.allowQuestions}
           onAllowQuestionsChange={state.setAllowQuestions}
           onLoadPrevious={() => state.loadPreviousMessages(state.activeConversation.id)}

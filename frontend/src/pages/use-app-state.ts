@@ -72,7 +72,15 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
   // the worker commits the authoritative roundtrip response. Give that
   // persistence boundary a short, bounded reconciliation window.
   let failedRefreshes = 0
-  while (current.status === TURN_STATUS.QUEUED || current.status === TURN_STATUS.RUNNING) {
+  while (
+    current.status === TURN_STATUS.QUEUED ||
+    current.status === TURN_STATUS.RUNNING ||
+    current.status === TURN_STATUS.WAITING_FOR_INPUT
+  ) {
+    if (current.status === TURN_STATUS.WAITING_FOR_INPUT) {
+      const questions = await turnApi.questions(turnId)
+      if (questions.length) break
+    }
     await new Promise((resolve) => setTimeout(resolve, 500))
     current = await queryClient.fetchQuery({
       queryKey: appQueryKeys.turn(turnId),
@@ -303,6 +311,38 @@ export function useAppState() {
     }
   }
 
+  const answerQuestion = async (questionId: string, answer: string) => {
+    const answered = await turnApi.answerQuestion(questionId, answer)
+    const remaining = pendingQuestions.filter((question) => question.question_id !== questionId)
+    setPendingQuestions(remaining)
+    if (remaining.length) return
+
+    setBusy(true)
+    setProgressStatus(undefined)
+    try {
+      const completedTurn = await waitForSelectedTurn(answered.turn_id)
+      if (completedTurn.status === TURN_STATUS.COMPLETED) {
+        const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
+        const assistant = toAssistantMessage(completedTurn, sources)
+        if (assistant) {
+          setOptimisticMessages((current) => ({
+            ...current,
+            [completedTurn.conversation_id]: [...(current[completedTurn.conversation_id] ?? []), assistant],
+          }))
+        }
+        await Promise.all([
+          queryClient.refetchQueries({
+            queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", completedTurn.conversation_id),
+          }),
+          queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
+        ])
+      }
+    } finally {
+      setBusy(false)
+      setProgressStatus(undefined)
+    }
+  }
+
   const deleteConversation = async (conversationId: string) => {
     const key = appQueryKeys.conversations(sessionUserId ?? "")
     const previous = queryClient.getQueryData<InfiniteData<ConversationPage, unknown>>(key)
@@ -441,6 +481,7 @@ export function useAppState() {
     setResponseMode,
     progressStatus,
     pendingQuestions,
+    answerQuestion,
     allowQuestions,
     setAllowQuestions,
   }

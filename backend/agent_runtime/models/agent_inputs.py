@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from capabilities.discovery.models import CapabilityDiscoveryResult
+from agent_runtime.models.agent_question import AgentQuestionAnswer
 
 
 @dataclass
@@ -14,6 +15,7 @@ class AgentInputs:
     discovered_capabilities: CapabilityDiscoveryResult | None = None
     discovered_attribute_types: list[str] = field(default_factory=list)
     evidence_ids: list[str] = field(default_factory=list)
+    question_answers: list[AgentQuestionAnswer] = field(default_factory=list)
 
     @classmethod
     def new(
@@ -26,6 +28,7 @@ class AgentInputs:
         discovered_capabilities: CapabilityDiscoveryResult | None = None,
         discovered_attribute_types: list[str] | None = None,
         evidence_ids: list[str] | None = None,
+        question_answers: list[AgentQuestionAnswer] | None = None,
     ) -> "AgentInputs":
         return cls(
             task=task.strip(),
@@ -47,4 +50,5 @@ class AgentInputs:
                 for evidence_id in (evidence_ids or [])
                 if isinstance(evidence_id, str) and evidence_id.strip()
             )),
+            question_answers=[] if question_answers is None else list(question_answers),
         )

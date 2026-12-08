@@ -20,6 +20,22 @@ export const TURN_STATUS = {
 
 export type TurnStatus = (typeof TURN_STATUS)[keyof typeof TURN_STATUS]
 
+export const TERMINAL_TURN_STATUSES = [
+  TURN_STATUS.PAUSED,
+  TURN_STATUS.COMPLETED,
+  TURN_STATUS.FAILED,
+  TURN_STATUS.CANCELLED,
+] as const
+
+export const QUESTION_STATUS = {
+  ASKED: "asked",
+  ANSWERED: "answered",
+  PROCESSED: "processed",
+  CANCELLED: "cancelled",
+} as const
+
+export type QuestionStatus = (typeof QUESTION_STATUS)[keyof typeof QUESTION_STATUS]
+
 export const RESPONSE_MODE = {
   POLLING: "polling",
   SSE: "sse",

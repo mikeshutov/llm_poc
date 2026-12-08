@@ -1,4 +1,5 @@
 import { apiRequest, apiStream } from "./client"
+import { TERMINAL_TURN_STATUSES, TURN_STATUS, type QuestionStatus, type TurnStatus } from "../constants/domain-values"
 import type { components } from "./generated"
 
 type Turn = components["schemas"]["Turn"]
@@ -6,7 +7,7 @@ type Turn = components["schemas"]["Turn"]
 export type TurnEvent = {
   turn_id: string
   sequence: number
-  status: "queued" | "running" | "waiting_for_input" | "paused" | "completed" | "failed" | "cancelled"
+  status: TurnStatus
   phase: string
   message: string
   created_at?: string
@@ -19,7 +20,7 @@ export type Question = {
   turn_id: string
   question: string
   choices?: string[] | null
-  status: "pending" | "answered" | "cancelled"
+  status: QuestionStatus
 }
 
 type StreamTurnEventsOptions = {
@@ -90,8 +91,8 @@ async function consumeTurnEventStream(
       const payload = JSON.parse(data) as TurnEvent
       onEvent?.(payload)
       if (payload.turn) latestTurn = payload.turn
-      if (["paused", "completed", "failed", "cancelled"].includes(payload.status)) done = true
-      if (payload.status === "waiting_for_input" && (payload.questions?.length ?? 0) > 0) done = true
+      if (TERMINAL_TURN_STATUSES.includes(payload.status as (typeof TERMINAL_TURN_STATUSES)[number])) done = true
+      if (payload.status === TURN_STATUS.WAITING_FOR_INPUT && (payload.questions?.length ?? 0) > 0) done = true
     }
   }
 

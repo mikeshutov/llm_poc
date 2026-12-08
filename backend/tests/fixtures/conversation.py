@@ -225,7 +225,7 @@ class RequestConversationRepository:
             status=ConversationRoundtripStatus.PENDING,
         )
 
-    def update_roundtrip(self, roundtrip_id, response, payload, roundtrip_summary=None, roundtrip_summary_embedding=None, metadata=None):
+    def update_roundtrip(self, roundtrip_id, response, payload, roundtrip_summary=None, roundtrip_summary_embedding=None, metadata=None, status=ConversationRoundtripStatus.COMPLETED):
         self.update_calls.append(
             {
                 'roundtrip_id': roundtrip_id,
@@ -244,7 +244,7 @@ class RequestConversationRepository:
             metadata={**(self.pending_calls[0]['metadata'] or {}), **(metadata or {})},
             model_provider=self.pending_calls[0]['model_provider'],
             model=self.pending_calls[0]['model'],
-            status=ConversationRoundtripStatus.COMPLETED,
+            status=status,
         )
 
 

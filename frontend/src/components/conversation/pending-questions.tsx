@@ -1,10 +1,14 @@
+import { useState } from "react"
+import { Button } from "../ui/button"
+import { QUESTION_STATUS } from "../../constants/domain-values"
 import type { Question } from "../../api/turns"
 
 type PendingQuestionsProps = {
   questions: Question[]
+  onAnswer: (questionId: string, answer: string) => Promise<void>
 }
 
-export function PendingQuestions({ questions }: PendingQuestionsProps) {
+export function PendingQuestions({ questions, onAnswer }: PendingQuestionsProps) {
   if (!questions.length) return null
 
   return (
@@ -16,15 +20,66 @@ export function PendingQuestions({ questions }: PendingQuestionsProps) {
         The assistant needs more information
       </div>
       <div className="space-y-3">
-        {questions.map((item) => (
-          <div key={item.question_id}>
-            <p>{item.question}</p>
-            {item.choices?.length ? (
-              <p className="mt-1 text-xs text-marble-faint">Choices: {item.choices.join(", ")}</p>
-            ) : null}
-          </div>
+        {questions.map((question) => (
+          <QuestionAnswerField key={question.question_id} question={question} onAnswer={onAnswer} />
         ))}
       </div>
     </section>
+  )
+}
+
+function QuestionAnswerField({
+  question,
+  onAnswer,
+}: {
+  question: Question
+  onAnswer: PendingQuestionsProps["onAnswer"]
+}) {
+  const [answer, setAnswer] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+
+  if (question.status !== QUESTION_STATUS.ASKED) return null
+
+  const submit = async () => {
+    if (!answer.trim() || submitting) return
+    setSubmitting(true)
+    try {
+      await onAnswer(question.question_id, answer.trim())
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div>
+      <p>{question.question}</p>
+      {question.choices?.length ? (
+        <select
+          aria-label={`Answer: ${question.question}`}
+          className="mt-2 h-9 rounded-md border border-marble-border bg-marble-raised px-3 text-sm text-marble-text"
+          disabled={submitting}
+          value={answer}
+          onChange={(event) => setAnswer(event.target.value)}
+        >
+          <option value="">Select an answer</option>
+          {question.choices.map((choice) => (
+            <option key={choice} value={choice}>
+              {choice}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          aria-label={`Answer: ${question.question}`}
+          className="mt-2 h-9 w-full rounded-md border border-marble-border bg-marble-raised px-3 text-sm text-marble-text"
+          disabled={submitting}
+          value={answer}
+          onChange={(event) => setAnswer(event.target.value)}
+        />
+      )}
+      <Button className="mt-2" disabled={!answer.trim() || submitting} size="sm" onClick={submit}>
+        {submitting ? "Submitting..." : "Submit answer"}
+      </Button>
+    </div>
   )
 }

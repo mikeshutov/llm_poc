@@ -85,7 +85,7 @@ repository into the real tool-message repository without bypassing its construct
 
 ## Scope and isolation
 
-`agent_question_factory(status=..., **overrides)` builds typed pending, answered,
+`agent_question_factory(status=..., **overrides)` builds typed asked, answered,
 or cancelled question records. `agent_question_repository_factory(question=...,
 questions=[...])` supplies a mocked repository and cursor. `persisted_execution_tree`
 is an opt-in database fixture for a saved root, child, and grandchild; it only uses

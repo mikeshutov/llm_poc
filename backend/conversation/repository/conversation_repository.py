@@ -306,7 +306,6 @@ class ConversationRepository:
         roundtrip_summary: Optional[str] = None,
         roundtrip_summary_embedding: Optional[list[float]] = None,
         metadata: dict[str, Any] | None = None,
-        allow_questions: bool = False,
     ) -> ConversationRoundtrip:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -326,7 +325,7 @@ class ConversationRepository:
                     ConversationRoundtripStatus.PENDING.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
-                    Jsonb({**(metadata or {}), "allow_questions": allow_questions}),
+                    Jsonb(metadata or {}),
                     model_provider,
                     model,
                 ),

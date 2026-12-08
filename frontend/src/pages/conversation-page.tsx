@@ -21,6 +21,7 @@ type ConversationPageProps = {
   busy?: boolean
   progressStatus?: string
   pendingQuestions?: Question[]
+  onAnswerQuestion: (questionId: string, answer: string) => Promise<void>
   allowQuestions?: boolean
   onAllowQuestionsChange?: (value: boolean) => void
 }
@@ -39,6 +40,7 @@ export function ConversationPage({
   busy = false,
   progressStatus,
   pendingQuestions = [],
+  onAnswerQuestion,
   allowQuestions = false,
   onAllowQuestionsChange,
 }: ConversationPageProps) {
@@ -100,7 +102,7 @@ export function ConversationPage({
               Type anything into the text area below to search or do something.
             </div>
           )}
-          <PendingQuestions questions={pendingQuestions} />
+          <PendingQuestions questions={pendingQuestions} onAnswer={onAnswerQuestion} />
           <ThinkingBubble visible={busy} status={progressStatus} />
         </div>
       </div>

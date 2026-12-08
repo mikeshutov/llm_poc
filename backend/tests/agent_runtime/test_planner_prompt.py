@@ -15,6 +15,7 @@ from capabilities.registry.constants import (
 )
 from capabilities.registry.tools import CHECKPOINT_TOOLS
 from agent_runtime.models.agent_prompt import PromptSectionKeys
+from agent_runtime.models.agent_question import AgentQuestionAnswer
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.models.plan import Plan
@@ -103,6 +104,18 @@ def test_top_level_planner_prompt_includes_shared_rules(agent_state_factory) -> 
     prompt, _ = build_planner_prompt(state)
 
     assert "Each tool call must include an affirmative, factual, testable hypothesis" in prompt.build()
+
+
+def test_planner_prompt_includes_typed_question_answers(agent_state_factory) -> None:
+    state = agent_state_factory(task="Continue the request", llm=object(), profile=TOP_LEVEL_PROFILE)
+    state.inputs.question_answers = [AgentQuestionAnswer(
+        question_id=uuid4(), question="Which format?", answer="CSV",
+    )]
+
+    prompt, _ = build_planner_prompt(state)
+
+    assert prompt.sections_raw[PromptSectionKeys.QUESTION_ANSWERS][0].answer == "CSV"
+    assert '"question_answers"' in prompt.build()
 
 
 def test_plan_execute_evaluate_planner_batches_independent_tools(agent_state_factory) -> None:

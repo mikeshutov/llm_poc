@@ -2,8 +2,6 @@ import logging
 from time import perf_counter
 from uuid import UUID
 
-from langchain_core.messages import HumanMessage
-
 from llm.clients.embeddings import embed_text
 from llm.chat_models import build_chat_model
 from llm.repository.repo_factory import get_conversation_model_config_repo
@@ -78,6 +76,7 @@ def run_request_orchestrator_for_query(
 
     state_repository = AgentStateRepository()
     existing_state = None
+    answered_questions = []
     if roundtrip_id:
         main_state_id = state_repository.get_main_state_id(roundtrip.id)
         if main_state_id is not None:
@@ -100,14 +99,8 @@ def run_request_orchestrator_for_query(
             main_agent_state=existing_state,
             llm=existing_state.llm,
         )
-        answered_questions = AgentQuestionRepository().list_answered(existing_state.execution.id)
-        for question in answered_questions:
-            marker = f"[question-answer:{question.id}]"
-            if any(marker in str(getattr(message, "content", "")) for message in existing_state.reasoner_message_history):
-                continue
-            existing_state.reasoner_message_history.append(HumanMessage(
-                content=f"{marker} The user answered: {question.question}\nAnswer: {question.answer}",
-            ))
+        answered_questions = AgentQuestionRepository().list_answered_unprocessed(existing_state.execution.id)
+        existing_state.inputs.question_answers = answered_questions
     else:
         conversation_context = build_roundtrip_context(
             conversation_id,
@@ -155,6 +148,8 @@ def run_request_orchestrator_for_query(
         metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
         status=(ConversationRoundtripStatus.WAITING_FOR_INPUT if waiting_for_input else ConversationRoundtripStatus.COMPLETED),
     )
+    if existing_state is not None and answered_questions and main_state.main_agent_state.execution.status != AgentLifecycleStatus.FAILED:
+        AgentQuestionRepository().mark_processed([item.question_id for item in answered_questions])
     try:
         update_conversation_summary(
             conversation_id,
@@ -168,7 +163,7 @@ def run_request_orchestrator_for_query(
     except Exception:
         logger.exception("Failed to update conversation summary", extra={"conversation_id": conversation_id})
     # Temporary: restore first-prompt conversation titles during the migration.
-    conversation = repo.get_conversation(conversation_id)
+    conversation = repo.get_conversation(UUID(conversation_id))
     current_title = (conversation.title or "").strip().casefold() if conversation else ""
     if not current_title:
         fallback_title = " ".join(user_query.split()).strip()[:60] or "Untitled"
