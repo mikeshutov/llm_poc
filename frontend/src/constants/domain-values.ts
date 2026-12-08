@@ -28,7 +28,7 @@ export const TERMINAL_TURN_STATUSES = [
 ] as const
 
 export const QUESTION_STATUS = {
-  ASKED: "asked",
+  PENDING: "pending",
   ANSWERED: "answered",
   PROCESSED: "processed",
   CANCELLED: "cancelled",

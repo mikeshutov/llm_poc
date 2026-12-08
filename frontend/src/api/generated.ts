@@ -294,7 +294,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get asked agent questions */
+        /** Get pending agent questions */
         get: operations["turn_questions_api_v1_turns__turn_id__questions_get"];
         put?: never;
         post?: never;
@@ -330,7 +330,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel an asked question */
+        /** Cancel a pending question */
         post: operations["cancel_question_api_v1_questions__question_id__cancel_post"];
         delete?: never;
         options?: never;
@@ -940,7 +940,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "asked" | "answered" | "processed" | "cancelled";
+            status: "pending" | "answered" | "processed" | "cancelled";
         };
         /** QuestionAnswer */
         QuestionAnswer: {

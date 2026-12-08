@@ -38,7 +38,7 @@ function QuestionAnswerField({
   const [answer, setAnswer] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
-  if (question.status !== QUESTION_STATUS.ASKED) return null
+  if (question.status !== QUESTION_STATUS.PENDING) return null
 
   const submit = async () => {
     if (!answer.trim() || submitting) return

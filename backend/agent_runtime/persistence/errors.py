@@ -11,4 +11,4 @@ class AgentQuestionPersistenceError(AgentStatePersistenceError):
 
 
 class AgentQuestionConflict(AgentQuestionPersistenceError):
-    """The question is missing, no longer asked, or the reply message is invalid."""
+    """The question is missing, no longer pending, or the reply message is invalid."""
