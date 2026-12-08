@@ -90,7 +90,8 @@ async function consumeTurnEventStream(
       const payload = JSON.parse(data) as TurnEvent
       onEvent?.(payload)
       if (payload.turn) latestTurn = payload.turn
-      if (["waiting_for_input", "paused", "completed", "failed", "cancelled"].includes(payload.status)) done = true
+      if (["paused", "completed", "failed", "cancelled"].includes(payload.status)) done = true
+      if (payload.status === "waiting_for_input" && (payload.questions?.length ?? 0) > 0) done = true
     }
   }
 

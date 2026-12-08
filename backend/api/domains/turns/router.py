@@ -299,20 +299,20 @@ def turn_events(
                 yield _sse_event(_node_log_state_event(turn_id, log), event_id=event_cursor)
 
             status = _turn_status(current_turn)
+            pending_questions = _pending_questions(turn_id) if status == TurnStatus.WAITING_FOR_INPUT else []
             if status in {
-                TurnStatus.WAITING_FOR_INPUT,
                 TurnStatus.PAUSED,
                 TurnStatus.COMPLETED,
                 TurnStatus.FAILED,
                 TurnStatus.CANCELLED,
-            }:
+            } or (status == TurnStatus.WAITING_FOR_INPUT and pending_questions):
                 final_turn = _roundtrip_turn(current_turn)
                 final_event = _public_state_event(
                     turn_id,
                     sequence=event_cursor if event_cursor is not None else -1,
                     status=status,
                     progress_message=status.value.replace("_", " ").capitalize(),
-                    questions=_pending_questions(turn_id) if status == TurnStatus.WAITING_FOR_INPUT else None,
+                    questions=pending_questions,
                 ).model_copy(update={
                     "turn": final_turn if status in {TurnStatus.COMPLETED, TurnStatus.FAILED, TurnStatus.CANCELLED} else None,
                     "created_at": final_turn.completed_at or final_turn.created_at,
@@ -408,12 +408,39 @@ def _question_response(question, turn_id: UUID) -> Question:
     )
 
 @router.post("/questions/{question_id}/answer", response_model=Question, summary="Submit an answer to a question")
-def answer_question(question_id: UUID, request: QuestionAnswer, user_id: Annotated[str, Depends(get_current_user_id)]) -> Question:
+def answer_question(
+    question_id: UUID,
+    request: QuestionAnswer,
+    background_tasks: BackgroundTasks,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+) -> Question:
     question_repository, _, turn_id = _question_for_user(question_id, user_id)
     try:
         answered = question_repository.answer(question_id, request.answer)
     except AgentQuestionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    state_id = AgentStateRepository().get_main_state_id(turn_id)
+    pending = question_repository.list_pending(state_id) if state_id is not None else []
+    if not pending:
+        roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
+        if roundtrip is not None:
+            messages = get_conversation_repo().list_messages(
+                turn_id,
+                include_internal=False,
+                exclude_subagents=True,
+            )
+            user_message = next((message for message in messages if message.role == ROLE_USER), None)
+            if user_message is not None:
+                background_tasks.add_task(
+                    _start_temporal_turn,
+                    AgentRequestInput(
+                        conversation_id=str(roundtrip.conversation_id),
+                        user_id=user_id,
+                        query=user_message.content,
+                        roundtrip_id=str(turn_id),
+                        allow_questions=True,
+                    ),
+                )
     return _question_response(answered, turn_id)
 
 @router.post("/questions/{question_id}/cancel", response_model=Question, summary="Cancel a pending question")

@@ -8,6 +8,7 @@ from uuid import UUID
 
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName, AgentProfile
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.main_state import MainState
@@ -113,7 +114,7 @@ def run_main_request_strategy(main_state: MainState) -> MainState:
         )
     main_state.discovered_capabilities = execution_state.inputs.discovered_capabilities
     main_state.main_agent_state = execution_state
-    if execution_state.execution.status.value == "waiting_for_input":
+    if execution_state.execution.status == AgentLifecycleStatus.WAITING_FOR_INPUT:
         return main_state
     main_state.relevant_evidence_ids = list(execution_state.result.relevant_evidence_ids)
     main_state.plan = execution_state.node_states.planner.plan

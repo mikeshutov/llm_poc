@@ -67,6 +67,6 @@ def run_agent(main_state: MainState) -> OrchestratorResult:
             main_state.main_agent_state.finish_execution(failed=True)
             raise
     completed = main_state.main_agent_state
-    if completed.execution.status.value != "waiting_for_input":
+    if completed.execution.status != AgentLifecycleStatus.WAITING_FOR_INPUT:
         completed.finish_execution()
     return result
