@@ -4,9 +4,10 @@ import { SpeakerHeading } from "./speaker-heading"
 type ThinkingBubbleProps = {
   visible: boolean
   label?: string
+  status?: string
 }
 
-export function ThinkingBubble({ visible, label = "Thinking" }: ThinkingBubbleProps) {
+export function ThinkingBubble({ visible, label = "Thinking", status }: ThinkingBubbleProps) {
   if (!visible) return null
 
   return (
@@ -21,6 +22,7 @@ export function ThinkingBubble({ visible, label = "Thinking" }: ThinkingBubblePr
         <LoaderCircle aria-hidden="true" className="animate-spin text-warm-accent" size={14} />
         <span>{label}…</span>
       </div>
+      {status && <div className="mt-1 pl-5 text-xs text-marble-faint">{status}</div>}
     </div>
   )
 }

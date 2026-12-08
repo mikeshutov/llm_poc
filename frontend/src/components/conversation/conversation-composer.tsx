@@ -6,6 +6,7 @@ import { RESPONSE_MODE, type ResponseMode } from "../../constants/domain-values"
 
 type ConversationComposerProps = {
   disabled?: boolean
+  processing?: boolean
   initialText?: string
   value?: string
   onChange?: (value: string) => void
@@ -18,6 +19,7 @@ type ConversationComposerProps = {
 
 export function ConversationComposer({
   disabled = false,
+  processing = false,
   initialText = "",
   value,
   onChange,
@@ -45,11 +47,13 @@ export function ConversationComposer({
   }, [text, value])
 
   const submit = () => {
-    if (text.trim() && !disabled) {
+    if (text.trim() && (!disabled || processing)) {
       onSubmit(text.trim(), file)
-      setText("")
-      setFile(undefined)
-      if (inputRef.current) inputRef.current.value = ""
+      if (!processing) {
+        setText("")
+        setFile(undefined)
+        if (inputRef.current) inputRef.current.value = ""
+      }
     }
   }
   return (
@@ -85,8 +89,12 @@ export function ConversationComposer({
           dragActive && "bg-marble-bright/40",
         )}
         rows={1}
-        disabled={disabled}
-        placeholder="What are you looking for or trying to learn about?"
+        disabled={disabled && !processing}
+        placeholder={
+          processing
+            ? "Describe how you want to steer the current request…"
+            : "What are you looking for or trying to learn about?"
+        }
         value={value ?? text}
         onChange={(event) => {
           setText(event.target.value)
@@ -153,8 +161,8 @@ export function ConversationComposer({
               <span className="ml-1 max-w-40 truncate">{modelLabel ?? "Model"}</span>
             </Button>
           )}
-          <Button disabled={!(value ?? text).trim() || disabled} size="sm" onClick={submit}>
-            Send
+          <Button disabled={!(value ?? text).trim() || (disabled && !processing)} size="sm" onClick={submit}>
+            {processing ? "Steer" : "Send"}
             <Send size={14} />
           </Button>
         </div>

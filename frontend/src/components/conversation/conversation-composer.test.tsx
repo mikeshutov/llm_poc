@@ -45,6 +45,17 @@ describe("ConversationComposer", () => {
     expect(onResponseModeChange).toHaveBeenCalledWith("sse")
   })
 
+  it("keeps the composer editable and changes to steering mode while processing", async () => {
+    const user = setupUser()
+    render(<ConversationComposer processing onSubmit={vi.fn()} />)
+
+    const input = screen.getByRole("textbox", { name: /ask the assistant/i })
+    expect(input).not.toBeDisabled()
+    await user.type(input, "Use the weather data already found")
+    expect(input).toHaveAttribute("placeholder", "Describe how you want to steer the current request…")
+    expect(screen.getByRole("button", { name: /steer/i })).toBeEnabled()
+  })
+
   it("accepts a dropped file", async () => {
     const user = setupUser()
     const onSubmit = vi.fn()

@@ -10,6 +10,11 @@ describe("ThinkingBubble", () => {
     expect(screen.getByText("Thinking…")).toBeInTheDocument()
   })
 
+  it("renders a live progress status when provided", () => {
+    render(<ThinkingBubble visible status="Gathering information" />)
+    expect(screen.getByText("Gathering information")).toBeInTheDocument()
+  })
+
   it("does not render when hidden", () => {
     render(<ThinkingBubble visible={false} />)
     expect(screen.queryByRole("status")).not.toBeInTheDocument()

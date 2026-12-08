@@ -1,9 +1,35 @@
+from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 from api.domains.conversations.schemas import Conversation, Message
+
+
+class TurnStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    WAITING_FOR_INPUT = "waiting_for_input"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class TurnPhase(StrEnum):
+    PREPARING = "preparing"
+    RUNNING = "running"
+    PLANNING = "planning"
+    EXECUTING = "executing"
+    EVALUATING = "evaluating"
+    SYNTHESIZING = "synthesizing"
+    QUEUED = "queued"
+    WAITING_FOR_INPUT = "waiting_for_input"
+    PAUSED = "paused"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class TurnCreate(BaseModel):
@@ -26,7 +52,7 @@ class TurnUsageSummary(BaseModel):
 class Turn(BaseModel):
     turn_id: UUID
     conversation_id: UUID
-    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    status: TurnStatus
     answer: str | None = None
     result_blocks: list[dict[str, Any]] = Field(default_factory=list)
     payload: dict[str, Any] = Field(default_factory=dict)
@@ -37,6 +63,16 @@ class Turn(BaseModel):
     usage: TurnUsageSummary | None = None
     created_at: str | None = None
     completed_at: str | None = None
+
+
+class TurnEvent(BaseModel):
+    turn_id: UUID
+    sequence: int
+    status: TurnStatus
+    phase: TurnPhase
+    message: str
+    created_at: str | None = None
+    turn: Turn | None = None
 
 
 class ReplayState(BaseModel):

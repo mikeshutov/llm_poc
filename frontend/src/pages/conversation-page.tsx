@@ -17,6 +17,7 @@ type ConversationPageProps = {
   onLoadPrevious: () => void
   loadingPrevious?: boolean
   busy?: boolean
+  progressStatus?: string
 }
 
 export function ConversationPage({
@@ -31,6 +32,7 @@ export function ConversationPage({
   onLoadPrevious,
   loadingPrevious = false,
   busy = false,
+  progressStatus,
 }: ConversationPageProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const previousScrollHeight = useRef<number | null>(null)
@@ -90,13 +92,14 @@ export function ConversationPage({
               Type anything into the text area below to search or do something.
             </div>
           )}
-          <ThinkingBubble visible={busy} />
+          <ThinkingBubble visible={busy} status={progressStatus} />
         </div>
       </div>
       <div className="composer-dock relative z-10 -mx-5 shrink-0 px-5 pt-2 sm:-mx-10 sm:px-10">
         <div className="mx-auto w-full max-w-4xl">
           <ConversationComposer
             disabled={busy}
+            processing={busy}
             onSubmit={(text, file) => {
               onSend(text, file)
             }}

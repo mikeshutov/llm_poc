@@ -3,9 +3,57 @@ import type { components } from "./generated"
 
 type Turn = components["schemas"]["Turn"]
 
-async function streamTurnEvents(turnId: string): Promise<Turn | undefined> {
-  const response = await apiStream(`/api/v1/turns/${turnId}/events`)
-  if (!response.body) return undefined
+export type TurnEvent = {
+  turn_id: string
+  sequence: number
+  status: "queued" | "running" | "waiting_for_input" | "paused" | "completed" | "failed" | "cancelled"
+  phase: string
+  message: string
+  created_at?: string
+  turn?: Turn
+}
+
+type StreamTurnEventsOptions = {
+  after?: number
+  onEvent?: (event: TurnEvent) => void
+  maxReconnects?: number
+}
+
+const reconnectDelay = (attempt: number) => Math.min(250 * 2 ** attempt, 2_000)
+
+async function streamTurnEvents(turnId: string, options: StreamTurnEventsOptions = {}): Promise<Turn | undefined> {
+  let cursor = options.after
+  let reconnects = 0
+
+  while (reconnects <= (options.maxReconnects ?? 3)) {
+    try {
+      const query = cursor === undefined ? "" : `?after=${encodeURIComponent(cursor)}`
+      const response = await apiStream(`/api/v1/turns/${turnId}/events${query}`, {
+        headers: cursor === undefined ? undefined : { "Last-Event-ID": String(cursor) },
+      })
+      if (!response.body) return undefined
+
+      const result = await consumeTurnEventStream(response, options.onEvent, (sequence) => {
+        cursor = sequence
+      })
+      if (result.done) return result.turn
+      reconnects += 1
+      await new Promise((resolve) => setTimeout(resolve, reconnectDelay(reconnects)))
+    } catch (error) {
+      reconnects += 1
+      if (reconnects > (options.maxReconnects ?? 3)) throw error
+      await new Promise((resolve) => setTimeout(resolve, reconnectDelay(reconnects)))
+    }
+  }
+  return undefined
+}
+
+async function consumeTurnEventStream(
+  response: Response,
+  onEvent: ((event: TurnEvent) => void) | undefined,
+  onSequence: (sequence: number) => void,
+): Promise<{ done: boolean; turn?: Turn }> {
+  if (!response.body) return { done: false }
 
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
@@ -18,27 +66,36 @@ async function streamTurnEvents(turnId: string): Promise<Turn | undefined> {
     const events = buffer.split("\n\n")
     buffer = events.pop() ?? ""
     for (const event of events) {
+      const id = event
+        .split("\n")
+        .find((line) => line.startsWith("id:"))
+        ?.slice("id:".length)
+        .trim()
       const data = event
         .split("\n")
         .filter((line) => line.startsWith("data:"))
         .map((line) => line.slice("data:".length).trim())
         .join("\n")
-      if (!data || data === "{}") {
-        if (event.includes("event: done")) done = true
-        continue
-      }
-      if (event.includes("event: turn")) latestTurn = JSON.parse(data) as Turn
+      if (id !== undefined && Number.isInteger(Number(id))) onSequence(Number(id))
+      if (!data) continue
+      const payload = JSON.parse(data) as TurnEvent
+      onEvent?.(payload)
+      if (payload.turn) latestTurn = payload.turn
+      if (["completed", "failed", "cancelled"].includes(payload.status)) done = true
     }
   }
 
-  while (!done) {
-    const { value, done: streamDone } = await reader.read()
-    if (value) consume(decoder.decode(value, { stream: !streamDone }))
-    if (streamDone) break
+  try {
+    while (!done) {
+      const { value, done: streamDone } = await reader.read()
+      if (value) consume(decoder.decode(value, { stream: !streamDone }))
+      if (streamDone) break
+    }
+    consume(decoder.decode())
+  } finally {
+    await reader.cancel()
   }
-  consume(decoder.decode())
-  await reader.cancel()
-  return latestTurn
+  return { done, turn: latestTurn }
 }
 
 export const turnApi = {

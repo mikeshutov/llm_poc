@@ -2,17 +2,20 @@ from typing import Annotated
 from http import HTTPStatus
 import asyncio
 from uuid import UUID
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.domains.conversations.schemas import Conversation, Message
-from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnUsageSummary
+from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnEvent, TurnPhase, TurnStatus, TurnUsageSummary
 from api.services import not_found, iso
 from common.logging import fetch_llm_trace_for_roundtrip
 from llm.usage import build_llm_usage_payload
 from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
+from agent_runtime.persistence.repository import AgentStateRepository
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
+from agent_runtime.constants import NodeName
 from conversation.models.roundtrips import ConversationRoundtripStatus
 from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.repository.repo_factory import get_conversation_repo
@@ -21,6 +24,83 @@ from llm.repository.repo_factory import get_conversation_model_config_repo
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
+SSE_POLL_INTERVAL_SECONDS = 0.5
+SSE_HEARTBEAT_INTERVAL_SECONDS = 15.0
+SSE_MAX_DURATION_SECONDS = 30 * 60
+
+_PUBLIC_PHASES = {
+    NodeName.LOAD_AGENTS.value: TurnPhase.PREPARING,
+    NodeName.ENRICH_STATE.value: TurnPhase.PREPARING,
+    NodeName.MAIN_REQUEST_STRATEGY.value: TurnPhase.PLANNING,
+    NodeName.PLANNER.value: TurnPhase.PLANNING,
+    NodeName.REASONER.value: TurnPhase.PLANNING,
+    NodeName.CAPABILITY_DISCOVERY.value: TurnPhase.PLANNING,
+    NodeName.ATTRIBUTE_DISCOVERY.value: TurnPhase.PLANNING,
+    NodeName.EXECUTOR.value: TurnPhase.EXECUTING,
+    NodeName.EVALUATOR.value: TurnPhase.EVALUATING,
+    NodeName.COMPLETION_EVALUATOR.value: TurnPhase.EVALUATING,
+    NodeName.VALIDATE_EXECUTION_RESULT.value: TurnPhase.EVALUATING,
+    NodeName.SYNTHESIS.value: TurnPhase.SYNTHESIZING,
+    NodeName.SYNTHESIZE.value: TurnPhase.SYNTHESIZING,
+}
+
+
+def _execution_progress(turn_id: UUID) -> dict[str, object] | None:
+    try:
+        return AgentStateRepository().get_main_state_progress(turn_id)
+    except Exception:
+        return None
+
+
+def _turn_status(roundtrip) -> TurnStatus:
+    # The roundtrip is the persisted conversational result. Once it is marked
+    # completed, an older or more granular execution snapshot must not make
+    # the client replace the authoritative answer with an error message.
+    if roundtrip.status == ConversationRoundtripStatus.COMPLETED:
+        return TurnStatus.COMPLETED
+    progress = _execution_progress(roundtrip.id)
+    execution_status = str(progress.get("status")) if progress else ""
+    if execution_status == AgentLifecycleStatus.PENDING.value:
+        return TurnStatus.QUEUED
+    public_statuses = {status.value for status in AgentLifecycleStatus if status != AgentLifecycleStatus.PENDING}
+    if execution_status in public_statuses:
+        return TurnStatus(execution_status)
+    return TurnStatus.QUEUED
+
+
+def _public_state_event(
+    turn_id: UUID,
+    *,
+    sequence: int,
+    status: TurnStatus,
+    node: str | None = None,
+    progress_message: str | None = None,
+) -> TurnEvent:
+    phase = _PUBLIC_PHASES.get(node or "", TurnPhase(status.value))
+    message = progress_message or status.value.replace("_", " ").capitalize()
+    return TurnEvent(
+        turn_id=turn_id,
+        sequence=sequence,
+        status=status,
+        phase=phase,
+        message=message,
+    )
+
+
+def _node_log_state_event(turn_id: UUID, log) -> TurnEvent:
+    raw_status = (log.payload or {}).get("status")
+    status = raw_status if raw_status in {status.value for status in AgentLifecycleStatus} else TurnStatus.RUNNING.value
+    if status == AgentLifecycleStatus.PENDING.value:
+        status = TurnStatus.QUEUED.value
+    event = _public_state_event(
+        turn_id,
+        sequence=log.sequence,
+        status=TurnStatus(status),
+        node=log.node_name,
+        progress_message=log.message,
+    )
+    return event.model_copy(update={"created_at": iso(log.created_at)})
+
 def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, after: str | None = None) -> PaginationParams:
     return PaginationParams(limit=limit, before=before, after=after)
 
@@ -28,7 +108,7 @@ def _roundtrip_turn(roundtrip) -> Turn:
     messages = get_conversation_repo().list_messages(roundtrip.id, include_internal=False, exclude_subagents=True)
     user_message = next((message for message in messages if message.role == ROLE_USER), None)
     assistant_message = next((message for message in reversed(messages) if message.role == ROLE_ASSISTANT), None)
-    status = "completed" if roundtrip.status == ConversationRoundtripStatus.COMPLETED else "queued"
+    status = _turn_status(roundtrip)
     payload = assistant_message.payload if assistant_message else {}
     usage = build_llm_usage_payload(fetch_llm_trace_for_roundtrip(str(roundtrip.id)))
     usage_summary = usage.get("summary") if usage else None
@@ -113,18 +193,110 @@ def get_turn(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)
         raise not_found("Turn")
     return _roundtrip_turn(turn)
 
+def _sse_event(
+    data: TurnEvent,
+    *,
+    event_id: int | None = None,
+) -> str:
+    # SSE still needs a wire event name, but the application contract is one
+    # typed turn event for progress and completion alike.
+    lines = ["event: turn"]
+    if event_id is not None:
+        lines.append(f"id: {event_id}")
+    serialized = data.model_dump_json(exclude_none=True)
+    lines.append(f"data: {serialized}")
+    return "\n".join(lines) + "\n\n"
+
+
 @router.get("/turns/{turn_id}/events", response_class=StreamingResponse, summary="Stream turn progress via SSE")
-def turn_events(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> StreamingResponse:
-    turn = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
+def turn_events(
+    turn_id: UUID,
+    request: Request,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+    after: int | None = Query(default=None, ge=-1),
+) -> StreamingResponse:
+    repo = get_conversation_repo()
+    turn = repo.get_roundtrip_for_user(turn_id, user_id)
     if turn is None:
         raise not_found("Turn")
 
-    async def events():
-        current = _roundtrip_turn(turn)
-        yield f"event: turn\ndata: {current.model_dump_json()}\n\n"
-        yield "event: done\ndata: {}\n\n"
+    try:
+        cursor = after if after is not None else int(last_event_id) if last_event_id is not None else None
+    except ValueError:
+        cursor = None
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    async def events():
+        started_at = asyncio.get_running_loop().time()
+        last_heartbeat = started_at
+        current_turn = turn
+        event_cursor = cursor
+
+        if event_cursor is None:
+            existing_logs = repo.list_node_logs("roundtrip", turn_id)
+            current_sequence = max((log.sequence for log in existing_logs), default=-1)
+            progress = _execution_progress(turn_id)
+            yield _sse_event(
+                _public_state_event(
+                    turn_id,
+                    sequence=current_sequence,
+                    status=_turn_status(current_turn),
+                    node=(progress or {}).get("progress_node"),
+                    progress_message=(progress or {}).get("progress_message"),
+                ),
+                event_id=current_sequence,
+            )
+            event_cursor = current_sequence
+
+        while True:
+            if await request.is_disconnected():
+                return
+            if asyncio.get_running_loop().time() - started_at >= SSE_MAX_DURATION_SECONDS:
+                yield _sse_event(
+                    _public_state_event(
+                        turn_id,
+                        sequence=event_cursor if event_cursor is not None else -1,
+                        status=TurnStatus.FAILED,
+                        progress_message="The request timed out",
+                    )
+                )
+                return
+
+            current_turn = repo.get_roundtrip_for_user(turn_id, user_id)
+            if current_turn is None:
+                return
+            new_logs = repo.list_node_logs("roundtrip", turn_id, after_sequence=event_cursor)
+            for log in new_logs:
+                event_cursor = log.sequence
+                yield _sse_event(_node_log_state_event(turn_id, log), event_id=event_cursor)
+
+            status = _turn_status(current_turn)
+            if status in {TurnStatus.COMPLETED, TurnStatus.FAILED, TurnStatus.CANCELLED}:
+                final_turn = _roundtrip_turn(current_turn)
+                final_event = _public_state_event(
+                    turn_id,
+                    sequence=event_cursor if event_cursor is not None else -1,
+                    status=status,
+                    progress_message=status.value.replace("_", " ").capitalize(),
+                ).model_copy(update={"turn": final_turn, "created_at": final_turn.completed_at or final_turn.created_at})
+                yield _sse_event(final_event, event_id=event_cursor)
+                return
+
+            now = asyncio.get_running_loop().time()
+            if now - last_heartbeat >= SSE_HEARTBEAT_INTERVAL_SECONDS:
+                yield ": heartbeat\n\n"
+                last_heartbeat = now
+            await asyncio.sleep(SSE_POLL_INTERVAL_SECONDS)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 @router.get("/turns/{turn_id}/sources", response_model=list[Source], summary="Get evidence/source cards")
 def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> list[Source]:

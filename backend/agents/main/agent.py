@@ -82,9 +82,10 @@ def _run_reasoner(state: AgentState) -> AgentState:
         state.result = state.result.copy(answer_status=AnswerStatus.SUCCESS)
     elif state.node_states.planner.decision_status == DecisionStatus.BLOCKED:
         state.reasoner_result = answer
+        has_answer = bool(answer and any(block.content.strip() for block in answer.result))
         state.result = state.result.copy(
-            answer_status=AnswerStatus.FAILED,
-            execution_status=ExecutionStatus.FAILED,
+            answer_status=AnswerStatus.PARTIAL_SUCCESS if has_answer else AnswerStatus.FAILED,
+            execution_status=ExecutionStatus.PARTIAL if has_answer else ExecutionStatus.FAILED,
         )
     return state
 
