@@ -1032,6 +1032,8 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             };
+            /** Allow Questions */
+            allow_questions?: boolean;
         };
         /** TurnUsageSummary */
         TurnUsageSummary: {

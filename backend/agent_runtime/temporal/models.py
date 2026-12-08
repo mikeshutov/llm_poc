@@ -10,6 +10,7 @@ class AgentRequestInput:
     context_limit: int = 5
     geometadata: dict[str, Any] | None = None
     roundtrip_id: str | None = None
+    allow_questions: bool = False
 
 
 @dataclass(frozen=True)

@@ -107,6 +107,7 @@ export function useAppState() {
   const [responseMode, setResponseMode] = useState<ResponseMode>(RESPONSE_MODE.POLLING)
   const [progressStatus, setProgressStatus] = useState<string | undefined>()
   const [pendingQuestions, setPendingQuestions] = useState<Question[]>([])
+  const [allowQuestions, setAllowQuestions] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -235,7 +236,7 @@ export function useAppState() {
     return waitForTurn(turnId, queryClient)
   }
 
-  const sendMessage = async (text: string, file?: File) => {
+  const sendMessage = async (text: string, file?: File, questionsAllowed = false) => {
     if (busy) return
     setBusy(true)
     setProgressStatus(undefined)
@@ -258,6 +259,7 @@ export function useAppState() {
         query: text,
         asset_ids: asset ? [asset.asset_id] : [],
         metadata: {},
+        allow_questions: questionsAllowed,
       })
       setOptimisticMessages((current) => ({
         ...current,
@@ -439,5 +441,7 @@ export function useAppState() {
     setResponseMode,
     progressStatus,
     pendingQuestions,
+    allowQuestions,
+    setAllowQuestions,
   }
 }

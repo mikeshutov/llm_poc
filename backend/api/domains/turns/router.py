@@ -180,7 +180,7 @@ def create_turn(
         request.query,
         model_provider=model_config.provider,
         model=model_config.model,
-        metadata=request.metadata,
+        metadata={**request.metadata, "allow_questions": request.allow_questions},
     )
     background_tasks.add_task(
         _start_temporal_turn,
@@ -190,6 +190,7 @@ def create_turn(
             query=request.query,
             geometadata=request.metadata.get("geometadata"),
             roundtrip_id=str(roundtrip.id),
+            allow_questions=request.allow_questions,
         ),
     )
     return _roundtrip_turn(roundtrip)

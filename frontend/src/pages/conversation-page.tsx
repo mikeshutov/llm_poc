@@ -9,7 +9,7 @@ import type { Conversation } from "../types/domain"
 
 type ConversationPageProps = {
   conversation: Conversation
-  onSend: (text: string, file?: File) => void
+  onSend: (text: string, file?: File, allowQuestions?: boolean) => void
   onFeedback: (messageId: string, value: FeedbackValue) => void
   onReplay: (messageId: string) => void
   modelLabel?: string
@@ -21,6 +21,8 @@ type ConversationPageProps = {
   busy?: boolean
   progressStatus?: string
   pendingQuestions?: Question[]
+  allowQuestions?: boolean
+  onAllowQuestionsChange?: (value: boolean) => void
 }
 
 export function ConversationPage({
@@ -37,6 +39,8 @@ export function ConversationPage({
   busy = false,
   progressStatus,
   pendingQuestions = [],
+  allowQuestions = false,
+  onAllowQuestionsChange,
 }: ConversationPageProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const previousScrollHeight = useRef<number | null>(null)
@@ -105,13 +109,15 @@ export function ConversationPage({
           <ConversationComposer
             disabled={busy}
             processing={busy}
-            onSubmit={(text, file) => {
-              onSend(text, file)
+            onSubmit={(text, file, questionsAllowed) => {
+              onSend(text, file, questionsAllowed)
             }}
             modelLabel={modelLabel}
             onOpenModelConfig={onOpenModelConfig}
             responseMode={responseMode}
             onResponseModeChange={onResponseModeChange}
+            allowQuestions={allowQuestions}
+            onAllowQuestionsChange={onAllowQuestionsChange}
           />
         </div>
       </div>

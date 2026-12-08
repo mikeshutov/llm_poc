@@ -31,6 +31,7 @@ def run_request_orchestrator_for_query(
     context_limit: int = 5,
     geometadata: GeoMetadata | None = None,
     roundtrip_id: str | None = None,
+    allow_questions: bool = False,
 ) -> tuple[OrchestratorResult, ConversationRoundtrip]:
     started_at = perf_counter()
     repo = get_conversation_repo()
@@ -82,6 +83,7 @@ def run_request_orchestrator_for_query(
         conversation_id=conversation_id,
         roundtrip_id=roundtrip.id,
         model_config=resolved_model_config,
+        allow_questions=allow_questions,
     )
     main_state = MainState.new(
         task=user_query,
