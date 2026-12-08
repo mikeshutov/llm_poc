@@ -42,6 +42,7 @@ class AgentQuestionRepository:
         except Exception as exc:
             raise AgentQuestionPersistenceError("Could not load agent question") from exc
 
+<<<<<<< HEAD
     def search_questions(
         self,
         *,
@@ -50,6 +51,32 @@ class AgentQuestionRepository:
         status: AgentQuestionStatus | None = None,
     ) -> list[AgentQuestion]:
         """Search questions using any combination of ownership and lifecycle filters."""
+=======
+    def get_owner_roundtrip_id(self, question_id: UUID) -> UUID | None:
+        try:
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """WITH RECURSIVE owners AS (
+                         SELECT s.id, s.parent_state_id, s.roundtrip_id
+                         FROM agent_state s
+                         JOIN agent_question q ON q.agent_state_id = s.id
+                         WHERE q.id = %s
+                         UNION ALL
+                         SELECT parent.id, parent.parent_state_id, parent.roundtrip_id
+                         FROM agent_state parent
+                         JOIN owners child ON child.parent_state_id = parent.id
+                       )
+                       SELECT roundtrip_id FROM owners WHERE roundtrip_id IS NOT NULL LIMIT 1""",
+                    (question_id,),
+                )
+                row = cursor.fetchone()
+                return row["roundtrip_id"] if row else None
+        except Exception as exc:
+            raise AgentQuestionPersistenceError("Could not resolve question owner") from exc
+
+    def list_pending(self, main_state_id: UUID) -> list[AgentQuestion]:
+        """Read pending questions for a root and its descendants without consuming them."""
+>>>>>>> 19d69d23 (questions endpoints and tooling)
         try:
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 filters: list[str] = []

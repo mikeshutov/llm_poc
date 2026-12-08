@@ -11,6 +11,15 @@ export type TurnEvent = {
   message: string
   created_at?: string
   turn?: Turn
+  questions?: Question[]
+}
+
+export type Question = {
+  question_id: string
+  turn_id: string
+  question: string
+  choices?: string[] | null
+  status: "pending" | "answered" | "cancelled"
 }
 
 type StreamTurnEventsOptions = {
@@ -81,7 +90,7 @@ async function consumeTurnEventStream(
       const payload = JSON.parse(data) as TurnEvent
       onEvent?.(payload)
       if (payload.turn) latestTurn = payload.turn
-      if (["completed", "failed", "cancelled"].includes(payload.status)) done = true
+      if (["waiting_for_input", "paused", "completed", "failed", "cancelled"].includes(payload.status)) done = true
     }
   }
 
@@ -107,6 +116,16 @@ export const turnApi = {
   get: (turnId: string) => apiRequest<components["schemas"]["Turn"]>(`/api/v1/turns/${turnId}`),
   streamEvents: streamTurnEvents,
   sources: (turnId: string) => apiRequest<components["schemas"]["Source"][]>(`/api/v1/turns/${turnId}/sources`),
+  questions: (turnId: string) => apiRequest<Question[]>(`/api/v1/turns/${turnId}/questions`),
+  answerQuestion: (questionId: string, answer: string) =>
+    apiRequest<Question>(`/api/v1/questions/${questionId}/answer`, {
+      method: "POST",
+      body: { answer },
+    }),
+  cancelQuestion: (questionId: string) =>
+    apiRequest<Question>(`/api/v1/questions/${questionId}/cancel`, {
+      method: "POST",
+    }),
   feedback: (turnId: string) =>
     apiRequest<components["schemas"]["Feedback"] | null>(`/api/v1/turns/${turnId}/feedback`),
   saveFeedback: (turnId: string, body: components["schemas"]["FeedbackCreate"]) =>

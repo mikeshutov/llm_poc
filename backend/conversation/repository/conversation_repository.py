@@ -349,6 +349,7 @@ class ConversationRepository:
         roundtrip_summary: Optional[str] = None,
         roundtrip_summary_embedding: Optional[list[float]] = None,
         metadata: dict[str, Any] | None = None,
+        status: ConversationRoundtripStatus = ConversationRoundtripStatus.COMPLETED,
     ) -> ConversationRoundtrip:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -363,7 +364,7 @@ class ConversationRepository:
                 RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
                 """,
                 (
-                    ConversationRoundtripStatus.COMPLETED.value,
+                    status.value,
                     roundtrip_summary,
                     roundtrip_summary_embedding,
                     Jsonb(metadata or {}),
@@ -373,6 +374,8 @@ class ConversationRepository:
             row = cur.fetchone()
             assert row is not None
             roundtrip = ConversationRoundtrip(**row)
+        if status != ConversationRoundtripStatus.COMPLETED:
+            return roundtrip
         synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
         model = roundtrip.model
         self.append_message(

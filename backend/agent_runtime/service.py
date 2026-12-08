@@ -11,9 +11,11 @@ from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
+from agent_runtime.persistence.repository import AgentStateRepository
 from conversation.context_builder import build_roundtrip_context
 from conversation.conversation import generate_conversation_title
 from conversation.models.roundtrips import ConversationRoundtrip
+from conversation.models.roundtrips import ConversationRoundtripStatus
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.summary_service import update_conversation_summary
 from agents.main.request import initialize_request_agent_state
@@ -93,6 +95,8 @@ def run_request_orchestrator_for_query(
     execution_state.execution.message_cursor = repo.get_triggering_message_index(roundtrip.id)
     execution_state.save_state()
     orchestrator_result = run_agent(main_state)
+    execution_progress = AgentStateRepository().get_main_state_progress(roundtrip.id) or {}
+    waiting_for_input = execution_progress.get("status") == "waiting_for_input"
 
     roundtrip_latency_ms = int((perf_counter() - started_at) * 1000)
     orchestrator_result = orchestrator_result.with_roundtrip_latency(roundtrip_latency_ms)
@@ -107,6 +111,7 @@ def run_request_orchestrator_for_query(
         roundtrip_summary=roundtrip_summary,
         roundtrip_summary_embedding=roundtrip_summary_embedding,
         metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
+        status=(ConversationRoundtripStatus.WAITING_FOR_INPUT if waiting_for_input else ConversationRoundtripStatus.COMPLETED),
     )
     try:
         update_conversation_summary(

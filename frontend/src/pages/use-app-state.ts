@@ -12,7 +12,7 @@ import {
   type FeedbackValue,
 } from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
-import type { TurnEvent } from "../api/turns"
+import type { Question, TurnEvent } from "../api/turns"
 import type { components } from "../api/generated"
 import {
   appQueryKeys,
@@ -106,6 +106,7 @@ export function useAppState() {
   const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
   const [responseMode, setResponseMode] = useState<ResponseMode>(RESPONSE_MODE.POLLING)
   const [progressStatus, setProgressStatus] = useState<string | undefined>()
+  const [pendingQuestions, setPendingQuestions] = useState<Question[]>([])
 
   useEffect(() => {
     let cancelled = false
@@ -184,6 +185,7 @@ export function useAppState() {
 
   const selectConversation = useCallback((conversationId: string) => {
     setActiveId(conversationId)
+    setPendingQuestions([])
     setSidebarOpen(false)
   }, [])
 
@@ -217,7 +219,10 @@ export function useAppState() {
     if (responseMode === RESPONSE_MODE.SSE) {
       try {
         const streamedTurn = await turnApi.streamEvents(turnId, {
-          onEvent: (event: TurnEvent) => setProgressStatus(event.message),
+          onEvent: (event: TurnEvent) => {
+            setProgressStatus(event.message)
+            setPendingQuestions(event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : [])
+          },
         })
         if (streamedTurn?.status === TURN_STATUS.COMPLETED) return streamedTurn
         if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
@@ -234,6 +239,7 @@ export function useAppState() {
     if (busy) return
     setBusy(true)
     setProgressStatus(undefined)
+    setPendingQuestions([])
     const conversationId = resolvedActiveId || (await createConversation()).id
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
@@ -432,5 +438,6 @@ export function useAppState() {
     responseMode,
     setResponseMode,
     progressStatus,
+    pendingQuestions,
   }
 }

@@ -3,6 +3,8 @@ import { ThinkingBubble } from "../components/ui/thinking-bubble"
 import type { FeedbackValue, ResponseMode } from "../constants/domain-values"
 import { ConversationComposer } from "../components/conversation/conversation-composer"
 import { MessageList } from "../components/conversation/message-list"
+import { PendingQuestions } from "../components/conversation/pending-questions"
+import type { Question } from "../api/turns"
 import type { Conversation } from "../types/domain"
 
 type ConversationPageProps = {
@@ -18,6 +20,7 @@ type ConversationPageProps = {
   loadingPrevious?: boolean
   busy?: boolean
   progressStatus?: string
+  pendingQuestions?: Question[]
 }
 
 export function ConversationPage({
@@ -33,6 +36,7 @@ export function ConversationPage({
   loadingPrevious = false,
   busy = false,
   progressStatus,
+  pendingQuestions = [],
 }: ConversationPageProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const previousScrollHeight = useRef<number | null>(null)
@@ -92,6 +96,7 @@ export function ConversationPage({
               Type anything into the text area below to search or do something.
             </div>
           )}
+          <PendingQuestions questions={pendingQuestions} />
           <ThinkingBubble visible={busy} status={progressStatus} />
         </div>
       </div>

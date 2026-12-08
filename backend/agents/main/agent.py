@@ -113,6 +113,8 @@ def _route_after_reasoner(state: AgentState) -> str:
 
 
 def _route_after_execute(state: AgentState) -> str:
+    if state.execution.status.value == "waiting_for_input":
+        return END
     if state.checkpoints.task_completed:
         return NodeName.SYNTHESIZE.value
     if state.node_states.planner.plan_count >= state.max_turns:

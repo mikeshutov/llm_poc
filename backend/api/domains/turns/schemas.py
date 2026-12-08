@@ -72,7 +72,11 @@ class Question(BaseModel):
     turn_id: UUID
     question: str
     choices: list[str] | None = None
+<<<<<<< HEAD
     status: AgentQuestionStatus
+=======
+    status: Literal["pending", "answered", "cancelled"]
+>>>>>>> 19d69d23 (questions endpoints and tooling)
 
 
 class TurnEvent(BaseModel):
