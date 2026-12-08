@@ -112,7 +112,7 @@ def agent_question_factory():
             "agent_state_id": uuid4(), "question": "Which approach should I use?",
             "created_at": datetime.now(timezone.utc), "status": status,
         }
-        if status == AgentQuestionStatus.ANSWERED:
+        if status in {AgentQuestionStatus.ANSWERED, AgentQuestionStatus.PROCESSED}:
             values.update(answer="Use the recommended approach.", answered_at=datetime.now(timezone.utc))
         return AgentQuestion.model_validate({**values, **overrides})
     return create
@@ -192,7 +192,7 @@ def execution_test_database():
                                       VALUES (%s, %s, %s, %s, %s, %s)""",
                                    (turn, sequence, kind.value, ConversationMessageVisibility.VISIBLE.value, role, content))
             migrations = Path(__file__).parents[2] / "db/migrations"
-            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql"):
+            for name in ("035_agent_execution_state.sql", "036_agent_questions.sql", "038_waiting_for_input_roundtrip.sql"):
                 connection.execute((migrations / name).read_text())
 
             @contextmanager

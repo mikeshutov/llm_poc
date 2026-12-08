@@ -8,6 +8,7 @@ from uuid import UUID
 
 class ConversationRoundtripStatus(StrEnum):
     PENDING = "pending"
+    WAITING_FOR_INPUT = "waiting_for_input"
     COMPLETED = "completed"
 
 

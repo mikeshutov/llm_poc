@@ -4,11 +4,8 @@ from uuid import UUID
 
 from psycopg import Connection
 from psycopg.rows import dict_row
-from pydantic import TypeAdapter
-
-from agent_runtime.models.agent_question import AgentQuestion, AgentQuestionStatus, QuestionText
+from agent_runtime.models.agent_question import AgentQuestion, AgentQuestionStatus, AgentQuestionUpdate, QuestionText
 from agent_runtime.persistence.errors import AgentQuestionConflict, AgentQuestionPersistenceError
-from common.config import ROLE_USER
 from db.connection import get_connection
 
 
@@ -21,26 +18,22 @@ class AgentQuestionRepository:
     def _connection_scope(self):
         return nullcontext(self._connection) if self._connection is not None else get_connection()
 
-    def create(
+    def create_question(
         self, agent_state_id: UUID, question: str, *, choices: list[str] | None = None,
-        request_id: UUID | None = None,
     ) -> AgentQuestion:
-        values = {"agent_state_id": agent_state_id, "question": question, "choices": choices}
-        if request_id is not None:
-            values["request_id"] = request_id
-        item = AgentQuestion.model_validate(values)
+        item = AgentQuestion.model_validate({"agent_state_id": agent_state_id, "question": question, "choices": choices})
         try:
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(
-                    """INSERT INTO agent_question (id, agent_state_id, request_id, question, choices, status)
-                       VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
-                    (item.id, item.agent_state_id, item.request_id, item.question, item.choices, item.status.value),
+                    """INSERT INTO agent_question (id, agent_state_id, question, choices, status)
+                       VALUES (%s, %s, %s, %s, %s) RETURNING *""",
+                    (item.id, item.agent_state_id, item.question, item.choices, item.status.value),
                 )
                 return AgentQuestion.model_validate(cursor.fetchone())
         except Exception as exc:
             raise AgentQuestionPersistenceError("Could not create agent question") from exc
 
-    def get(self, question_id: UUID) -> AgentQuestion | None:
+    def get_question(self, question_id: UUID) -> AgentQuestion | None:
         try:
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 cursor.execute("SELECT * FROM agent_question WHERE id = %s", (question_id,))
@@ -49,55 +42,76 @@ class AgentQuestionRepository:
         except Exception as exc:
             raise AgentQuestionPersistenceError("Could not load agent question") from exc
 
-    def list_pending(self, main_state_id: UUID) -> list[AgentQuestion]:
-        """Read pending questions for a root and its descendants without consuming them."""
+    def search_questions(
+        self,
+        *,
+        agent_state_id: UUID | None = None,
+        question_id: UUID | None = None,
+        status: AgentQuestionStatus | None = None,
+    ) -> list[AgentQuestion]:
+        """Search questions using any combination of ownership and lifecycle filters."""
         try:
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                filters: list[str] = []
+                parameters: list[object] = []
+                if agent_state_id is not None:
+                    filters.append("agent_state_id = %s")
+                    parameters.append(agent_state_id)
+                if question_id is not None:
+                    filters.append("id = %s")
+                    parameters.append(question_id)
+                if status is not None:
+                    filters.append("status = %s")
+                    parameters.append(status.value)
+                where_clause = f" WHERE {' AND '.join(filters)}" if filters else ""
                 cursor.execute(
-                    """WITH RECURSIVE tree AS (
-                         SELECT id FROM agent_state WHERE id = %s AND parent_state_id IS NULL
-                         UNION ALL SELECT child.id FROM agent_state child
-                         JOIN tree parent ON child.parent_state_id = parent.id
-                       ) SELECT q.* FROM agent_question q JOIN tree ON q.agent_state_id = tree.id
-                       WHERE q.status = %s ORDER BY q.created_at, q.id""",
-                    (main_state_id, AgentQuestionStatus.PENDING.value),
+                    f"""SELECT * FROM agent_question
+                       {where_clause}
+                       ORDER BY q.created_at, q.id""",
+                    tuple(parameters),
                 )
                 return [AgentQuestion.model_validate(row) for row in cursor.fetchall()]
         except Exception as exc:
-            raise AgentQuestionPersistenceError("Could not list pending agent questions") from exc
+            raise AgentQuestionPersistenceError("Could not search agent questions") from exc
 
-    def answer(self, question_id: UUID, answer: str, *, answer_message_id: UUID | None = None) -> AgentQuestion:
-        answer = TypeAdapter(QuestionText).validate_python(answer)
+    def update_questions(self, updates: list[AgentQuestionUpdate]) -> list[AgentQuestion]:
+        if not updates:
+            return []
         try:
-            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
-                # A linked reply must be a user message in the owning conversation.
-                # Neither storing nor reading that reply acknowledges it via the cursor.
-                cursor.execute(
-                    """WITH RECURSIVE owners AS (
-                         SELECT s.id, s.parent_state_id, s.roundtrip_id FROM agent_state s
-                         JOIN agent_question q ON q.agent_state_id = s.id WHERE q.id = %s
-                         UNION ALL SELECT p.id, p.parent_state_id, p.roundtrip_id FROM agent_state p
-                         JOIN owners child ON child.parent_state_id = p.id
-                       ) UPDATE agent_question q SET status = %s, answer = %s,
-                         answer_message_id = %s, answered_at = now()
-                       WHERE q.id = %s AND q.status = %s
-                         AND (%s::uuid IS NULL OR EXISTS (
-                           SELECT 1 FROM owners o
-                           JOIN conversation_roundtrip rt ON rt.id = o.roundtrip_id
-                           JOIN conversation_message m ON m.conversation_id = rt.conversation_id
-                           WHERE m.id = %s AND m.role = %s
-                         )) RETURNING q.*""",
-                    (question_id, AgentQuestionStatus.ANSWERED.value, answer, answer_message_id,
-                     question_id, AgentQuestionStatus.PENDING.value, answer_message_id, answer_message_id, ROLE_USER),
+            values = ", ".join(["(%s, %s, %s, %s, %s)"] * len(updates))
+            parameters = tuple(
+                value
+                for update in updates
+                for value in (
+                    update.question_id,
+                    update.status.value if update.status is not None else None,
+                    update.answer,
+                    update.answer_message_id,
+                    update.answered_at,
                 )
-                row = cursor.fetchone()
-                if row is None:
-                    raise AgentQuestionConflict("Question is not pending or its reply message is invalid")
-                return AgentQuestion.model_validate(row)
-        except AgentQuestionPersistenceError:
-            raise
+            )
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    f"""UPDATE agent_question SET
+                           status = COALESCE(updates.status, agent_question.status),
+                           answer = COALESCE(updates.answer, agent_question.answer),
+                           answer_message_id = COALESCE(
+                               updates.answer_message_id, agent_question.answer_message_id
+                           ),
+                           answered_at = COALESCE(
+                               updates.answered_at,
+                               CASE WHEN updates.status = %s THEN now() ELSE agent_question.answered_at END
+                           )
+                       FROM (VALUES {values}) AS updates(
+                           id, status, answer, answer_message_id, answered_at
+                       )
+                       WHERE agent_question.id = updates.id
+                       RETURNING agent_question.*""",
+                    (*parameters, AgentQuestionStatus.ANSWERED.value),
+                )
+                return [AgentQuestion.model_validate(row) for row in cursor.fetchall()]
         except Exception as exc:
-            raise AgentQuestionPersistenceError("Could not answer agent question") from exc
+            raise AgentQuestionPersistenceError("Could not update agent questions") from exc
 
     def cancel(self, question_id: UUID) -> AgentQuestion:
         try:
@@ -105,7 +119,7 @@ class AgentQuestionRepository:
                 cursor.execute(
                     """UPDATE agent_question SET status = %s
                        WHERE id = %s AND status = %s RETURNING *""",
-                    (AgentQuestionStatus.CANCELLED.value, question_id, AgentQuestionStatus.PENDING.value),
+                       (AgentQuestionStatus.CANCELLED.value, question_id, AgentQuestionStatus.PENDING.value),
                 )
                 row = cursor.fetchone()
                 if row is None:
