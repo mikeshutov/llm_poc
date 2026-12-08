@@ -43,22 +43,58 @@ class AgentStateRepository:
                           progress.message, Jsonb(snapshot))
                 if execution.revision == UNSAVED_REVISION:
                     cursor.execute(
-                        """INSERT INTO agent_state
-                           (id, roundtrip_id, parent_state_id, agent_name, status, message_cursor,
-                            progress_node, progress_message, snapshot, revision)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
-                           RETURNING revision""",
+                        """WITH inserted AS (
+                               INSERT INTO agent_state
+                               (id, roundtrip_id, parent_state_id, agent_name, status, message_cursor,
+                                progress_node, progress_message, snapshot, revision)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
+                               RETURNING revision, roundtrip_id, status, progress_node, progress_message
+                           ), logged AS (
+                               INSERT INTO node_log (
+                                   scope_type, scope_id, sequence, node_name, stage, event_type,
+                                   level, message, payload
+                               )
+                               SELECT 'roundtrip', inserted.roundtrip_id,
+                                      COALESCE((
+                                          SELECT MAX(sequence) + 1 FROM node_log
+                                          WHERE scope_type = 'roundtrip' AND scope_id = inserted.roundtrip_id
+                                      ), 0),
+                                      COALESCE(inserted.progress_node, 'request'), '', 'lifecycle',
+                                      'info', inserted.progress_message,
+                                      jsonb_build_object('status', inserted.status)
+                               FROM inserted
+                               WHERE inserted.roundtrip_id IS NOT NULL
+                           )
+                           SELECT revision FROM inserted""",
                         (execution.id, roundtrip_id, execution.parent_state_id, *values),
                     )
                 else:
                     cursor.execute(
-                        """UPDATE agent_state SET agent_name = %s, status = %s, message_cursor = %s,
-                           progress_node = %s, progress_message = %s, snapshot = %s,
-                           revision = revision + 1, updated_at = now()
-                           WHERE id = %s AND revision = %s
-                             AND parent_state_id IS NOT DISTINCT FROM %s
-                             AND roundtrip_id IS NOT DISTINCT FROM %s
-                           RETURNING revision""",
+                        """WITH updated AS (
+                               UPDATE agent_state SET agent_name = %s, status = %s, message_cursor = %s,
+                                   progress_node = %s, progress_message = %s, snapshot = %s,
+                                   revision = revision + 1, updated_at = now()
+                               WHERE id = %s AND revision = %s
+                                 AND parent_state_id IS NOT DISTINCT FROM %s
+                                 AND roundtrip_id IS NOT DISTINCT FROM %s
+                               RETURNING revision, roundtrip_id, status, progress_node, progress_message
+                           ), logged AS (
+                               INSERT INTO node_log (
+                                   scope_type, scope_id, sequence, node_name, stage, event_type,
+                                   level, message, payload
+                               )
+                               SELECT 'roundtrip', updated.roundtrip_id,
+                                      COALESCE((
+                                          SELECT MAX(sequence) + 1 FROM node_log
+                                          WHERE scope_type = 'roundtrip' AND scope_id = updated.roundtrip_id
+                                      ), 0),
+                                      COALESCE(updated.progress_node, 'request'), '', 'lifecycle',
+                                      'info', updated.progress_message,
+                                      jsonb_build_object('status', updated.status)
+                               FROM updated
+                               WHERE updated.roundtrip_id IS NOT NULL
+                           )
+                           SELECT revision FROM updated""",
                         (*values, execution.id, execution.revision, execution.parent_state_id, roundtrip_id),
                     )
                 row = cursor.fetchone()
@@ -117,6 +153,19 @@ class AgentStateRepository:
                 return row["id"] if row else None
         except Exception as exc:
             raise AgentStatePersistenceError("Could not look up main execution") from exc
+
+    def get_main_state_progress(self, roundtrip_id: UUID) -> dict[str, Any] | None:
+        """Return the public lifecycle fields for a roundtrip's root execution."""
+        try:
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """SELECT status, progress_node, progress_message, updated_at
+                       FROM agent_state WHERE roundtrip_id = %s""",
+                    (roundtrip_id,),
+                )
+                return cursor.fetchone()
+        except Exception as exc:
+            raise AgentStatePersistenceError("Could not load execution progress") from exc
 
     def load_main_state(self, roundtrip_id: UUID, **load_options) -> AgentState | None:
         execution_id = self.get_main_state_id(roundtrip_id)

@@ -26,7 +26,7 @@ class TurnUsageSummary(BaseModel):
 class Turn(BaseModel):
     turn_id: UUID
     conversation_id: UUID
-    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    status: Literal["queued", "running", "waiting_for_input", "paused", "completed", "failed", "cancelled"]
     answer: str | None = None
     result_blocks: list[dict[str, Any]] = Field(default_factory=list)
     payload: dict[str, Any] = Field(default_factory=dict)

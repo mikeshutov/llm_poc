@@ -997,7 +997,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "completed" | "failed" | "cancelled";
+            status: "queued" | "running" | "waiting_for_input" | "paused" | "completed" | "failed" | "cancelled";
             /** Answer */
             answer?: string | null;
             /** Result Blocks */

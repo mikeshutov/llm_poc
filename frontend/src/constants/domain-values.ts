@@ -11,8 +11,11 @@ export const APP_DIALOG = {
 export const TURN_STATUS = {
   QUEUED: "queued",
   RUNNING: "running",
+  WAITING_FOR_INPUT: "waiting_for_input",
+  PAUSED: "paused",
   COMPLETED: "completed",
   FAILED: "failed",
+  CANCELLED: "cancelled",
 } as const
 
 export type TurnStatus = (typeof TURN_STATUS)[keyof typeof TURN_STATUS]

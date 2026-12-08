@@ -12,6 +12,7 @@ import {
   type FeedbackValue,
 } from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
+import type { TurnStateEvent } from "../api/turns"
 import type { components } from "../api/generated"
 import {
   appQueryKeys,
@@ -67,6 +68,10 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
     queryFn: () => turnApi.get(turnId),
     staleTime: 0,
   })
+  // The execution lifecycle can reach a terminal failure state just before
+  // the worker commits the authoritative roundtrip response. Give that
+  // persistence boundary a short, bounded reconciliation window.
+  let failedRefreshes = 0
   while (current.status === TURN_STATUS.QUEUED || current.status === TURN_STATUS.RUNNING) {
     await new Promise((resolve) => setTimeout(resolve, 500))
     current = await queryClient.fetchQuery({
@@ -74,6 +79,15 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
       queryFn: () => turnApi.get(turnId),
       staleTime: 0,
     })
+  }
+  while (current.status === TURN_STATUS.FAILED && failedRefreshes < 3) {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    current = await queryClient.fetchQuery({
+      queryKey: appQueryKeys.turn(turnId),
+      queryFn: () => turnApi.get(turnId),
+      staleTime: 0,
+    })
+    failedRefreshes += 1
   }
   return current
 }
@@ -91,6 +105,7 @@ export function useAppState() {
   const [optimisticMessages, setOptimisticMessages] = useState<Record<string, Message[]>>({})
   const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
   const [responseMode, setResponseMode] = useState<ResponseMode>(RESPONSE_MODE.POLLING)
+  const [progressStatus, setProgressStatus] = useState<string | undefined>()
 
   useEffect(() => {
     let cancelled = false
@@ -138,7 +153,14 @@ export function useAppState() {
   )
   const serverMessages = useMemo(() => flattenMessages(messageQuery.data), [messageQuery.data])
   const activeSummary = conversations.find((conversation) => conversation.id === resolvedActiveId)
-  const activeMessages = mergeMessages(serverMessages, optimisticMessages[resolvedActiveId] ?? []).map((message) => ({
+  const persistedRoundtripIds = useMemo(
+    () => new Set(serverMessages.map((message) => message.roundtripId).filter((id): id is string => Boolean(id))),
+    [serverMessages],
+  )
+  const visibleOptimisticMessages = (optimisticMessages[resolvedActiveId] ?? []).filter(
+    (message) => !message.roundtripId || !persistedRoundtripIds.has(message.roundtripId),
+  )
+  const activeMessages = mergeMessages(serverMessages, visibleOptimisticMessages).map((message) => ({
     ...message,
     feedback: feedback[message.id] ?? message.feedback,
   }))
@@ -194,11 +216,12 @@ export function useAppState() {
   const waitForSelectedTurn = async (turnId: string) => {
     if (responseMode === RESPONSE_MODE.SSE) {
       try {
-        const streamedTurn = await turnApi.streamEvents(turnId)
-        if (
-          streamedTurn &&
-          (streamedTurn.status === TURN_STATUS.COMPLETED || streamedTurn.status === TURN_STATUS.FAILED)
-        )
+        const streamedTurn = await turnApi.streamEvents(turnId, {
+          onState: (event: TurnStateEvent) => setProgressStatus(event.message),
+        })
+        if (streamedTurn?.status === TURN_STATUS.COMPLETED) return streamedTurn
+        if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
+        if (streamedTurn && streamedTurn.status !== TURN_STATUS.QUEUED && streamedTurn.status !== TURN_STATUS.RUNNING)
           return streamedTurn
       } catch {
         // The stream is an optional transport. Preserve the established polling path if it is unavailable.
@@ -210,6 +233,7 @@ export function useAppState() {
   const sendMessage = async (text: string, file?: File) => {
     if (busy) return
     setBusy(true)
+    setProgressStatus(undefined)
     const conversationId = resolvedActiveId || (await createConversation()).id
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
@@ -229,6 +253,12 @@ export function useAppState() {
         asset_ids: asset ? [asset.asset_id] : [],
         metadata: {},
       })
+      setOptimisticMessages((current) => ({
+        ...current,
+        [conversationId]: (current[conversationId] ?? []).map((message) =>
+          message.id === userMessage.id ? { ...message, roundtripId: turn.turn_id } : message,
+        ),
+      }))
       const completedTurn = turn.answer ? turn : await waitForSelectedTurn(turn.turn_id)
       if (completedTurn.status === TURN_STATUS.COMPLETED) {
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
@@ -244,7 +274,6 @@ export function useAppState() {
           }),
           queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
         ])
-        setOptimisticMessages((current) => ({ ...current, [conversationId]: [] }))
       } else if (completedTurn.status === TURN_STATUS.FAILED) {
         setOptimisticMessages((current) => ({
           ...current,
@@ -262,6 +291,7 @@ export function useAppState() {
       }
     } finally {
       setBusy(false)
+      setProgressStatus(undefined)
     }
   }
 
@@ -303,6 +333,7 @@ export function useAppState() {
   const replayMessage = async (turnId: string) => {
     if (busy) return
     setBusy(true)
+    setProgressStatus(undefined)
     try {
       const replay = await turnApi.replay(turnId)
       if (!("conversation" in replay)) return
@@ -325,6 +356,7 @@ export function useAppState() {
       }
     } finally {
       setBusy(false)
+      setProgressStatus(undefined)
     }
   }
 
@@ -399,5 +431,6 @@ export function useAppState() {
     saveUserModel,
     responseMode,
     setResponseMode,
+    progressStatus,
   }
 }

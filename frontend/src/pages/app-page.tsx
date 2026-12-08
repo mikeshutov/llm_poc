@@ -57,6 +57,7 @@ export function AppPage() {
           }}
           responseMode={state.responseMode}
           onResponseModeChange={state.setResponseMode}
+          progressStatus={state.progressStatus}
           onLoadPrevious={() => state.loadPreviousMessages(state.activeConversation.id)}
           loadingPrevious={state.loadingPrevious}
           onFeedback={state.updateFeedback}

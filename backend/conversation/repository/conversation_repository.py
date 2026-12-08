@@ -168,11 +168,15 @@ class ConversationRepository:
         stage: str | None = None,
         event_type: str | None = None,
         level: str | None = None,
+        after_sequence: int | None = None,
     ) -> list[NodeLog]:
         filters = ["scope_type = %s", "scope_id = %s"]
         if node_name is not None and hasattr(node_name, "value"):
             node_name = node_name.value
         params: list[Any] = [scope_type, scope_id]
+        if after_sequence is not None:
+            filters.append("sequence > %s")
+            params.append(after_sequence)
         for column, value in (("node_name", node_name), ("stage", stage), ("event_type", event_type), ("level", level)):
             if value:
                 filters.append(f"{column} = %s")

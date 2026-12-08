@@ -8,6 +8,25 @@ from api.domains.turns.schemas import TurnCreate
 from conversation.models.roundtrips import ConversationRoundtrip, ConversationRoundtripStatus
 
 
+def test_turn_status_uses_main_execution_lifecycle(monkeypatch):
+    roundtrip = SimpleNamespace(id=uuid4(), status=ConversationRoundtripStatus.PENDING)
+    monkeypatch.setattr(router, "_execution_progress", lambda _: {"status": "running"})
+    assert router._turn_status(roundtrip) == "running"
+
+    monkeypatch.setattr(router, "_execution_progress", lambda _: {"status": "failed"})
+    assert router._turn_status(roundtrip) == "failed"
+
+    monkeypatch.setattr(router, "_execution_progress", lambda _: {"status": "waiting_for_input"})
+    assert router._turn_status(roundtrip) == "waiting_for_input"
+
+
+def test_completed_roundtrip_status_is_authoritative(monkeypatch):
+    roundtrip = SimpleNamespace(id=uuid4(), status=ConversationRoundtripStatus.COMPLETED)
+    monkeypatch.setattr(router, "_execution_progress", lambda _: {"status": "failed"})
+
+    assert router._turn_status(roundtrip) == "completed"
+
+
 def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
     conversation_id = uuid4()
     roundtrip_id = uuid4()
