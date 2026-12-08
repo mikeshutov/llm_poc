@@ -12,7 +12,7 @@ import {
   type FeedbackValue,
 } from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
-import type { TurnStateEvent } from "../api/turns"
+import type { TurnEvent } from "../api/turns"
 import type { components } from "../api/generated"
 import {
   appQueryKeys,
@@ -217,7 +217,7 @@ export function useAppState() {
     if (responseMode === RESPONSE_MODE.SSE) {
       try {
         const streamedTurn = await turnApi.streamEvents(turnId, {
-          onState: (event: TurnStateEvent) => setProgressStatus(event.message),
+          onEvent: (event: TurnEvent) => setProgressStatus(event.message),
         })
         if (streamedTurn?.status === TURN_STATUS.COMPLETED) return streamedTurn
         if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)

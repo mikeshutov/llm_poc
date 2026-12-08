@@ -3,18 +3,19 @@ import type { components } from "./generated"
 
 type Turn = components["schemas"]["Turn"]
 
-export type TurnStateEvent = {
+export type TurnEvent = {
   turn_id: string
   sequence: number
   status: "queued" | "running" | "waiting_for_input" | "paused" | "completed" | "failed" | "cancelled"
   phase: string
   message: string
   created_at?: string
+  turn?: Turn
 }
 
 type StreamTurnEventsOptions = {
   after?: number
-  onState?: (event: TurnStateEvent) => void
+  onEvent?: (event: TurnEvent) => void
   maxReconnects?: number
 }
 
@@ -32,7 +33,7 @@ async function streamTurnEvents(turnId: string, options: StreamTurnEventsOptions
       })
       if (!response.body) return undefined
 
-      const result = await consumeTurnEventStream(response, options.onState, (sequence) => {
+      const result = await consumeTurnEventStream(response, options.onEvent, (sequence) => {
         cursor = sequence
       })
       if (result.done) return result.turn
@@ -49,7 +50,7 @@ async function streamTurnEvents(turnId: string, options: StreamTurnEventsOptions
 
 async function consumeTurnEventStream(
   response: Response,
-  onState: ((event: TurnStateEvent) => void) | undefined,
+  onEvent: ((event: TurnEvent) => void) | undefined,
   onSequence: (sequence: number) => void,
 ): Promise<{ done: boolean; turn?: Turn }> {
   if (!response.body) return { done: false }
@@ -65,11 +66,6 @@ async function consumeTurnEventStream(
     const events = buffer.split("\n\n")
     buffer = events.pop() ?? ""
     for (const event of events) {
-      const eventName = event
-        .split("\n")
-        .find((line) => line.startsWith("event:"))
-        ?.slice("event:".length)
-        .trim()
       const id = event
         .split("\n")
         .find((line) => line.startsWith("id:"))
@@ -81,9 +77,11 @@ async function consumeTurnEventStream(
         .map((line) => line.slice("data:".length).trim())
         .join("\n")
       if (id !== undefined && Number.isInteger(Number(id))) onSequence(Number(id))
-      if (eventName === "state" && data) onState?.(JSON.parse(data) as TurnStateEvent)
-      if (eventName === "turn" && data) latestTurn = JSON.parse(data) as Turn
-      if (eventName === "done") done = true
+      if (!data) continue
+      const payload = JSON.parse(data) as TurnEvent
+      onEvent?.(payload)
+      if (payload.turn) latestTurn = payload.turn
+      if (["completed", "failed", "cancelled"].includes(payload.status)) done = true
     }
   }
 

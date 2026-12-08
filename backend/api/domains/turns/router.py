@@ -1,15 +1,13 @@
 from typing import Annotated
 from http import HTTPStatus
 import asyncio
-import json
 from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
 from api.domains.conversations.schemas import Conversation, Message
-from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnPhase, TurnStateEvent, TurnStatus, TurnUsageSummary
+from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnEvent, TurnPhase, TurnStatus, TurnUsageSummary
 from api.services import not_found, iso
 from common.logging import fetch_llm_trace_for_roundtrip
 from llm.usage import build_llm_usage_payload
@@ -77,12 +75,10 @@ def _public_state_event(
     status: TurnStatus,
     node: str | None = None,
     progress_message: str | None = None,
-) -> TurnStateEvent:
+) -> TurnEvent:
     phase = _PUBLIC_PHASES.get(node or "", TurnPhase(status.value))
-    if status in set(TurnStatus):
-        phase = TurnPhase(status.value)
     message = progress_message or status.value.replace("_", " ").capitalize()
-    return TurnStateEvent(
+    return TurnEvent(
         turn_id=turn_id,
         sequence=sequence,
         status=status,
@@ -91,7 +87,7 @@ def _public_state_event(
     )
 
 
-def _node_log_state_event(turn_id: UUID, log) -> TurnStateEvent:
+def _node_log_state_event(turn_id: UUID, log) -> TurnEvent:
     raw_status = (log.payload or {}).get("status")
     status = raw_status if raw_status in {status.value for status in AgentLifecycleStatus} else TurnStatus.RUNNING.value
     if status == AgentLifecycleStatus.PENDING.value:
@@ -197,16 +193,17 @@ def get_turn(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)
         raise not_found("Turn")
     return _roundtrip_turn(turn)
 
-def _sse_event(event_name: str, data: object, *, event_id: int | None = None) -> str:
-    lines = [f"event: {event_name}"]
+def _sse_event(
+    data: TurnEvent,
+    *,
+    event_id: int | None = None,
+) -> str:
+    # SSE still needs a wire event name, but the application contract is one
+    # typed turn event for progress and completion alike.
+    lines = ["event: turn"]
     if event_id is not None:
         lines.append(f"id: {event_id}")
-    if isinstance(data, str):
-        serialized = data
-    elif isinstance(data, BaseModel):
-        serialized = json.dumps(data.model_dump(mode="json"))
-    else:
-        serialized = json.dumps(data)
+    serialized = data.model_dump_json(exclude_none=True)
     lines.append(f"data: {serialized}")
     return "\n".join(lines) + "\n\n"
 
@@ -240,7 +237,6 @@ def turn_events(
             current_sequence = max((log.sequence for log in existing_logs), default=-1)
             progress = _execution_progress(turn_id)
             yield _sse_event(
-                "state",
                 _public_state_event(
                     turn_id,
                     sequence=current_sequence,
@@ -256,7 +252,14 @@ def turn_events(
             if await request.is_disconnected():
                 return
             if asyncio.get_running_loop().time() - started_at >= SSE_MAX_DURATION_SECONDS:
-                yield _sse_event("done", {"status": "timeout"})
+                yield _sse_event(
+                    _public_state_event(
+                        turn_id,
+                        sequence=event_cursor if event_cursor is not None else -1,
+                        status=TurnStatus.FAILED,
+                        progress_message="The request timed out",
+                    )
+                )
                 return
 
             current_turn = repo.get_roundtrip_for_user(turn_id, user_id)
@@ -265,13 +268,18 @@ def turn_events(
             new_logs = repo.list_node_logs("roundtrip", turn_id, after_sequence=event_cursor)
             for log in new_logs:
                 event_cursor = log.sequence
-                yield _sse_event("state", _node_log_state_event(turn_id, log), event_id=event_cursor)
+                yield _sse_event(_node_log_state_event(turn_id, log), event_id=event_cursor)
 
             status = _turn_status(current_turn)
             if status in {TurnStatus.COMPLETED, TurnStatus.FAILED, TurnStatus.CANCELLED}:
                 final_turn = _roundtrip_turn(current_turn)
-                yield _sse_event("turn", final_turn.model_dump_json())
-                yield _sse_event("done", {"status": status})
+                final_event = _public_state_event(
+                    turn_id,
+                    sequence=event_cursor if event_cursor is not None else -1,
+                    status=status,
+                    progress_message=status.value.replace("_", " ").capitalize(),
+                ).model_copy(update={"turn": final_turn, "created_at": final_turn.completed_at or final_turn.created_at})
+                yield _sse_event(final_event, event_id=event_cursor)
                 return
 
             now = asyncio.get_running_loop().time()

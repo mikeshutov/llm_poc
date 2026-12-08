@@ -65,13 +65,14 @@ class Turn(BaseModel):
     completed_at: str | None = None
 
 
-class TurnStateEvent(BaseModel):
+class TurnEvent(BaseModel):
     turn_id: UUID
     sequence: int
     status: TurnStatus
     phase: TurnPhase
     message: str
     created_at: str | None = None
+    turn: Turn | None = None
 
 
 class ReplayState(BaseModel):
