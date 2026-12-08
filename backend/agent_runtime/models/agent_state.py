@@ -103,9 +103,19 @@ class AgentState:
             register_profiles=register_agent_tools,
         )
 
-    def update_progress(self, node: NodeName | None, *, message: str) -> None:
+    def update_progress(
+        self,
+        node: NodeName | None,
+        *,
+        status: AgentLifecycleStatus | None = None,
+        message: str | None = None,
+    ) -> None:
+        if status is None and message is None:
+            raise TypeError("update_progress requires status or message")
+        if status is not None:
+            self.execution.status = status
         self.progress.node = node
-        self.progress.message = message
+        self.progress.message = status.progress_message if message is None else message
         if self.execution.revision:
             self.save_state()
 
@@ -114,10 +124,9 @@ class AgentState:
             failed or self.result.answer_status == AnswerStatus.FAILED
             or self.result.execution_status == ExecutionStatus.FAILED
         )
-        self.execution.status = AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED
         self.update_progress(
             None,
-            message="Unable to complete your request" if failed else "Request complete",
+            status=AgentLifecycleStatus.FAILED if failed else AgentLifecycleStatus.COMPLETED,
         )
 
     @property

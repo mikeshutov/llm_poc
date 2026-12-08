@@ -3,6 +3,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from agent_runtime.models.agent_question import AgentQuestionStatus
 
 from api.domains.conversations.schemas import Conversation, Message
 
@@ -36,6 +37,7 @@ class TurnCreate(BaseModel):
     query: str = Field(min_length=1)
     asset_ids: list[UUID] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    allow_questions: bool = False
 
 
 class TurnUsageSummary(BaseModel):
@@ -65,6 +67,14 @@ class Turn(BaseModel):
     completed_at: str | None = None
 
 
+class Question(BaseModel):
+    question_id: UUID
+    turn_id: UUID
+    question: str
+    choices: list[str] | None = None
+    status: AgentQuestionStatus
+
+
 class TurnEvent(BaseModel):
     turn_id: UUID
     sequence: int
@@ -73,6 +83,7 @@ class TurnEvent(BaseModel):
     message: str
     created_at: str | None = None
     turn: Turn | None = None
+    questions: list[Question] = Field(default_factory=list)
 
 
 class ReplayState(BaseModel):
@@ -87,13 +98,6 @@ class Source(BaseModel):
     url: str | None = None
     excerpt: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class Question(BaseModel):
-    question_id: UUID
-    turn_id: UUID
-    question: str
-    status: Literal["pending", "answered", "cancelled"]
 
 
 class QuestionAnswer(BaseModel):

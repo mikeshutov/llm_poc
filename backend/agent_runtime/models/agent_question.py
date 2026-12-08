@@ -10,10 +10,35 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 class AgentQuestionStatus(StrEnum):
     PENDING = "pending"
     ANSWERED = "answered"
+    PROCESSED = "processed"
     CANCELLED = "cancelled"
 
 
 QuestionText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+QUESTION_TOOL_NAME = "ask_questions"
+
+
+class AgentQuestionRequest(BaseModel):
+    question: QuestionText
+    choices: list[QuestionText] | None = Field(default=None, min_length=1)
+
+
+class AgentQuestionAnswer(BaseModel):
+    question_id: UUID
+    question: QuestionText
+    answer: QuestionText
+
+
+class AgentQuestionUpdate(BaseModel):
+    question_id: UUID
+    status: AgentQuestionStatus | None = None
+    answer: QuestionText | None = None
+    answer_message_id: UUID | None = None
+    answered_at: datetime | None = None
+
+
+class AgentQuestionToolResult(BaseModel):
+    questions: list["AgentQuestion"]
 
 
 class AgentQuestion(BaseModel):
@@ -21,7 +46,6 @@ class AgentQuestion(BaseModel):
 
     id: UUID = Field(default_factory=uuid4)
     agent_state_id: UUID
-    request_id: UUID = Field(default_factory=uuid4)
     question: QuestionText
     choices: list[QuestionText] | None = Field(default=None, min_length=1)
     status: AgentQuestionStatus = AgentQuestionStatus.PENDING
@@ -32,9 +56,12 @@ class AgentQuestion(BaseModel):
 
     @model_validator(mode="after")
     def validate_answer_state(self) -> "AgentQuestion":
-        if self.status == AgentQuestionStatus.ANSWERED:
+        if self.status in {AgentQuestionStatus.ANSWERED, AgentQuestionStatus.PROCESSED}:
             if self.answer is None or self.answered_at is None:
                 raise ValueError("Answered questions require an answer and answered_at.")
         elif any(value is not None for value in (self.answer, self.answer_message_id, self.answered_at)):
             raise ValueError("Only answered questions may contain an answer.")
         return self
+
+
+AgentQuestionToolResult.model_rebuild()
