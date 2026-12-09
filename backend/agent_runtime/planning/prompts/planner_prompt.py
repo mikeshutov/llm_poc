@@ -29,7 +29,6 @@ BATCH_INDEPENDENT_TOOLS_RULE = (
     "Only sequence calls when a later call needs the result of an earlier call."
 )
 
-
 def _is_profile_management_agent(state: AgentState) -> bool:
     return state.agent_profile.name == AgentName.PROFILE_MANAGEMENT
 
@@ -80,10 +79,10 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
         compiled_tools = "\n\n".join(_format_minimal_tool_schema(tool) for tool in eligible_tools)
     else:
         compiled_tools = "\n\n".join(
-            f"- {tool.name}: {tool.description}".strip() for tool in eligible_tools
+            f"- {tool.name}: {tool.description}".strip()
+            for tool in eligible_tools
         )
     return CompiledPlannerContext(tools=eligible_tools, compiled_tools=compiled_tools, rules=rules)
-
 
 def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]]:
     context = _compile_tools_rules_from_state(state)
