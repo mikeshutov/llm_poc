@@ -8,14 +8,12 @@ if TYPE_CHECKING:
 
 class ToolManager:
     def get_static_tools(self, state: "AgentState") -> list[object]:
-        """Return profile tools that do not depend on capability discovery."""
         return list(state.agent_profile.static_tools)
 
     def get_profile_tools(
         self,
         state: "AgentState",
     ) -> list[object]:
-        """Return every tool allowed by the profile before request discovery filters."""
         allowed_categories = state.agent_profile.tool_categories
         tools_by_name = {
             tool.name: tool
@@ -29,11 +27,9 @@ class ToolManager:
         self,
         state: "AgentState",
     ) -> set[str]:
-        """Return profile tool names before request discovery filters."""
         return {tool.name for tool in self.get_profile_tools(state)}
 
     def get_eligible_agent_tools(self, state: "AgentState") -> list[object]:
-        """Return delegation tools allowed for this state after discovery filters."""
         from capabilities.registry.global_registry import (
             AgentTool,
             GLOBAL_TOOL_REGISTRY,
@@ -65,7 +61,6 @@ class ToolManager:
         state: "AgentState",
         allowed_categories: dict[str, Any],
     ) -> list[object]:
-        """Return tools eligible for this state after profile and discovery filters."""
         requested_categories = set(state.inputs.tool_category_names)
         requested_tools = set(state.inputs.tool_names)
 
