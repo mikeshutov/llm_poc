@@ -36,6 +36,34 @@ class ToolManager:
         """Return profile tool names before request discovery filters."""
         return {tool.name for tool in self.get_profile_tools(state)}
 
+    def get_eligible_agent_tools(self, state: "AgentState") -> list[object]:
+        """Return delegation tools allowed for this state after discovery filters."""
+        from capabilities.registry.global_registry import (
+            AgentTool,
+            GLOBAL_TOOL_REGISTRY,
+            register_default_tools,
+        )
+
+        if not state.agent_profile.can_delegate_agents:
+            return []
+        register_default_tools()
+        capabilities = state.inputs.discovered_capabilities
+        discovered = None if capabilities is None else {agent.agent for agent in capabilities.agents}
+        defaults = state.agent_profile.default_available_agent_names
+        tools: list[object] = []
+        for tool in GLOBAL_TOOL_REGISTRY.list_tools(
+            user_id=state.execution_context.user_profile.user_id,
+        ):
+            if not isinstance(tool, AgentTool):
+                continue
+            name = tool.name
+            if name == state.agent_profile.name or not tool.agent_profile.delegatable:
+                continue
+            if discovered is not None and name not in discovered and name not in defaults:
+                continue
+            tools.append(tool)
+        return tools
+
     def get_eligible_tools(
         self,
         state: "AgentState",

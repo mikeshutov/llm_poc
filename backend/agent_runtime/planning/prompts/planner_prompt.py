@@ -11,7 +11,6 @@ from retrieval.evidence_store import (
 from agent_runtime.planning.models.compiled_planner_context import CompiledPlannerContext
 from agent_runtime.planning.prompts.planner_rules import build_planner_rules
 from capabilities.discovery.models import AvailableTool
-from capabilities.registry.global_registry import available_agent_tools
 from agent_runtime.tool_manager import ToolManager
 
 
@@ -129,7 +128,7 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
                 f"- {', '.join(discovered_attribute_types)}"
             )
 
-    delegation_tools = available_agent_tools(state)
+    delegation_tools = ToolManager().get_eligible_agent_tools(state)
     delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
     prompt = AgentPrompt(
         instruction=state.agent_profile.planner_instruction_for(state.prompt_state),

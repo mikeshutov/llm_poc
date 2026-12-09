@@ -33,7 +33,6 @@ from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
     AgentTool,
     UnknownToolError,
-    available_agent_tools,
     call_tool,
     register_default_tools,
 )
@@ -178,7 +177,9 @@ def execute_agent_tool(
             and (getattr(facade, "metadata", None) or {}).get("agent_name") == agent_name
         )
     else:
-        authorized = agent_name in {tool.name for tool in available_agent_tools(agent_state)}
+        authorized = agent_name in {
+            tool.name for tool in ToolManager().get_eligible_agent_tools(agent_state)
+        }
     if not isinstance(delegated_tool, AgentTool) or not authorized:
         return ToolResult.error(f"Delegated agent '{agent_name}' is not available.", status="rejected")
 
@@ -312,7 +313,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
         tool.name
         for tool in ToolManager().get_eligible_tools(agent_state, agent_state.agent_profile.tool_categories)
     }
-    allowed.update(tool.name for tool in available_agent_tools(agent_state))
+    allowed.update(tool.name for tool in ToolManager().get_eligible_agent_tools(agent_state))
     prior_results = _tool_results_by_local_step_id(agent_state)
     pending: list[tuple[PlanStep, dict[str, Any], str]] = []
     batch_counts: dict[str, int] = {}

@@ -61,11 +61,14 @@ def _json_value(value: Any) -> Any:
 
 def serialize_state(state: AgentState) -> dict[str, Any]:
     # The registry imports AgentState through discovery, so resolve it at use time.
-    from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, AgentTool, available_agent_tools
+    from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, AgentTool
+    from agent_runtime.tool_manager import ToolManager
 
     data = {item.name: getattr(state, item.name) for item in fields(state) if item.name not in NON_JSON_STATE_FIELDS}
     data["reasoner_message_history"] = messages_to_dict(state.reasoner_message_history)
-    agent_tools = {tool.name: tool for tool in available_agent_tools(state)}
+    agent_tools = {
+        tool.name: tool for tool in ToolManager().get_eligible_agent_tools(state)
+    }
     for tool in state.agent_profile.tools_by_name.values():
         target = (getattr(tool, "metadata", None) or {}).get("agent_name")
         if target:
