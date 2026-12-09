@@ -1,5 +1,3 @@
-"""Resolve the tools an agent may expose and execute for the current state."""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
