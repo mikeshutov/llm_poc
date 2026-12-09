@@ -394,7 +394,7 @@ def _question_for_user(question_id: UUID, user_id: str):
     question = question_repository.get_question(question_id)
     if question is None:
         raise not_found("Question")
-    roundtrip_id = AgentStateRepository().get_roundtrip_id(question.agent_state_id)
+    roundtrip_id = AgentStateRepository().get_roundtrip_by_state_id(question.agent_state_id)
     if roundtrip_id is None:
         raise not_found("Question")
     roundtrip = get_conversation_repo().get_roundtrip_for_user(roundtrip_id, user_id)

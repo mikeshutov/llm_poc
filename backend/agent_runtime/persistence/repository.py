@@ -154,8 +154,7 @@ class AgentStateRepository:
         except Exception as exc:
             raise AgentStatePersistenceError("Could not look up main execution") from exc
 
-    def get_roundtrip_id(self, state_id: UUID) -> UUID | None:
-        """Return the roundtrip owned by an agent state."""
+    def get_roundtrip_by_state_id(self, state_id: UUID) -> UUID | None:
         try:
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 cursor.execute("SELECT roundtrip_id FROM agent_state WHERE id = %s", (state_id,))
