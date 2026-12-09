@@ -81,20 +81,19 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
         if not state.inputs.tool_category_names or name in set(state.inputs.tool_category_names)
     }
     rules = {name: category.rules for name, category in categories.items() if category.rules}
-    deduped_tools = {tool.name: tool for tool in eligible_tools}
 
-    active_tool_names = set(deduped_tools)
+    active_tool_names = {tool.name for tool in eligible_tools}
     for category_name in tuple(rules):
         category = allowed_categories.get(category_name)
         if category is None or not any(tool.name in active_tool_names for tool in category.tools):
             rules.pop(category_name, None)
 
-    for tool in deduped_tools.values():
+    for tool in eligible_tools:
         tool_rules = tuple(getattr(tool, "rules", ()) or ())
         if tool_rules:
             rules[getattr(tool, "name")] = list(tool_rules)
 
-    compiled_tool_list = list(deduped_tools.values())
+    compiled_tool_list = eligible_tools
     if _is_profile_management_agent(state):
         compiled_tools = "\n\n".join(_format_minimal_tool_schema(tool) for tool in compiled_tool_list)
     else:
@@ -102,7 +101,7 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
             f"- {tool.name}: {tool.description}".strip()
             for tool in compiled_tool_list
         )
-    return CompiledPlannerContext(tools=list(deduped_tools.values()), compiled_tools=compiled_tools, rules=rules)
+    return CompiledPlannerContext(tools=compiled_tool_list, compiled_tools=compiled_tools, rules=rules)
 def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]]:
     context = _compile_tools_rules_from_state(state)
     tool_results = [tool_result_for_prompt(result) for result in state.gather_tool_results()]
