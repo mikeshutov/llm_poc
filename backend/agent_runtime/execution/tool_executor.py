@@ -309,10 +309,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
     )
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
-    allowed = {
-        tool.name for tool in ToolManager().get_eligible_tools(agent_state)
-    }
-    allowed.update(tool.name for tool in ToolManager().get_eligible_agent_tools(agent_state))
+    allowed = ToolManager().get_eligible_tool_names(agent_state)
     prior_results = _tool_results_by_local_step_id(agent_state)
     pending: list[tuple[PlanStep, dict[str, Any], str]] = []
     batch_counts: dict[str, int] = {}

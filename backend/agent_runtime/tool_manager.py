@@ -56,6 +56,15 @@ class ToolManager:
             tools.append(tool)
         return tools
 
+    def get_eligible_tool_names(self, state: "AgentState") -> set[str]:
+        return {
+            tool.name
+            for tool in (
+                *self.get_eligible_tools(state),
+                *self.get_eligible_agent_tools(state),
+            )
+        }
+
     def get_eligible_tools(
         self,
         state: "AgentState",
