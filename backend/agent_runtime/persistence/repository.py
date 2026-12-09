@@ -154,6 +154,16 @@ class AgentStateRepository:
         except Exception as exc:
             raise AgentStatePersistenceError("Could not look up main execution") from exc
 
+    def get_roundtrip_id(self, state_id: UUID) -> UUID | None:
+        """Return the roundtrip owned by an agent state."""
+        try:
+            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute("SELECT roundtrip_id FROM agent_state WHERE id = %s", (state_id,))
+                row = cursor.fetchone()
+                return row["roundtrip_id"] if row else None
+        except Exception as exc:
+            raise AgentStatePersistenceError("Could not look up state roundtrip") from exc
+
     def get_main_state_progress(self, roundtrip_id: UUID) -> dict[str, Any] | None:
         """Return the public lifecycle fields for a roundtrip's root execution."""
         try:

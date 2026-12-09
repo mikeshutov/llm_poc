@@ -16,6 +16,7 @@ from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
+from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
 from agent_runtime.persistence.errors import AgentQuestionConflict
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.constants import NodeName
@@ -69,7 +70,10 @@ def _pending_questions(turn_id: UUID) -> list[Question]:
             choices=item.choices,
             status=item.status.value,
         )
-        for item in AgentQuestionRepository().list_pending(state_id)
+        for item in AgentQuestionRepository().search_questions(
+            agent_state_id=state_id,
+            status=AgentQuestionStatus.PENDING,
+        )
     ]
 
 
@@ -386,14 +390,14 @@ def turn_questions(turn_id: UUID, user_id: Annotated[str, Depends(get_current_us
 
 def _question_for_user(question_id: UUID, user_id: str):
     question_repository = AgentQuestionRepository()
-    roundtrip_id = question_repository.get_owner_roundtrip_id(question_id)
+    question = question_repository.get_question(question_id)
+    if question is None:
+        raise not_found("Question")
+    roundtrip_id = AgentStateRepository().get_roundtrip_id(question.agent_state_id)
     if roundtrip_id is None:
         raise not_found("Question")
     roundtrip = get_conversation_repo().get_roundtrip_for_user(roundtrip_id, user_id)
     if roundtrip is None:
-        raise not_found("Question")
-    question = question_repository.get(question_id)
-    if question is None:
         raise not_found("Question")
     return question_repository, question, roundtrip_id
 
@@ -416,11 +420,30 @@ def answer_question(
 ) -> Question:
     question_repository, _, turn_id = _question_for_user(question_id, user_id)
     try:
-        answered = question_repository.answer(question_id, request.answer)
+        question = question_repository.get_question(question_id)
+        if question is None or question.status != AgentQuestionStatus.PENDING:
+            raise AgentQuestionConflict("Question is not pending")
+        updated = question_repository.update_questions([
+            AgentQuestionUpdate(
+                question_id=question_id,
+                status=AgentQuestionStatus.ANSWERED,
+                answer=request.answer,
+            ),
+        ])
+        if not updated:
+            raise AgentQuestionConflict("Question is not pending")
+        answered = updated[0]
     except AgentQuestionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     state_id = AgentStateRepository().get_main_state_id(turn_id)
-    pending_questions = question_repository.list_pending(state_id) if state_id is not None else []
+    pending_questions = (
+        question_repository.search_questions(
+            agent_state_id=state_id,
+            status=AgentQuestionStatus.PENDING,
+        )
+        if state_id is not None
+        else []
+    )
     if not pending_questions:
         roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
         if roundtrip is not None:
@@ -431,6 +454,7 @@ def answer_question(
             )
             user_message = next((message for message in messages if message.role == ROLE_USER), None)
             if user_message is not None:
+                execution = AgentStateRepository().load_main_state(turn_id)
                 background_tasks.add_task(
                     _start_temporal_turn,
                     AgentRequestInput(
@@ -438,7 +462,7 @@ def answer_question(
                         user_id=user_id,
                         query=user_message.content,
                         roundtrip_id=str(turn_id),
-                        allow_questions=True,
+                        allow_questions=bool(execution and execution.execution_context.allow_questions),
                     ),
                 )
     return _question_response(answered, turn_id)
