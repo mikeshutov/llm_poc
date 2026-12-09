@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import re
+from copy import deepcopy
 from pathlib import PurePosixPath
 from urllib.parse import unquote
 from uuid import UUID
 
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName, AgentProfile
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.main_state import MainState
@@ -22,6 +24,7 @@ from capabilities.discovery.discover_capabilities_tool import (
     CAPABILITY_DISCOVERY_TOOL,
 )
 from capabilities.registry.tools import CHECKPOINT_TOOLS
+from capabilities.adapters.questions import ASK_QUESTIONS_TOOL
 from capabilities.registry.constants import TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from retrieval.evidence_store import (
@@ -79,7 +82,13 @@ TOP_LEVEL_PROFILE = AgentProfile(
     version=2,
     description="Top-level request reasoner, coordinator, and executor.",
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
-    static_tools=[CAPABILITY_DISCOVERY_TOOL, USER_MANAGEMENT_TOOL, calculate, *CHECKPOINT_TOOLS],
+    static_tools=[
+        CAPABILITY_DISCOVERY_TOOL,
+        USER_MANAGEMENT_TOOL,
+        calculate,
+        ASK_QUESTIONS_TOOL,
+        *CHECKPOINT_TOOLS,
+    ],
     include_user_profile=True,
     planner_instruction="Use the available tools to complete the user's request.",
 )
@@ -88,8 +97,14 @@ TOP_LEVEL_STRATEGY = MainReasonerStrategy()
 
 def initialize_request_agent_state(main_state: MainState) -> AgentState:
     if main_state.main_agent_state is None:
+        profile = deepcopy(TOP_LEVEL_PROFILE)
+        if not main_state.execution_context.allow_questions:
+            profile.static_tools = [
+                tool for tool in profile.static_tools if tool.name != ASK_QUESTIONS_TOOL.name
+            ]
+        profile.__post_init__()
         main_state.main_agent_state = AgentState.new(
-            agent_profile=TOP_LEVEL_PROFILE,
+            agent_profile=profile,
             inputs=AgentInputs.new(task=main_state.task, request_task=main_state.task),
             execution_context=main_state.execution_context,
             llm=main_state.llm,
@@ -107,6 +122,8 @@ def run_main_request_strategy(main_state: MainState) -> MainState:
         )
     main_state.discovered_capabilities = execution_state.inputs.discovered_capabilities
     main_state.main_agent_state = execution_state
+    if execution_state.execution.status == AgentLifecycleStatus.WAITING_FOR_INPUT:
+        return main_state
     main_state.relevant_evidence_ids = list(execution_state.result.relevant_evidence_ids)
     main_state.plan = execution_state.node_states.planner.plan
     main_state.missing_information = []

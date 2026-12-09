@@ -3,21 +3,28 @@ from time import perf_counter
 from uuid import UUID
 
 from llm.clients.embeddings import embed_text
+from llm.chat_models import build_chat_model
 from llm.repository.repo_factory import get_conversation_model_config_repo
 from personalization.profile.models import GeoMetadata
 from personalization.profile.service import build_user_profile
 from agents.profile_management.profile import build_profile_management_profile
 from agent_runtime.models.agent_execution_context import AgentExecutionContext
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.main_state import MainState
+from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
+from agent_runtime.persistence.repository import AgentStateRepository
+from agent_runtime.persistence.question_repository import AgentQuestionRepository
 from conversation.context_builder import build_roundtrip_context
 from conversation.conversation import generate_conversation_title
 from conversation.models.roundtrips import ConversationRoundtrip
+from conversation.models.roundtrips import ConversationRoundtripStatus
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.summary_service import update_conversation_summary
 from agents.main.request import initialize_request_agent_state
 from llm.conversation_model_config import ConversationModelConfig
+from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register_default_tools, register_agent_tools
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +36,7 @@ def run_request_orchestrator_for_query(
     context_limit: int = 5,
     geometadata: GeoMetadata | None = None,
     roundtrip_id: str | None = None,
+    allow_questions: bool = False,
 ) -> tuple[OrchestratorResult, ConversationRoundtrip]:
     started_at = perf_counter()
     repo = get_conversation_repo()
@@ -66,33 +74,64 @@ def run_request_orchestrator_for_query(
             model=resolved_model_config.model,
         )
 
-    conversation_context = build_roundtrip_context(
-        conversation_id,
-        limit=context_limit,
-    )
-    user_profile = build_user_profile(
-        user_id=resolved_user_id,
-        geometadata=geometadata,
-    )
-    execution_context = AgentExecutionContext.new(
-        conversation_context=conversation_context,
-        user_profile=user_profile,
-        conversation_id=conversation_id,
-        roundtrip_id=roundtrip.id,
-        model_config=resolved_model_config,
-    )
-    main_state = MainState.new(
-        task=user_query,
-        execution_context=execution_context,
-        agent_profiles=[
-            build_profile_management_profile(user_profile),
-        ],
-    )
+    state_repository = AgentStateRepository()
+    existing_state = None
+    answered_questions = []
+    if roundtrip_id:
+        main_state_id = state_repository.get_main_state_id(roundtrip.id)
+        if main_state_id is not None:
+            register_default_tools()
+            existing_state = state_repository.load_main_state(
+                roundtrip.id,
+                state_type=AgentState,
+                resolve_tool=GLOBAL_TOOL_REGISTRY.get,
+                llm=build_chat_model(
+                    provider=resolved_model_config.provider,
+                    model_name=resolved_model_config.model,
+                ),
+                register_profiles=register_agent_tools,
+            )
 
-    execution_state = initialize_request_agent_state(main_state)
-    execution_state.execution.message_cursor = repo.get_triggering_message_index(roundtrip.id)
-    execution_state.save_state()
+    if existing_state is not None:
+        main_state = MainState(
+            task=existing_state.inputs.request_task or existing_state.inputs.task or user_query,
+            execution_context=existing_state.execution_context,
+            main_agent_state=existing_state,
+            llm=existing_state.llm,
+        )
+        answered_questions = AgentQuestionRepository().list_answered_unprocessed(existing_state.execution.id)
+        existing_state.inputs.question_answers = answered_questions
+    else:
+        conversation_context = build_roundtrip_context(
+            conversation_id,
+            limit=context_limit,
+        )
+        user_profile = build_user_profile(
+            user_id=resolved_user_id,
+            geometadata=geometadata,
+        )
+        execution_context = AgentExecutionContext.new(
+            conversation_context=conversation_context,
+            user_profile=user_profile,
+            conversation_id=conversation_id,
+            roundtrip_id=roundtrip.id,
+            model_config=resolved_model_config,
+            allow_questions=allow_questions,
+        )
+        main_state = MainState.new(
+            task=user_query,
+            execution_context=execution_context,
+            agent_profiles=[
+                build_profile_management_profile(user_profile),
+            ],
+        )
+
+        execution_state = initialize_request_agent_state(main_state)
+        execution_state.execution.message_cursor = repo.get_triggering_message_index(roundtrip.id)
+        execution_state.save_state()
     orchestrator_result = run_agent(main_state)
+    execution_progress = AgentStateRepository().get_main_state_progress(roundtrip.id) or {}
+    waiting_for_input = execution_progress.get("status") == AgentLifecycleStatus.WAITING_FOR_INPUT.value
 
     roundtrip_latency_ms = int((perf_counter() - started_at) * 1000)
     orchestrator_result = orchestrator_result.with_roundtrip_latency(roundtrip_latency_ms)
@@ -107,7 +146,10 @@ def run_request_orchestrator_for_query(
         roundtrip_summary=roundtrip_summary,
         roundtrip_summary_embedding=roundtrip_summary_embedding,
         metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
+        status=(ConversationRoundtripStatus.WAITING_FOR_INPUT if waiting_for_input else ConversationRoundtripStatus.COMPLETED),
     )
+    if existing_state is not None and answered_questions and main_state.main_agent_state.execution.status != AgentLifecycleStatus.FAILED:
+        AgentQuestionRepository().mark_processed([item.question_id for item in answered_questions])
     try:
         update_conversation_summary(
             conversation_id,
@@ -121,7 +163,7 @@ def run_request_orchestrator_for_query(
     except Exception:
         logger.exception("Failed to update conversation summary", extra={"conversation_id": conversation_id})
     # Temporary: restore first-prompt conversation titles during the migration.
-    conversation = repo.get_conversation(conversation_id)
+    conversation = repo.get_conversation(UUID(conversation_id))
     current_title = (conversation.title or "").strip().casefold() if conversation else ""
     if not current_title:
         fallback_title = " ".join(user_query.split()).strip()[:60] or "Untitled"

@@ -10,11 +10,13 @@ type ConversationComposerProps = {
   initialText?: string
   value?: string
   onChange?: (value: string) => void
-  onSubmit: (text: string, file?: File) => void
+  onSubmit: (text: string, file?: File, allowQuestions?: boolean) => void
   modelLabel?: string
   onOpenModelConfig?: () => void
   responseMode?: ResponseMode
   onResponseModeChange?: (mode: ResponseMode) => void
+  allowQuestions?: boolean
+  onAllowQuestionsChange?: (value: boolean) => void
 }
 
 export function ConversationComposer({
@@ -28,6 +30,8 @@ export function ConversationComposer({
   onOpenModelConfig,
   responseMode = RESPONSE_MODE.POLLING,
   onResponseModeChange,
+  allowQuestions = false,
+  onAllowQuestionsChange,
 }: ConversationComposerProps) {
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<File | undefined>()
@@ -48,7 +52,7 @@ export function ConversationComposer({
 
   const submit = () => {
     if (text.trim() && (!disabled || processing)) {
-      onSubmit(text.trim(), file)
+      onSubmit(text.trim(), file, allowQuestions)
       if (!processing) {
         setText("")
         setFile(undefined)
@@ -130,6 +134,17 @@ export function ConversationComposer({
           </Button>
         </div>
         <div className="flex items-center gap-1">
+          {onAllowQuestionsChange && (
+            <label className="inline-flex h-9 items-center gap-1.5 rounded-full border border-marble-border bg-marble-raised px-3 text-xs text-marble-text">
+              <input
+                type="checkbox"
+                checked={allowQuestions}
+                disabled={disabled}
+                onChange={(event) => onAllowQuestionsChange(event.target.checked)}
+              />
+              Allow questions
+            </label>
+          )}
           {onResponseModeChange && (
             <label className="sr-only" htmlFor="response-mode">
               Response mode

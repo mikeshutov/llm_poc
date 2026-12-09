@@ -12,7 +12,7 @@ import {
   type FeedbackValue,
 } from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
-import type { TurnEvent } from "../api/turns"
+import type { Question, TurnEvent } from "../api/turns"
 import type { components } from "../api/generated"
 import {
   appQueryKeys,
@@ -72,7 +72,15 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
   // the worker commits the authoritative roundtrip response. Give that
   // persistence boundary a short, bounded reconciliation window.
   let failedRefreshes = 0
-  while (current.status === TURN_STATUS.QUEUED || current.status === TURN_STATUS.RUNNING) {
+  while (
+    current.status === TURN_STATUS.QUEUED ||
+    current.status === TURN_STATUS.RUNNING ||
+    current.status === TURN_STATUS.WAITING_FOR_INPUT
+  ) {
+    if (current.status === TURN_STATUS.WAITING_FOR_INPUT) {
+      const questions = await turnApi.questions(turnId)
+      if (questions.length) break
+    }
     await new Promise((resolve) => setTimeout(resolve, 500))
     current = await queryClient.fetchQuery({
       queryKey: appQueryKeys.turn(turnId),
@@ -106,6 +114,8 @@ export function useAppState() {
   const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
   const [responseMode, setResponseMode] = useState<ResponseMode>(RESPONSE_MODE.POLLING)
   const [progressStatus, setProgressStatus] = useState<string | undefined>()
+  const [pendingQuestions, setPendingQuestions] = useState<Question[]>([])
+  const [allowQuestions, setAllowQuestions] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -184,6 +194,7 @@ export function useAppState() {
 
   const selectConversation = useCallback((conversationId: string) => {
     setActiveId(conversationId)
+    setPendingQuestions([])
     setSidebarOpen(false)
   }, [])
 
@@ -217,7 +228,10 @@ export function useAppState() {
     if (responseMode === RESPONSE_MODE.SSE) {
       try {
         const streamedTurn = await turnApi.streamEvents(turnId, {
-          onEvent: (event: TurnEvent) => setProgressStatus(event.message),
+          onEvent: (event: TurnEvent) => {
+            setProgressStatus(event.message)
+            setPendingQuestions(event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : [])
+          },
         })
         if (streamedTurn?.status === TURN_STATUS.COMPLETED) return streamedTurn
         if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
@@ -230,10 +244,11 @@ export function useAppState() {
     return waitForTurn(turnId, queryClient)
   }
 
-  const sendMessage = async (text: string, file?: File) => {
+  const sendMessage = async (text: string, file?: File, questionsAllowed = false) => {
     if (busy) return
     setBusy(true)
     setProgressStatus(undefined)
+    setPendingQuestions([])
     const conversationId = resolvedActiveId || (await createConversation()).id
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
@@ -252,6 +267,7 @@ export function useAppState() {
         query: text,
         asset_ids: asset ? [asset.asset_id] : [],
         metadata: {},
+        allow_questions: questionsAllowed,
       })
       setOptimisticMessages((current) => ({
         ...current,
@@ -288,6 +304,38 @@ export function useAppState() {
             },
           ],
         }))
+      }
+    } finally {
+      setBusy(false)
+      setProgressStatus(undefined)
+    }
+  }
+
+  const answerQuestion = async (questionId: string, answer: string) => {
+    const answered = await turnApi.answerQuestion(questionId, answer)
+    const remaining = pendingQuestions.filter((question) => question.question_id !== questionId)
+    setPendingQuestions(remaining)
+    if (remaining.length) return
+
+    setBusy(true)
+    setProgressStatus(undefined)
+    try {
+      const completedTurn = await waitForSelectedTurn(answered.turn_id)
+      if (completedTurn.status === TURN_STATUS.COMPLETED) {
+        const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
+        const assistant = toAssistantMessage(completedTurn, sources)
+        if (assistant) {
+          setOptimisticMessages((current) => ({
+            ...current,
+            [completedTurn.conversation_id]: [...(current[completedTurn.conversation_id] ?? []), assistant],
+          }))
+        }
+        await Promise.all([
+          queryClient.refetchQueries({
+            queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", completedTurn.conversation_id),
+          }),
+          queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
+        ])
       }
     } finally {
       setBusy(false)
@@ -432,5 +480,9 @@ export function useAppState() {
     responseMode,
     setResponseMode,
     progressStatus,
+    pendingQuestions,
+    answerQuestion,
+    allowQuestions,
+    setAllowQuestions,
   }
 }

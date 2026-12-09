@@ -934,11 +934,13 @@ export interface components {
             turn_id: string;
             /** Question */
             question: string;
+            /** Choices */
+            choices?: string[] | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled";
+            status: "pending" | "answered" | "processed" | "cancelled";
         };
         /** QuestionAnswer */
         QuestionAnswer: {
@@ -1032,6 +1034,8 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             };
+            /** Allow Questions */
+            allow_questions?: boolean;
         };
         /** TurnUsageSummary */
         TurnUsageSummary: {

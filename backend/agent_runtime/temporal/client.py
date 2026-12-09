@@ -68,6 +68,7 @@ def run_request_orchestrator_for_query_temporal(
     user_id: str | None = None,
     context_limit: int = 5,
     geometadata: dict | None = None,
+    allow_questions: bool = False,
 ) -> tuple[OrchestratorResult, ConversationRoundtrip]:
     reference = asyncio.run(execute_agent_request(AgentRequestInput(
         conversation_id=conversation_id,
@@ -75,6 +76,7 @@ def run_request_orchestrator_for_query_temporal(
         query=user_query,
         context_limit=context_limit,
         geometadata=geometadata,
+        allow_questions=allow_questions,
     )))
     roundtrip = get_conversation_repo().get_roundtrip(UUID(reference.roundtrip_id))
     if roundtrip is None:

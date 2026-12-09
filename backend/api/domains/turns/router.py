@@ -3,6 +3,7 @@ from http import HTTPStatus
 import asyncio
 from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
+from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from api.dependencies import get_current_user_id
 from api.schemas.common import Page, PaginationParams
@@ -14,6 +15,9 @@ from llm.usage import build_llm_usage_payload
 from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
 from agent_runtime.persistence.repository import AgentStateRepository
+from agent_runtime.persistence.question_repository import AgentQuestionRepository
+from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
+from agent_runtime.persistence.errors import AgentQuestionConflict
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.constants import NodeName
 from conversation.models.roundtrips import ConversationRoundtripStatus
@@ -28,6 +32,8 @@ SSE_POLL_INTERVAL_SECONDS = 0.5
 SSE_HEARTBEAT_INTERVAL_SECONDS = 15.0
 SSE_MAX_DURATION_SECONDS = 30 * 60
 
+# Temporary fallback phase mapping. Eventually, the runtime should emit
+# user-safe progress phrases from the agent as it reasons through the turn.
 _PUBLIC_PHASES = {
     NodeName.LOAD_AGENTS.value: TurnPhase.PREPARING,
     NodeName.ENRICH_STATE.value: TurnPhase.PREPARING,
@@ -52,10 +58,31 @@ def _execution_progress(turn_id: UUID) -> dict[str, object] | None:
         return None
 
 
+def _pending_questions(turn_id: UUID) -> list[Question]:
+    state_id = AgentStateRepository().get_main_state_id(turn_id)
+    if state_id is None:
+        return []
+    return [
+        Question(
+            question_id=item.id,
+            turn_id=turn_id,
+            question=item.question,
+            choices=item.choices,
+            status=item.status.value,
+        )
+        for item in AgentQuestionRepository().search_questions(
+            agent_state_id=state_id,
+            status=AgentQuestionStatus.PENDING,
+        )
+    ]
+
+
 def _turn_status(roundtrip) -> TurnStatus:
     # The roundtrip is the persisted conversational result. Once it is marked
     # completed, an older or more granular execution snapshot must not make
     # the client replace the authoritative answer with an error message.
+    if roundtrip.status == ConversationRoundtripStatus.WAITING_FOR_INPUT:
+        return TurnStatus.WAITING_FOR_INPUT
     if roundtrip.status == ConversationRoundtripStatus.COMPLETED:
         return TurnStatus.COMPLETED
     progress = _execution_progress(roundtrip.id)
@@ -75,6 +102,7 @@ def _public_state_event(
     status: TurnStatus,
     node: str | None = None,
     progress_message: str | None = None,
+    questions: list[Question] | None = None,
 ) -> TurnEvent:
     phase = _PUBLIC_PHASES.get(node or "", TurnPhase(status.value))
     message = progress_message or status.value.replace("_", " ").capitalize()
@@ -84,6 +112,7 @@ def _public_state_event(
         status=status,
         phase=phase,
         message=message,
+        questions=questions or [],
     )
 
 
@@ -165,6 +194,7 @@ def create_turn(
             query=request.query,
             geometadata=request.metadata.get("geometadata"),
             roundtrip_id=str(roundtrip.id),
+            allow_questions=request.allow_questions,
         ),
     )
     return _roundtrip_turn(roundtrip)
@@ -236,13 +266,15 @@ def turn_events(
             existing_logs = repo.list_node_logs("roundtrip", turn_id)
             current_sequence = max((log.sequence for log in existing_logs), default=-1)
             progress = _execution_progress(turn_id)
+            initial_status = _turn_status(current_turn)
             yield _sse_event(
                 _public_state_event(
                     turn_id,
                     sequence=current_sequence,
-                    status=_turn_status(current_turn),
+                    status=initial_status,
                     node=(progress or {}).get("progress_node"),
                     progress_message=(progress or {}).get("progress_message"),
+                    questions=_pending_questions(turn_id) if initial_status == TurnStatus.WAITING_FOR_INPUT else None,
                 ),
                 event_id=current_sequence,
             )
@@ -271,14 +303,24 @@ def turn_events(
                 yield _sse_event(_node_log_state_event(turn_id, log), event_id=event_cursor)
 
             status = _turn_status(current_turn)
-            if status in {TurnStatus.COMPLETED, TurnStatus.FAILED, TurnStatus.CANCELLED}:
+            pending_questions = _pending_questions(turn_id) if status == TurnStatus.WAITING_FOR_INPUT else []
+            if status in {
+                TurnStatus.PAUSED,
+                TurnStatus.COMPLETED,
+                TurnStatus.FAILED,
+                TurnStatus.CANCELLED,
+            } or (status == TurnStatus.WAITING_FOR_INPUT and pending_questions):
                 final_turn = _roundtrip_turn(current_turn)
                 final_event = _public_state_event(
                     turn_id,
                     sequence=event_cursor if event_cursor is not None else -1,
                     status=status,
                     progress_message=status.value.replace("_", " ").capitalize(),
-                ).model_copy(update={"turn": final_turn, "created_at": final_turn.completed_at or final_turn.created_at})
+                    questions=pending_questions,
+                ).model_copy(update={
+                    "turn": final_turn if status in {TurnStatus.COMPLETED, TurnStatus.FAILED, TurnStatus.CANCELLED} else None,
+                    "created_at": final_turn.completed_at or final_turn.created_at,
+                })
                 yield _sse_event(final_event, event_id=event_cursor)
                 return
 
@@ -343,15 +385,96 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
 def turn_questions(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> list[Question]:
     if get_conversation_repo().get_roundtrip_for_user(turn_id, user_id) is None:
         raise not_found("Turn")
-    return []
+    return _pending_questions(turn_id)
 
-@router.post("/questions/{question_id}/answer", response_model=Question, summary="Answer and resume a question")
-def answer_question(question_id: UUID, request: QuestionAnswer, user_id: Annotated[str, Depends(get_current_user_id)]) -> Question:
-    raise not_found("Question")
+
+def _question_for_user(question_id: UUID, user_id: str):
+    question_repository = AgentQuestionRepository()
+    question = question_repository.get_question(question_id)
+    if question is None:
+        raise not_found("Question")
+    roundtrip_id = AgentStateRepository().get_roundtrip_id(question.agent_state_id)
+    if roundtrip_id is None:
+        raise not_found("Question")
+    roundtrip = get_conversation_repo().get_roundtrip_for_user(roundtrip_id, user_id)
+    if roundtrip is None:
+        raise not_found("Question")
+    return question_repository, question, roundtrip_id
+
+
+def _question_response(question, turn_id: UUID) -> Question:
+    return Question(
+        question_id=question.id,
+        turn_id=turn_id,
+        question=question.question,
+        choices=question.choices,
+        status=question.status.value,
+    )
+
+@router.post("/questions/{question_id}/answer", response_model=Question, summary="Submit an answer to a question")
+def answer_question(
+    question_id: UUID,
+    request: QuestionAnswer,
+    background_tasks: BackgroundTasks,
+    user_id: Annotated[str, Depends(get_current_user_id)],
+) -> Question:
+    question_repository, _, turn_id = _question_for_user(question_id, user_id)
+    try:
+        question = question_repository.get_question(question_id)
+        if question is None or question.status != AgentQuestionStatus.PENDING:
+            raise AgentQuestionConflict("Question is not pending")
+        updated = question_repository.update_questions([
+            AgentQuestionUpdate(
+                question_id=question_id,
+                status=AgentQuestionStatus.ANSWERED,
+                answer=request.answer,
+            ),
+        ])
+        if not updated:
+            raise AgentQuestionConflict("Question is not pending")
+        answered = updated[0]
+    except AgentQuestionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    state_id = AgentStateRepository().get_main_state_id(turn_id)
+    pending_questions = (
+        question_repository.search_questions(
+            agent_state_id=state_id,
+            status=AgentQuestionStatus.PENDING,
+        )
+        if state_id is not None
+        else []
+    )
+    if not pending_questions:
+        roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
+        if roundtrip is not None:
+            messages = get_conversation_repo().list_messages(
+                turn_id,
+                include_internal=False,
+                exclude_subagents=True,
+            )
+            user_message = next((message for message in messages if message.role == ROLE_USER), None)
+            if user_message is not None:
+                execution = AgentStateRepository().load_main_state(turn_id)
+                background_tasks.add_task(
+                    _start_temporal_turn,
+                    AgentRequestInput(
+                        conversation_id=str(roundtrip.conversation_id),
+                        user_id=user_id,
+                        query=user_message.content,
+                        roundtrip_id=str(turn_id),
+                        allow_questions=bool(execution and execution.execution_context.allow_questions),
+                    ),
+                )
+    return _question_response(answered, turn_id)
 
 @router.post("/questions/{question_id}/cancel", response_model=Question, summary="Cancel a pending question")
 def cancel_question(question_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Question:
-    raise not_found("Question")
+    question_repository, _, turn_id = _question_for_user(question_id, user_id)
+    try:
+        cancelled = question_repository.cancel(question_id)
+    except AgentQuestionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _question_response(cancelled, turn_id)
 
 @router.get("/turns/{turn_id}/feedback", response_model=Feedback | None, summary="Get answer feedback")
 def get_feedback(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Feedback | None:

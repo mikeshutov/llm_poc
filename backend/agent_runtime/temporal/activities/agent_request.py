@@ -29,6 +29,8 @@ def run_agent_request(request: AgentRequestInput) -> AgentRequestReference:
     )
     if request.roundtrip_id is not None:
         request_options["roundtrip_id"] = request.roundtrip_id
+    if request.allow_questions:
+        request_options["allow_questions"] = True
     orchestrator_result, roundtrip = run_request_orchestrator_for_query(**request_options)
     execution_id = AgentStateRepository().get_main_state_id(UUID(str(roundtrip.id)))
     if execution_id is None:

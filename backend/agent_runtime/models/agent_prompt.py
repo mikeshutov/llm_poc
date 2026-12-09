@@ -17,6 +17,7 @@ from conversation.models.messages import ConversationMessageKind
 from retrieval.evidence import EvidenceView
 from capabilities.discovery.models import AvailableTool
 from agent_runtime.evidence_refs import project_evidence_refs
+from agent_runtime.models.agent_question import AgentQuestionAnswer
 
 MESSAGE_TYPES_BY_ROLE = {
     ROLE_USER: HumanMessage,
@@ -45,6 +46,7 @@ class PromptSectionKeys:
     TASK = "task"
     SCHEMA = "schema"
     EVIDENCE_IDS = "evidence_ids"
+    QUESTION_ANSWERS = "question_answers"
 
 
 BUILTIN_SECTION_KEYS = (
@@ -58,6 +60,7 @@ BUILTIN_SECTION_KEYS = (
     PromptSectionKeys.TASK,
     PromptSectionKeys.SCHEMA,
     PromptSectionKeys.EVIDENCE_IDS,
+    PromptSectionKeys.QUESTION_ANSWERS,
 )
 
 ROLE_RULES_SECTION_KEYS = (PromptSectionKeys.RULES,)
@@ -70,6 +73,7 @@ INPUT_SECTION_KEYS = (
     PromptSectionKeys.MISSING_INFORMATION,
     PromptSectionKeys.TASK,
     PromptSectionKeys.EVIDENCE_IDS,
+    PromptSectionKeys.QUESTION_ANSWERS,
 )
 OUTPUT_CONTRACT_SECTION_KEYS = (PromptSectionKeys.SCHEMA,)
 
@@ -107,6 +111,7 @@ class AgentPrompt:
     missing_information: list[str] = field(default_factory=list)
     evidence_ids: list[str] = field(default_factory=list)
     evidence_refs: dict[str, str] | None = None
+    question_answers: list[AgentQuestionAnswer] = field(default_factory=list)
     _enabled_sections: dict[str, dict[str, Any]] = field(default_factory=dict, init=False, repr=False)
 
     def include_section(
@@ -146,6 +151,8 @@ class AgentPrompt:
                 value = self.task
             elif key == PromptSectionKeys.EVIDENCE_IDS:
                 value = self.evidence_ids
+            elif key == PromptSectionKeys.QUESTION_ANSWERS:
+                value = self.question_answers
             elif key == PromptSectionKeys.SCHEMA:
                 value = self.schema.strip()
             if is_meaningful_prompt_value(value):

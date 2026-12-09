@@ -8,6 +8,7 @@ from common.data import repair_common_json_issues, strip_code_fences
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisResultBlock
@@ -113,6 +114,8 @@ def _route_after_reasoner(state: AgentState) -> str:
 
 
 def _route_after_execute(state: AgentState) -> str:
+    if state.execution.status == AgentLifecycleStatus.WAITING_FOR_INPUT:
+        return END
     if state.checkpoints.task_completed:
         return NodeName.SYNTHESIZE.value
     if state.node_states.planner.plan_count >= state.max_turns:

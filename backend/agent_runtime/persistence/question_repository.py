@@ -67,7 +67,7 @@ class AgentQuestionRepository:
                 cursor.execute(
                     f"""SELECT * FROM agent_question
                        {where_clause}
-                       ORDER BY q.created_at, q.id""",
+                       ORDER BY created_at, id""",
                     tuple(parameters),
                 )
                 return [AgentQuestion.model_validate(row) for row in cursor.fetchall()]

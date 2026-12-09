@@ -29,6 +29,7 @@ from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.tool_manager import ToolManager
+from agent_runtime.models.agent_question import QUESTION_TOOL_NAME
 from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
     AgentTool,
@@ -304,6 +305,12 @@ def run_executor(agent_state: AgentState) -> AgentState:
     plan = planner_state.plan
     if plan is None or not plan.steps:
         return agent_state
+    question_steps = [step for step in plan.steps if step.tool == QUESTION_TOOL_NAME]
+    if question_steps:
+        # Asking for user input is a durable execution boundary. Do not run
+        # or record any sibling tool calls from the same planning response.
+        plan = plan.model_copy(update={"steps": question_steps[:1]})
+        planner_state.plan = plan
     agent_state.result = agent_state.result.copy(
         answer_status=AnswerStatus.PENDING, execution_status=ExecutionStatus.PENDING,
     )
