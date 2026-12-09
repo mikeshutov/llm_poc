@@ -18,9 +18,9 @@ class ToolManager:
     def get_profile_tools(
         self,
         state: "AgentState",
-        allowed_categories: dict[str, Any],
     ) -> list[object]:
         """Return every tool allowed by the profile before request discovery filters."""
+        allowed_categories = state.agent_profile.tool_categories
         tools_by_name = {
             tool.name: tool
             for category in allowed_categories.values()
@@ -32,10 +32,9 @@ class ToolManager:
     def get_profile_tool_names(
         self,
         state: "AgentState",
-        allowed_categories: dict[str, Any],
     ) -> set[str]:
         """Return profile tool names before request discovery filters."""
-        return {tool.name for tool in self.get_profile_tools(state, allowed_categories)}
+        return {tool.name for tool in self.get_profile_tools(state)}
 
     def get_eligible_tools(
         self,
@@ -57,7 +56,7 @@ class ToolManager:
         else:
             tools_by_name = {
                 tool.name: tool
-                for tool in self.get_profile_tools(state, allowed_categories)
+                for tool in self.get_profile_tools(state)
             }
 
         if requested_tools:

@@ -211,9 +211,7 @@ def execute_agent_tool(
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
                 delegated_run.inputs.discovered_capabilities = capability_discovery(
                     delegated_run, include_agents=False, query=delegated_run.inputs.task,
-                    allowed_tool_names=ToolManager().get_profile_tool_names(
-                        delegated_run, delegated_run.agent_profile.tool_categories,
-                    ),
+                    allowed_tool_names=ToolManager().get_profile_tool_names(delegated_run),
                 )
             completed = agent_registry.get(profile)(delegated_run)
         except AgentStatePersistenceError:
