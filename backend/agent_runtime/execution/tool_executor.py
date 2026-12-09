@@ -28,6 +28,7 @@ from agent_runtime.context import bind_agent_context
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
+from agent_runtime.tool_manager import ToolManager
 from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
     AgentTool,
@@ -307,7 +308,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
     )
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
-    allowed = set(agent_state.agent_profile.tool_names)
+    allowed = {tool.name for tool in ToolManager().get_eligible_tools(agent_state)}
     allowed.update(tool.name for tool in available_agent_tools(agent_state))
     prior_results = _tool_results_by_local_step_id(agent_state)
     pending: list[tuple[PlanStep, dict[str, Any], str]] = []

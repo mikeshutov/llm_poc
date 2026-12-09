@@ -10,9 +10,9 @@ from retrieval.evidence_store import (
 )
 from agent_runtime.planning.models.compiled_planner_context import CompiledPlannerContext
 from agent_runtime.planning.prompts.planner_rules import build_planner_rules
-from capabilities.registry.tools import TOOLS_BY_NAME
 from capabilities.discovery.models import AvailableTool
 from capabilities.registry.global_registry import available_agent_tools
+from agent_runtime.tool_manager import ToolManager
 
 
 EMPTY_EXECUTION_REPLAN_RULE = (
@@ -73,40 +73,15 @@ def _format_minimal_tool_schema(tool) -> str:
 
 
 def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext:
+    tool_manager = ToolManager()
     allowed_categories = state.agent_profile.tool_categories
-    agent_tool_categories = set(state.inputs.tool_category_names)
-    requested_tool_names = set(state.inputs.tool_names)
+    eligible_tools = tool_manager.get_eligible_tools(state)
     categories = {
         name: category for name, category in allowed_categories.items()
-        if not agent_tool_categories or name in agent_tool_categories
+        if not state.inputs.tool_category_names or name in set(state.inputs.tool_category_names)
     }
     rules = {name: category.rules for name, category in categories.items() if category.rules}
-
-    if agent_tool_categories:
-        deduped_tools = {
-            tool.name: tool for category in categories.values() for tool in category.tools
-        }
-        deduped_tools.update({tool.name: tool for tool in state.agent_profile.static_tools})
-    else:
-        deduped_tools = dict(state.agent_profile.tools_by_name)
-
-    if requested_tool_names:
-        deduped_tools = {
-            name: tool
-            for name, tool in deduped_tools.items()
-            if name in requested_tool_names
-        }
-
-    if state.inputs.discovered_capabilities is not None:
-        discovered_tool_names = {
-            tool.name for tool in state.inputs.discovered_capabilities.tools
-        }
-        discovered_tool_names.update(tool.name for tool in state.agent_profile.static_tools)
-        deduped_tools = {
-            name: tool
-            for name, tool in deduped_tools.items()
-            if name in discovered_tool_names
-        }
+    deduped_tools = {tool.name: tool for tool in eligible_tools}
 
     active_tool_names = set(deduped_tools)
     for category_name in tuple(rules):
@@ -115,10 +90,7 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
             rules.pop(category_name, None)
 
     for tool in deduped_tools.values():
-        registered_tool = TOOLS_BY_NAME.get(getattr(tool, "name", ""))
-        tool_rules = tuple(
-            getattr(tool, "rules", ()) or getattr(registered_tool, "rules", ()) or ()
-        )
+        tool_rules = tuple(getattr(tool, "rules", ()) or ())
         if tool_rules:
             rules[getattr(tool, "name")] = list(tool_rules)
 
