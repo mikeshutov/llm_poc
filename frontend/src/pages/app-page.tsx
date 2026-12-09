@@ -1,7 +1,14 @@
 import { Header } from "./layout/header"
 import { Sidebar } from "./layout/sidebar"
 import { ConversationPage } from "./conversation-page"
-import { AgentsDialog, JobsDialog, ModelConfigDialog, NewUserDialog, ProfileDetailsDialog } from "../components/dialogs"
+import {
+  AgentsDialog,
+  FilesDialog,
+  JobsDialog,
+  ModelConfigDialog,
+  NewUserDialog,
+  ProfileDetailsDialog,
+} from "../components/dialogs"
 import { initialJobs, useAppState } from "./use-app-state"
 import { formatProviderName } from "../lib/model"
 import { APP_DIALOG } from "../constants/domain-values"
@@ -45,6 +52,7 @@ export function AppPage() {
           onOpenProfile={() => state.setDialog(APP_DIALOG.PROFILE)}
           onOpenAgents={() => state.setDialog(APP_DIALOG.AGENTS)}
           onOpenJobs={() => state.setDialog(APP_DIALOG.JOBS)}
+          onOpenFiles={() => state.setDialog(APP_DIALOG.FILES)}
         />
         <ConversationPage
           conversation={state.activeConversation}
@@ -95,6 +103,13 @@ export function AppPage() {
         onClose={() => state.setDialog(null)}
       />
       <JobsDialog open={state.dialog === APP_DIALOG.JOBS} jobs={initialJobs} onClose={() => state.setDialog(null)} />
+      <FilesDialog
+        open={state.dialog === APP_DIALOG.FILES}
+        files={state.files}
+        onUpload={state.uploadUserFile}
+        onDelete={state.deleteUserFile}
+        onClose={() => state.setDialog(null)}
+      />
       <ModelConfigDialog
         open={state.dialog === APP_DIALOG.MODEL && state.modelConversationId !== null}
         config={state.modelDialogConfig}

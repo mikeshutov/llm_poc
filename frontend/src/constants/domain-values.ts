@@ -6,6 +6,7 @@ export const APP_DIALOG = {
   JOBS: "jobs",
   MODEL: "model",
   NEW_USER: "new-user",
+  FILES: "files",
 } as const
 
 export const TURN_STATUS = {

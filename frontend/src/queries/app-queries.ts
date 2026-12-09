@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { agentApi, conversationApi, identityApi, turnApi } from "../api"
+import { agentApi, conversationApi, fileApi, identityApi, turnApi } from "../api"
 import { TURN_STATUS } from "../constants/domain-values"
 
 export const appQueryKeys = {
   profile: (userId: string) => ["profile", userId] as const,
   agents: ["agents"] as const,
+  files: (userId: string) => ["files", userId] as const,
   conversations: (userId: string) => ["conversations", userId] as const,
   conversationMessages: (userId: string, conversationId: string) =>
     ["conversation-messages", userId, conversationId] as const,
@@ -24,6 +25,15 @@ export function useProfileQuery(userId: string | null) {
 
 export function useAgentsQuery(enabled = true) {
   return useQuery({ queryKey: appQueryKeys.agents, queryFn: agentApi.list, enabled, staleTime: 5 * 60_000 })
+}
+
+export function useFilesQuery(userId: string | null) {
+  return useQuery({
+    queryKey: appQueryKeys.files(userId ?? ""),
+    queryFn: fileApi.list,
+    enabled: Boolean(userId),
+    staleTime: 30_000,
+  })
 }
 
 export function useConversationsQuery(userId: string | null) {

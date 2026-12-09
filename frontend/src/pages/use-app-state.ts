@@ -20,6 +20,7 @@ import {
   useConversationMessagesQuery,
   useConversationModelQuery,
   useConversationsQuery,
+  useFilesQuery,
   useProfileQuery,
 } from "../queries/app-queries"
 import { toAgent, toAssistantMessage, toConversation, toMessage, toRoundtripMessages, toUser } from "../lib/api-mappers"
@@ -146,6 +147,7 @@ export function useAppState() {
 
   const profileQuery = useProfileQuery(sessionUserId)
   const agentsQuery = useAgentsQuery(Boolean(sessionUserId))
+  const filesQuery = useFilesQuery(sessionUserId)
   const conversationsQuery = useConversationsQuery(sessionUserId)
   const conversations = useMemo(() => flattenConversations(conversationsQuery.data), [conversationsQuery.data])
   const resolvedActiveId = activeId || conversations[0]?.id || ""
@@ -440,6 +442,16 @@ export function useAppState() {
     await queryClient.invalidateQueries({ queryKey: ["conversation-model"] })
   }
 
+  const uploadUserFile = async (file: File) => {
+    await fileApi.upload(file)
+    await queryClient.invalidateQueries({ queryKey: appQueryKeys.files(sessionUserId ?? "") })
+  }
+
+  const deleteUserFile = async (assetId: string) => {
+    await fileApi.remove(assetId)
+    await queryClient.invalidateQueries({ queryKey: appQueryKeys.files(sessionUserId ?? "") })
+  }
+
   return {
     conversations,
     conversationCount: profile?.conversationCount ?? 0,
@@ -450,6 +462,7 @@ export function useAppState() {
     users: visibleUsers,
     selectedUserId,
     agents: agentsQuery.data?.map(toAgent) ?? [],
+    files: filesQuery.data?.items ?? [],
     sidebarOpen,
     busy,
     loadingPrevious: messageQuery.isFetchingNextPage,
@@ -477,6 +490,8 @@ export function useAppState() {
     updateFeedback,
     saveConversationModel,
     saveUserModel,
+    uploadUserFile,
+    deleteUserFile,
     responseMode,
     setResponseMode,
     progressStatus,

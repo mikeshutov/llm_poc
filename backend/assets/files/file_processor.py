@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from hashlib import sha256
 
 import io
 
@@ -12,6 +13,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from common.config import CHUNK_ENCODING, IMAGE_MIME_PREFIX, UTF8_ENCODING
 from assets.repository.asset_chunk_repository import AssetChunkRepository
 from assets.repository.asset_repository import AssetRepository
+from assets.models import AssetOrigin
 from assets.files.storage import scoped_file_path
 from assets.files.file_types import FileType, IMAGE_FILE_TYPES, TEXT_FILE_TYPES
 from llm.clients.llm_client import LlmClient
@@ -72,6 +74,9 @@ def process_uploaded_file(
         storage_path=file_path,
         mime_type=file.type,
         user_id=user_id,
+        origin=AssetOrigin.UPLOADED,
+        size_bytes=len(file.raw_bytes),
+        checksum=sha256(file.raw_bytes).hexdigest(),
     )
     AssetChunkRepository().replace_content(saved_file.id, "file", chunks)
 
