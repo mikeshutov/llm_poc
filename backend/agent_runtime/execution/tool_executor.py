@@ -28,11 +28,11 @@ from agent_runtime.context import bind_agent_context
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
+from agent_runtime.tool_manager import ToolManager
 from capabilities.registry.global_registry import (
     GLOBAL_TOOL_REGISTRY,
     AgentTool,
     UnknownToolError,
-    available_agent_tools,
     call_tool,
     register_default_tools,
 )
@@ -177,7 +177,9 @@ def execute_agent_tool(
             and (getattr(facade, "metadata", None) or {}).get("agent_name") == agent_name
         )
     else:
-        authorized = agent_name in {tool.name for tool in available_agent_tools(agent_state)}
+        authorized = agent_name in {
+            tool.name for tool in ToolManager().get_eligible_agent_tools(agent_state)
+        }
     if not isinstance(delegated_tool, AgentTool) or not authorized:
         return ToolResult.error(f"Delegated agent '{agent_name}' is not available.", status="rejected")
 
@@ -210,7 +212,7 @@ def execute_agent_tool(
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
                 delegated_run.inputs.discovered_capabilities = capability_discovery(
                     delegated_run, include_agents=False, query=delegated_run.inputs.task,
-                    allowed_tool_names=delegated_run.agent_profile.tool_names,
+                    allowed_tool_names=ToolManager().get_profile_tool_names(delegated_run),
                 )
             completed = agent_registry.get(profile)(delegated_run)
         except AgentStatePersistenceError:
@@ -307,8 +309,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
     )
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
-    allowed = set(agent_state.agent_profile.tool_names)
-    allowed.update(tool.name for tool in available_agent_tools(agent_state))
+    allowed = ToolManager().get_eligible_tool_names(agent_state)
     prior_results = _tool_results_by_local_step_id(agent_state)
     pending: list[tuple[PlanStep, dict[str, Any], str]] = []
     batch_counts: dict[str, int] = {}

@@ -31,7 +31,7 @@ from agent_runtime.planning.prompts.planner_rules import build_planner_rules
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
 from capabilities.discovery.models import AvailableTool
-from capabilities.registry.global_registry import available_agent_tools
+from agent_runtime.tool_manager import ToolManager
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,7 @@ def build_decision_prompt(
             tool_results,
             build_evidence_bundle_from_tool_results(tool_results).evidence_views_by_tool_call_id,
         )
-    delegation_tools = available_agent_tools(state)
+    delegation_tools = ToolManager().get_eligible_agent_tools(state)
     available_capabilities = [
         *(AvailableTool.from_tool(tool) for tool in context.tools),
         *(AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools),

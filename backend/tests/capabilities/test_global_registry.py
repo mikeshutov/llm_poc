@@ -9,6 +9,7 @@ import pytest
 
 
 from agent_runtime.context import bind_agent_context
+from agent_runtime.tool_manager import ToolManager
 from capabilities.registry import global_registry
 from common.http import HttpClientError
 from requests.exceptions import Timeout
@@ -93,7 +94,9 @@ def test_agent_availability_initializes_a_fresh_registry(
     monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
 
-    tools = global_registry.available_agent_tools(parent)
+    from agent_runtime.tool_manager import ToolManager
+
+    tools = ToolManager().get_eligible_agent_tools(parent)
 
     assert "document_writing" in {tool.name for tool in tools}
     assert {tool.name for tool in tools} == {
@@ -118,7 +121,7 @@ def test_registration_and_discovery_do_not_create_executions(
     assert isinstance(registered, global_registry.AgentTool)
     assert registered.agent_profile is profile
     assert "agent_profile" not in registered.model_dump()
-    assert registered in global_registry.available_agent_tools(parent)
+    assert registered in ToolManager().get_eligible_agent_tools(parent)
     assert main.main_agent_state is None
     assert parent.substates == {}
 
@@ -130,7 +133,9 @@ def test_agent_availability_uses_only_the_current_users_registered_tools(
     global_registry.register_agent_tools([user_agent_profile_factory(name="bob_helper")], user_id="bob")
     GLOBAL_TOOL_REGISTRY.register(tool_factory("ordinary_function", lambda args: None))
 
-    visible = {tool.name for tool in global_registry.available_agent_tools(agent_state_factory(user_id="alice"))}
+    from agent_runtime.tool_manager import ToolManager
+
+    visible = {tool.name for tool in ToolManager().get_eligible_agent_tools(agent_state_factory(user_id="alice"))}
 
     assert "alice_helper" in visible
     assert "bob_helper" not in visible
@@ -436,7 +441,9 @@ def test_agent_availability_initializes_a_fresh_registry(
     monkeypatch.setattr(global_registry, "_REGISTERED_DEFAULTS", False)
     parent = agent_state_factory(profile=agent_profile_factory(name="coordinator"))
 
-    tools = global_registry.available_agent_tools(parent)
+    from agent_runtime.tool_manager import ToolManager
+
+    tools = ToolManager().get_eligible_agent_tools(parent)
 
     assert "document_writing" in {tool.name for tool in tools}
     assert {tool.name for tool in tools} == {

@@ -7,6 +7,7 @@ from common.logging import record_node_log
 from agent_runtime.constants import NodeName
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.orchestrator_graph_state import OrchestratorGraphState
+from agent_runtime.tool_manager import ToolManager
 from capabilities.discovery.attribute_discovery import attribute_discovery
 from capabilities.discovery.capability_discovery import capability_discovery
 from agents.main.profile_loading import load_user_profile
@@ -21,6 +22,7 @@ def enrich_state(
 ) -> MainState:
     """Run independent state enrichment lookups for the current request."""
     started_at = perf_counter()
+    tool_manager = ToolManager()
     try:
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="state-enrichment") as executor:
             attribute_future = executor.submit(attribute_lookup, main_state)
@@ -29,7 +31,7 @@ def enrich_state(
                 capability_lookup,
                 capability_state,
                 include_agents=include_agents,
-                allowed_tool_names=capability_state.agent_profile.tool_names,
+                allowed_tool_names=tool_manager.get_profile_tool_names(capability_state),
             )
             main_state.discovered_attribute_types = attribute_future.result()
             main_state.discovered_capabilities = capability_future.result()

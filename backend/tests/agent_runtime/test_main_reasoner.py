@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 
-from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY, available_agent_tools
+from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY
+from agent_runtime.tool_manager import ToolManager
 
 import pytest
 
@@ -41,7 +42,7 @@ def test_request_strategy_preserves_registered_agent_tools(
 
     def run(self, active, *, thread_id):
         assert active.substates == {}
-        visible = {tool.name: tool for tool in available_agent_tools(active)}
+        visible = {tool.name: tool for tool in ToolManager().get_eligible_agent_tools(active)}
         assert all(visible[name] is tool for name, tool in agents.items() if tool.agent_profile.delegatable)
         return active
 
