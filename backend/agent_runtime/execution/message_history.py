@@ -7,11 +7,6 @@ from langchain_core.messages import AIMessage, ToolMessage
 from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
-from agent_runtime.models.agent_question import (
-    AgentQuestionAnswer,
-    QUESTION_TOOL_ANSWERED_STATUS,
-    QUESTION_TOOL_NAME,
-)
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.evidence_refs import project_evidence_refs, render_evidence_refs
 from retrieval.evidence import ToolResult
@@ -88,20 +83,3 @@ def append_execution_messages(state: AgentState) -> None:
                 name=capability_name,
             )
         )
-
-
-def replace_question_tool_response(state: AgentState, answers: list[AgentQuestionAnswer]) -> bool:
-    payload = {
-        "tool_name": QUESTION_TOOL_NAME,
-        "status": QUESTION_TOOL_ANSWERED_STATUS,
-        "questions": [answer.model_dump(mode="json") for answer in answers],
-    }
-    for index in range(len(state.reasoner_message_history) - 1, -1, -1):
-        message = state.reasoner_message_history[index]
-        if not isinstance(message, ToolMessage) or message.name != QUESTION_TOOL_NAME:
-            continue
-        state.reasoner_message_history[index] = message.model_copy(
-            update={"content": json.dumps(payload, default=str)},
-        )
-        return True
-    return False
