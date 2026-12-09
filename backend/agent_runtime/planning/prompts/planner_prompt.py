@@ -76,7 +76,7 @@ def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext
     tool_manager = ToolManager()
     allowed_categories = state.agent_profile.tool_categories
     requested_categories = set(state.inputs.tool_category_names)
-    eligible_tools = tool_manager.get_eligible_tools(state, allowed_categories)
+    eligible_tools = tool_manager.get_eligible_tools(state)
     categories = {
         name: category for name, category in allowed_categories.items()
         if not requested_categories or name in requested_categories

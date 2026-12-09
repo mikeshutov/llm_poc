@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from agent_runtime.models.agent_state import AgentState
@@ -59,8 +59,8 @@ class ToolManager:
     def get_eligible_tools(
         self,
         state: "AgentState",
-        allowed_categories: dict[str, Any],
     ) -> list[object]:
+        allowed_categories = state.agent_profile.tool_categories
         requested_categories = set(state.inputs.tool_category_names)
         requested_tools = set(state.inputs.tool_names)
 
