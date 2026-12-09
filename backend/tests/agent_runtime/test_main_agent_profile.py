@@ -15,6 +15,7 @@ def test_top_level_profile_exposes_static_capabilities() -> None:
         "math_calculate",
         "user_management",
         "add_checkpoint",
+        QUESTION_TOOL_NAME,
     }
 
 
@@ -38,4 +39,4 @@ def test_question_tool_is_injected_only_for_question_enabled_requests(
 
     assert QUESTION_TOOL_NAME not in disabled.main_agent_state.agent_profile.tool_names
     assert QUESTION_TOOL_NAME in enabled.main_agent_state.agent_profile.tool_names
-    assert QUESTION_TOOL_NAME not in TOP_LEVEL_PROFILE.tool_names
+    assert QUESTION_TOOL_NAME in TOP_LEVEL_PROFILE.tool_names

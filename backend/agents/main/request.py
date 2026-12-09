@@ -82,7 +82,13 @@ TOP_LEVEL_PROFILE = AgentProfile(
     version=2,
     description="Top-level request reasoner, coordinator, and executor.",
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
-    static_tools=[CAPABILITY_DISCOVERY_TOOL, USER_MANAGEMENT_TOOL, calculate, *CHECKPOINT_TOOLS],
+    static_tools=[
+        CAPABILITY_DISCOVERY_TOOL,
+        USER_MANAGEMENT_TOOL,
+        calculate,
+        ASK_QUESTIONS_TOOL,
+        *CHECKPOINT_TOOLS,
+    ],
     include_user_profile=True,
     planner_instruction="Use the available tools to complete the user's request.",
 )
@@ -92,9 +98,11 @@ TOP_LEVEL_STRATEGY = MainReasonerStrategy()
 def initialize_request_agent_state(main_state: MainState) -> AgentState:
     if main_state.main_agent_state is None:
         profile = deepcopy(TOP_LEVEL_PROFILE)
-        if main_state.execution_context.allow_questions:
-            profile.static_tools.append(ASK_QUESTIONS_TOOL)
-            profile.__post_init__()
+        if not main_state.execution_context.allow_questions:
+            profile.static_tools = [
+                tool for tool in profile.static_tools if tool.name != ASK_QUESTIONS_TOOL.name
+            ]
+        profile.__post_init__()
         main_state.main_agent_state = AgentState.new(
             agent_profile=profile,
             inputs=AgentInputs.new(task=main_state.task, request_task=main_state.task),
