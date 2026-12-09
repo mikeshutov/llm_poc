@@ -75,7 +75,7 @@ def _format_minimal_tool_schema(tool) -> str:
 def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext:
     tool_manager = ToolManager()
     allowed_categories = state.agent_profile.tool_categories
-    eligible_tools = tool_manager.get_eligible_tools(state)
+    eligible_tools = tool_manager.get_eligible_tools(state, allowed_categories)
     categories = {
         name: category for name, category in allowed_categories.items()
         if not state.inputs.tool_category_names or name in set(state.inputs.tool_category_names)

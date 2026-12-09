@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from agent_runtime.models.agent_state import AgentState
@@ -15,16 +15,19 @@ class ToolManager:
         """Return profile tools that do not depend on capability discovery."""
         return list(state.agent_profile.static_tools)
 
-    def get_eligible_tools(self, state: "AgentState") -> list[object]:
+    def get_eligible_tools(
+        self,
+        state: "AgentState",
+        allowed_categories: dict[str, Any],
+    ) -> list[object]:
         """Return tools eligible for this state after profile and discovery filters."""
-        categories = state.agent_profile.tool_categories
         requested_categories = set(state.inputs.tool_category_names)
         requested_tools = set(state.inputs.tool_names)
 
         if requested_categories:
             tools_by_name = {
                 tool.name: tool
-                for category_name, category in categories.items()
+                for category_name, category in allowed_categories.items()
                 if category_name in requested_categories
                 for tool in category.tools
             }
