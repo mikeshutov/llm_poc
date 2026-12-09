@@ -93,3 +93,11 @@ def test_regular_tool_output_keeps_generic_string_limit(shape):
         projected = projected.get(field, projected)
 
     assert len(projected["contents"]) == 4_001
+
+
+def test_conversation_result_block_content_is_not_truncated():
+    value = {"result": [{"content": "x" * 5_000, "evidence_ids": []}]}
+
+    projected = serialize_tool_payload(value, max_bytes=16_000)
+
+    assert projected["result"][0]["content"] == "x" * 5_000

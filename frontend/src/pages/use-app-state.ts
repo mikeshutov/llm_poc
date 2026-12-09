@@ -73,6 +73,16 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
   // the worker commits the authoritative roundtrip response. Give that
   // persistence boundary a short, bounded reconciliation window.
   let failedRefreshes = 0
+  let completedWithoutAnswerRefreshes = 0
+  while (current.status === TURN_STATUS.COMPLETED && !current.answer && completedWithoutAnswerRefreshes < 4) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    current = await queryClient.fetchQuery({
+      queryKey: appQueryKeys.turn(turnId),
+      queryFn: () => turnApi.get(turnId),
+      staleTime: 0,
+    })
+    completedWithoutAnswerRefreshes += 1
+  }
   while (
     current.status === TURN_STATUS.QUEUED ||
     current.status === TURN_STATUS.RUNNING ||
@@ -250,11 +260,12 @@ export function useAppState() {
         if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
           // The SSE envelope is a lifecycle projection. Re-read the persisted
           // turn so rendering always uses the authoritative assistant result.
-          return queryClient.fetchQuery({
+          const authoritativeTurn = await queryClient.fetchQuery({
             queryKey: appQueryKeys.turn(turnId),
             queryFn: () => turnApi.get(turnId),
             staleTime: 0,
           })
+          return authoritativeTurn.answer ? authoritativeTurn : waitForTurn(turnId, queryClient)
         }
         if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
         if (streamedTurn && streamedTurn.status !== TURN_STATUS.QUEUED && streamedTurn.status !== TURN_STATUS.RUNNING)

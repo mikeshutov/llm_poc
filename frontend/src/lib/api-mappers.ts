@@ -77,7 +77,7 @@ export function toMessage(message: components["schemas"]["Message"]): Message {
       : metadata.model
         ? { provider: metadata.provider, model: metadata.model }
         : undefined,
-    resultBlocks: toResultBlocks(payload),
+    resultBlocks: toResultBlocks(payload, [], message.content),
     sources: toSources(payload),
     followUp: typeof payload.next_question === "string" ? payload.next_question : undefined,
   }
@@ -109,7 +109,7 @@ export function toAssistantMessage(
     content: turn.answer,
     createdAt: turn.completed_at ?? new Date().toISOString(),
     roundtripId: turn.turn_id,
-    resultBlocks: toResultBlocks(turn.payload ?? {}, turn.result_blocks ?? []),
+    resultBlocks: toResultBlocks(turn.payload ?? {}, turn.result_blocks ?? [], turn.answer),
     metadata: turn.usage
       ? {
           provider: turn.provider ?? undefined,
@@ -140,10 +140,14 @@ export function toAssistantMessage(
 function toResultBlocks(
   payload: Record<string, unknown>,
   fallbackBlocks: Record<string, unknown>[] = [],
+  canonicalContent?: string,
 ): ResultBlock[] {
-  const rawBlocks: Record<string, unknown>[] = Array.isArray(payload.result)
+  let rawBlocks: Record<string, unknown>[] = Array.isArray(payload.result)
     ? payload.result.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === "object"))
     : fallbackBlocks
+  if (canonicalContent && rawBlocks.length === 1) {
+    rawBlocks = [{ ...rawBlocks[0], content: canonicalContent }]
+  }
   const evidenceById =
     payload.evidence_by_id && typeof payload.evidence_by_id === "object"
       ? (payload.evidence_by_id as Record<string, Record<string, unknown>>)
