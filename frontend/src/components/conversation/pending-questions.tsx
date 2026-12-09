@@ -13,6 +13,7 @@ type PendingQuestionsProps = {
 export function PendingQuestions({ questions, onAnswer }: PendingQuestionsProps) {
   const pendingQuestions = questions.filter((question) => question.status === QUESTION_STATUS.PENDING)
   const pendingQuestion = pendingQuestions[0]
+  const answeredCount = questions.filter((question) => question.status !== QUESTION_STATUS.PENDING).length
   if (!pendingQuestion) return null
 
   const handleAnswer = async (questionId: string, answer: string) => {
@@ -28,9 +29,9 @@ export function PendingQuestions({ questions, onAnswer }: PendingQuestionsProps)
         <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marble-dim">
           Questions and/or clarifications needed
         </div>
-        {pendingQuestions.length > 1 && (
+        {questions.length > 1 && (
           <div className="text-xs text-marble-faint">
-            {questions.length - pendingQuestions.length + 1} of {questions.length}
+            {answeredCount + 1} of {questions.length}
           </div>
         )}
       </div>

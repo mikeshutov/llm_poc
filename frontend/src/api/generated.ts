@@ -938,6 +938,8 @@ export interface components {
             choices?: string[] | null;
             /** Allow Other */
             allow_other: boolean;
+            /** Continuation Started */
+            continuation_started: boolean;
             /**
              * Status
              * @enum {string}

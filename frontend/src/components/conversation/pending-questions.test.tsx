@@ -58,6 +58,52 @@ describe("PendingQuestions", () => {
     expect(onAnswer).toHaveBeenCalledWith("one", "Yes")
   })
 
+  it("keeps the original total while advancing the question number", () => {
+    render(
+      <PendingQuestions
+        questions={[
+          {
+            question_id: "one",
+            turn_id: "turn",
+            question: "Already answered?",
+            choices: null,
+            allow_other: false,
+            status: "answered",
+          },
+          {
+            question_id: "two",
+            turn_id: "turn",
+            question: "Second question?",
+            choices: null,
+            allow_other: false,
+            status: "pending",
+          },
+          {
+            question_id: "three",
+            turn_id: "turn",
+            question: "Third question?",
+            choices: null,
+            allow_other: false,
+            status: "pending",
+          },
+          {
+            question_id: "four",
+            turn_id: "turn",
+            question: "Fourth question?",
+            choices: null,
+            allow_other: false,
+            status: "pending",
+          },
+        ]}
+        onAnswer={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText("2 of 4")).toBeInTheDocument()
+    expect(screen.getByText("Second question?")).toBeInTheDocument()
+    expect(screen.queryByText("Third question?")).not.toBeInTheDocument()
+  })
+
   it("allows free text when Other is enabled", async () => {
     const user = setupUser()
     const onAnswer = vi.fn().mockResolvedValue(undefined)

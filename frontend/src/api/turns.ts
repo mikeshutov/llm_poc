@@ -22,6 +22,7 @@ export type Question = {
   choices?: string[] | null
   allow_other: boolean
   status: QuestionStatus
+  continuation_started: boolean
 }
 
 type StreamTurnEventsOptions = {

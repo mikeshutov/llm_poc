@@ -70,6 +70,7 @@ def _pending_questions(turn_id: UUID) -> list[Question]:
             choices=item.choices,
             allow_other=item.allow_other,
             status=item.status.value,
+            continuation_started=False,
         )
         for item in AgentQuestionRepository().search_questions(
             agent_state_id=state_id,
@@ -403,7 +404,12 @@ def _question_for_user(question_id: UUID, user_id: str):
     return question_repository, question, roundtrip_id
 
 
-def _question_response(question, turn_id: UUID) -> Question:
+def _question_response(
+    question,
+    turn_id: UUID,
+    *,
+    continuation_started: bool = False,
+) -> Question:
     return Question(
         question_id=question.id,
         turn_id=turn_id,
@@ -411,6 +417,7 @@ def _question_response(question, turn_id: UUID) -> Question:
         choices=question.choices,
         allow_other=question.allow_other,
         status=question.status.value,
+        continuation_started=continuation_started,
     )
 
 @router.post("/questions/{question_id}/answer", response_model=Question, summary="Submit an answer to a question")
@@ -446,6 +453,7 @@ def answer_question(
         if state_id is not None
         else []
     )
+    continuation_started = False
     if not pending_questions:
         roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
         if roundtrip is not None:
@@ -465,7 +473,12 @@ def answer_question(
                         roundtrip_id=str(turn_id),
                     ),
                 )
-    return _question_response(answered, turn_id)
+                continuation_started = True
+    return _question_response(
+        answered,
+        turn_id,
+        continuation_started=continuation_started,
+    )
 
 @router.post("/questions/{question_id}/cancel", response_model=Question, summary="Cancel a pending question")
 def cancel_question(question_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Question:

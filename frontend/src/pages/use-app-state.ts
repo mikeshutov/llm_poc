@@ -346,9 +346,13 @@ export function useAppState() {
 
   const answerQuestion = async (questionId: string, answer: string) => {
     const answered = await turnApi.answerQuestion(questionId, answer)
+    setPendingQuestions((current) =>
+      current.map((question) =>
+        question.question_id === questionId ? { ...question, status: answered.status } : question,
+      ),
+    )
     const remaining = pendingQuestions.filter((question) => question.question_id !== questionId)
-    setPendingQuestions(remaining)
-    if (remaining.length) return
+    if (remaining.length || !answered.continuation_started) return
 
     setBusy(true)
     setProgressStatus(undefined)

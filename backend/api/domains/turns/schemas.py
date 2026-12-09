@@ -74,6 +74,7 @@ class Question(BaseModel):
     choices: list[str] | None = None
     allow_other: bool = False
     status: AgentQuestionStatus
+    continuation_started: bool
 
 
 class TurnEvent(BaseModel):
