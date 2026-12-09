@@ -1,4 +1,4 @@
-import { ChevronDown, BriefcaseBusiness, Menu, UserRound, Users } from "lucide-react"
+import { ChevronDown, BriefcaseBusiness, FolderOpen, Menu, UserRound, Users } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { DEFAULT_CONVERSATION_TITLE } from "../../constants/domain-values"
 import { formatDateTime } from "../../lib/date"
@@ -17,6 +17,7 @@ type HeaderProps = {
   onOpenProfile: () => void
   onOpenAgents: () => void
   onOpenJobs: () => void
+  onOpenFiles: () => void
 }
 
 export function Header({
@@ -29,6 +30,7 @@ export function Header({
   onOpenProfile,
   onOpenAgents,
   onOpenJobs,
+  onOpenFiles,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -147,6 +149,14 @@ export function Header({
               label="User agents"
               onClick={() => {
                 onOpenAgents()
+                setMenuOpen(false)
+              }}
+            />
+            <MenuItem
+              icon={<FolderOpen size={14} />}
+              label="Files"
+              onClick={() => {
+                onOpenFiles()
                 setMenuOpen(false)
               }}
             />
