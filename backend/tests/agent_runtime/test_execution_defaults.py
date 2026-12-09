@@ -62,6 +62,8 @@ def test_unregistered_agent_does_not_hide_other_available_agents(
     parent.inputs.discovered_capabilities = CapabilityDiscoveryResult(agents=[
         AvailableAgent(agent="missing"), AvailableAgent(agent="document_writing"),
     ])
-    available = {tool.name for tool in global_registry.available_agent_tools(parent)}
+    from agent_runtime.tool_manager import ToolManager
+
+    available = {tool.name for tool in ToolManager().get_eligible_agent_tools(parent)}
     assert "document_writing" in available
     assert "missing" not in available

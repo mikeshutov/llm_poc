@@ -1,7 +1,6 @@
 from agent_runtime.planning.tool_wrapper import build_tools
-from capabilities.registry.global_registry import (
-    GLOBAL_TOOL_REGISTRY, available_agent_tools, register_agent_tools,
-)
+from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register_agent_tools
+from agent_runtime.tool_manager import ToolManager
 from agent_runtime.execution.tool_executor import run_executor
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE, DocumentWritingDelegationArgs
 from capabilities.discovery.models import AvailableAgent, CapabilityDiscoveryResult
@@ -73,7 +72,7 @@ def test_registered_agent_tools_honor_delegation_policy(agent_profile_factory, a
         agents=[AvailableAgent(agent="default_agent")]
     )
 
-    visible = available_agent_tools(parent)
+    visible = ToolManager().get_eligible_agent_tools(parent)
 
     assert [tool.name for tool in visible] == ["default_agent"]
 
@@ -91,7 +90,7 @@ def test_non_delegating_agent_exposes_no_delegation_targets(
     )
     register_agent_tools([agent_profile_factory(name="other", scope="main_agent")])
 
-    assert available_agent_tools(parent) == []
+    assert ToolManager().get_eligible_agent_tools(parent) == []
 
 
 def test_delegated_agent_execution_rejects_self_delegation(

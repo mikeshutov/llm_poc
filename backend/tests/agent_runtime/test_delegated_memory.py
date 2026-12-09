@@ -7,7 +7,8 @@ from agent_runtime.strategies.react.decision import DecisionResult
 from agents.delegate.profile import DELEGATE_PROFILE
 from agents.research.profile import RESEARCH_PROFILE
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
-from capabilities.registry.global_registry import available_agent_tools, register_agent_tools
+from capabilities.registry.global_registry import register_agent_tools
+from agent_runtime.tool_manager import ToolManager
 
 
 @pytest.fixture
@@ -78,7 +79,7 @@ def test_explicitly_registered_research_retains_its_default_delegate(
     seen = []
 
     def run_child(state):
-        seen.extend(tool.name for tool in available_agent_tools(state))
+        seen.extend(tool.name for tool in ToolManager().get_eligible_agent_tools(state))
         return state
 
     monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: run_child)

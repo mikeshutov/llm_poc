@@ -330,13 +330,6 @@ def register_agent_tools(profiles, *, user_id: str | None = None) -> None:
             GLOBAL_TOOL_REGISTRY.register(build_agent_tool(profile), user_id=owner, replace=existing is not None)
 
 
-def available_agent_tools(state) -> list:
-    """Select registered agent tools available to this caller."""
-    from agent_runtime.tool_manager import ToolManager
-
-    return ToolManager().get_eligible_agent_tools(state)
-
-
 def call_tool(name: str, tool_input: Any = None, allowed_tool_names: set[str] | None = None) -> Any:
     register_default_tools()
     if allowed_tool_names is None and name in AGENT_ONLY_TOOL_NAMES:
@@ -354,6 +347,5 @@ __all__ = [
     "register_default_tools",
     "register_agent_tools",
     "build_agent_tool",
-    "available_agent_tools",
     "call_tool",
 ]
