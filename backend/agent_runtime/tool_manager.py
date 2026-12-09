@@ -56,6 +56,26 @@ class ToolManager:
             tools.append(tool)
         return tools
 
+    def get_agent_tools_for_state(self, state: "AgentState") -> dict[str, object]:
+        from capabilities.registry.global_registry import (
+            AgentTool,
+            GLOBAL_TOOL_REGISTRY,
+        )
+
+        tools_by_name = {tool.name: tool for tool in self.get_eligible_agent_tools(state)}
+        for tool in state.agent_profile.tools_by_name.values():
+            target = (getattr(tool, "metadata", None) or {}).get("agent_name")
+            if not target:
+                continue
+            registered = GLOBAL_TOOL_REGISTRY.get(
+                target,
+                user_id=state.execution_context.user_profile.user_id,
+            )
+            if not isinstance(registered, AgentTool):
+                raise ValueError(f"Registered executable {target!r} is not an agent tool")
+            tools_by_name[target] = registered
+        return tools_by_name
+
     def get_eligible_tool_names(self, state: "AgentState") -> set[str]:
         return {
             tool.name

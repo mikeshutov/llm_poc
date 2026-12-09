@@ -14,6 +14,7 @@ from langchain_core.messages import messages_from_dict, messages_to_dict
 from pydantic import BaseModel, TypeAdapter
 
 from agent_runtime.models.agent_profile import AgentDelegationArgs, AgentProfile
+from agent_runtime.tool_manager import ToolManager
 from retrieval.evidence import ToolResult
 
 if TYPE_CHECKING:
@@ -60,22 +61,9 @@ def _json_value(value: Any) -> Any:
 
 
 def serialize_state(state: AgentState) -> dict[str, Any]:
-    # The registry imports AgentState through discovery, so resolve it at use time.
-    from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, AgentTool
-    from agent_runtime.tool_manager import ToolManager
-
     data = {item.name: getattr(state, item.name) for item in fields(state) if item.name not in NON_JSON_STATE_FIELDS}
     data["reasoner_message_history"] = messages_to_dict(state.reasoner_message_history)
-    agent_tools = {
-        tool.name: tool for tool in ToolManager().get_eligible_agent_tools(state)
-    }
-    for tool in state.agent_profile.tools_by_name.values():
-        target = (getattr(tool, "metadata", None) or {}).get("agent_name")
-        if target:
-            registered = GLOBAL_TOOL_REGISTRY.get(target, user_id=state.execution_context.user_profile.user_id)
-            if not isinstance(registered, AgentTool):
-                raise ValueError(f"Registered executable {target!r} is not an agent tool")
-            agent_tools[target] = registered
+    agent_tools = ToolManager().get_agent_tools_for_state(state)
     data["agent_tools"] = {name: tool.agent_profile for name, tool in agent_tools.items()}
     return json.loads(json.dumps(_json_value(data), allow_nan=False))
 
