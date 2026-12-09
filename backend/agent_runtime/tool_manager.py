@@ -93,3 +93,24 @@ class ToolManager:
             }
 
         return list(tools_by_name.values())
+
+    def get_eligible_tools_with_rules(
+        self,
+        state: "AgentState",
+    ) -> tuple[list[object], dict[str, list[str]]]:
+        eligible_tools = self.get_eligible_tools(state)
+        eligible_tool_names = {tool.name for tool in eligible_tools}
+        requested_categories = set(state.inputs.tool_category_names)
+        categories = state.agent_profile.tool_categories
+        rules = {
+            name: list(category.rules)
+            for name, category in categories.items()
+            if category.rules
+            and (not requested_categories or name in requested_categories)
+            and any(tool.name in eligible_tool_names for tool in category.tools)
+        }
+        for tool in eligible_tools:
+            tool_rules = tuple(getattr(tool, "rules", ()) or ())
+            if tool_rules:
+                rules[tool.name] = list(tool_rules)
+        return eligible_tools, rules

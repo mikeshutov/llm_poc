@@ -74,25 +74,7 @@ def _format_minimal_tool_schema(tool) -> str:
 
 def _compile_tools_rules_from_state(state: AgentState) -> CompiledPlannerContext:
     tool_manager = ToolManager()
-    allowed_categories = state.agent_profile.tool_categories
-    requested_categories = set(state.inputs.tool_category_names)
-    eligible_tools = tool_manager.get_eligible_tools(state)
-    categories = {
-        name: category for name, category in allowed_categories.items()
-        if not requested_categories or name in requested_categories
-    }
-    rules = {name: category.rules for name, category in categories.items() if category.rules}
-
-    active_tool_names = {tool.name for tool in eligible_tools}
-    for category_name in tuple(rules):
-        category = allowed_categories.get(category_name)
-        if category is None or not any(tool.name in active_tool_names for tool in category.tools):
-            rules.pop(category_name, None)
-
-    for tool in eligible_tools:
-        tool_rules = tuple(getattr(tool, "rules", ()) or ())
-        if tool_rules:
-            rules[tool.name] = list(tool_rules)
+    eligible_tools, rules = tool_manager.get_eligible_tools_with_rules(state)
 
     if _is_profile_management_agent(state):
         compiled_tools = "\n\n".join(_format_minimal_tool_schema(tool) for tool in eligible_tools)
