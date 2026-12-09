@@ -5,6 +5,7 @@ import pytest
 
 from agent_runtime.execution.message_history import _model_facing_tool_result
 from agent_runtime.models.agent_checkpoint import AgentToolResult
+from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 from agent_runtime.tool_payload import serialize_tool_payload
 from retrieval.evidence import ToolResult
 from agent_runtime.context import bind_agent_context
@@ -96,7 +97,7 @@ def test_regular_tool_output_keeps_generic_string_limit(shape):
 
 
 def test_conversation_result_block_content_is_not_truncated():
-    value = {"result": [{"content": "x" * 5_000, "evidence_ids": []}]}
+    value = OrchestratorPayload(result=[{"content": "x" * 5_000, "evidence_ids": []}])
 
     projected = serialize_tool_payload(value, max_bytes=16_000)
 
