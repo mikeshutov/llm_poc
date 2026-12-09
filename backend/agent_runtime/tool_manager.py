@@ -7,8 +7,6 @@ if TYPE_CHECKING:
 
 
 class ToolManager:
-    """Single source of truth for profile, capability, and static tool eligibility."""
-
     def get_static_tools(self, state: "AgentState") -> list[object]:
         """Return profile tools that do not depend on capability discovery."""
         return list(state.agent_profile.static_tools)
