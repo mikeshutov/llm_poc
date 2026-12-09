@@ -72,6 +72,7 @@ class Question(BaseModel):
     turn_id: UUID
     question: str
     choices: list[str] | None = None
+    allow_other: bool = False
     status: AgentQuestionStatus
 
 

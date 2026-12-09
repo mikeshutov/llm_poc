@@ -20,6 +20,7 @@ export type Question = {
   turn_id: string
   question: string
   choices?: string[] | null
+  allow_other: boolean
   status: QuestionStatus
 }
 

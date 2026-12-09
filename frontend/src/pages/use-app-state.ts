@@ -169,9 +169,21 @@ export function useAppState() {
     () => new Set(serverMessages.map((message) => message.roundtripId).filter((id): id is string => Boolean(id))),
     [serverMessages],
   )
-  const visibleOptimisticMessages = (optimisticMessages[resolvedActiveId] ?? []).filter(
-    (message) => !message.roundtripId || !persistedRoundtripIds.has(message.roundtripId),
+  const persistedAssistantRoundtripIds = useMemo(
+    () =>
+      new Set(
+        serverMessages
+          .filter((message) => message.role === MESSAGE_ROLE_ASSISTANT)
+          .map((message) => message.roundtripId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    [serverMessages],
   )
+  const visibleOptimisticMessages = (optimisticMessages[resolvedActiveId] ?? []).filter((message) => {
+    if (!message.roundtripId) return true
+    if (message.role === MESSAGE_ROLE_ASSISTANT) return !persistedAssistantRoundtripIds.has(message.roundtripId)
+    return !persistedRoundtripIds.has(message.roundtripId)
+  })
   const activeMessages = mergeMessages(serverMessages, visibleOptimisticMessages).map((message) => ({
     ...message,
     feedback: feedback[message.id] ?? message.feedback,

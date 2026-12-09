@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { ThinkingBubble } from "../components/ui/thinking-bubble"
-import type { FeedbackValue, ResponseMode } from "../constants/domain-values"
+import { QUESTION_STATUS, type FeedbackValue, type ResponseMode } from "../constants/domain-values"
 import { ConversationComposer } from "../components/conversation/conversation-composer"
 import { MessageList } from "../components/conversation/message-list"
 import { PendingQuestions } from "../components/conversation/pending-questions"
@@ -82,6 +82,8 @@ export function ConversationPage({
     onLoadPrevious()
   }
 
+  const questionsRequireAnswer = pendingQuestions.some((question) => question.status === QUESTION_STATUS.PENDING)
+
   return (
     <section className="flex h-[calc(100vh-4rem)] min-h-0 w-full flex-col px-5 pb-2 sm:px-10">
       <div
@@ -102,14 +104,18 @@ export function ConversationPage({
               Type anything into the text area below to search or do something.
             </div>
           )}
-          <PendingQuestions questions={pendingQuestions} onAnswer={onAnswerQuestion} />
           <ThinkingBubble visible={busy} status={progressStatus} />
         </div>
       </div>
       <div className="composer-dock relative z-10 -mx-5 shrink-0 px-5 pt-2 sm:-mx-10 sm:px-10">
+        <div className="absolute inset-x-5 bottom-full z-20 pb-2 sm:inset-x-10">
+          <div className="mx-auto w-full max-w-4xl">
+            <PendingQuestions questions={pendingQuestions} onAnswer={onAnswerQuestion} />
+          </div>
+        </div>
         <div className="mx-auto w-full max-w-4xl">
           <ConversationComposer
-            disabled={busy}
+            disabled={busy || questionsRequireAnswer}
             processing={busy}
             onSubmit={(text, file, questionsAllowed) => {
               onSend(text, file, questionsAllowed)

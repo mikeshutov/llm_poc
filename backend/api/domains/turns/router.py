@@ -68,6 +68,7 @@ def _pending_questions(turn_id: UUID) -> list[Question]:
             turn_id=turn_id,
             question=item.question,
             choices=item.choices,
+            allow_other=item.allow_other,
             status=item.status.value,
         )
         for item in AgentQuestionRepository().search_questions(
@@ -408,6 +409,7 @@ def _question_response(question, turn_id: UUID) -> Question:
         turn_id=turn_id,
         question=question.question,
         choices=question.choices,
+        allow_other=question.allow_other,
         status=question.status.value,
     )
 
@@ -454,7 +456,6 @@ def answer_question(
             )
             user_message = next((message for message in messages if message.role == ROLE_USER), None)
             if user_message is not None:
-                execution = AgentStateRepository().load_main_state(turn_id)
                 background_tasks.add_task(
                     _start_temporal_turn,
                     AgentRequestInput(
@@ -462,7 +463,6 @@ def answer_question(
                         user_id=user_id,
                         query=user_message.content,
                         roundtrip_id=str(turn_id),
-                        allow_questions=bool(execution and execution.execution_context.allow_questions),
                     ),
                 )
     return _question_response(answered, turn_id)

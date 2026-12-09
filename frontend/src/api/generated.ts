@@ -936,6 +936,8 @@ export interface components {
             question: string;
             /** Choices */
             choices?: string[] | null;
+            /** Allow Other */
+            allow_other: boolean;
             /**
              * Status
              * @enum {string}

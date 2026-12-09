@@ -32,7 +32,12 @@ def _ask_questions(questions: list[AgentQuestionRequest]) -> AgentQuestionToolRe
         raise ValueError("The active agent execution has not been persisted.")
     repository = AgentQuestionRepository()
     persisted = [
-        repository.create_question(main_state_id, item.question, choices=item.choices)
+        repository.create_question(
+            main_state_id,
+            item.question,
+            choices=item.choices,
+            allow_other=item.allow_other,
+        )
         for item in questions
     ]
     state.update_progress(None, status=AgentLifecycleStatus.WAITING_FOR_INPUT)
@@ -44,7 +49,8 @@ ASK_QUESTIONS_TOOL = StructuredTool.from_function(
     name=QUESTION_TOOL_NAME,
     description=(
         "Ask the user one or more questions when required information is missing. "
-        "Pass all required questions in the questions array. The request pauses until the user answers."
+        "Pass all required questions in the questions array. Set allow_other when a custom answer should be accepted "
+        "in addition to the listed choices. The request pauses until the user answers."
     ),
     args_schema=AskQuestionsArgs,
 )
