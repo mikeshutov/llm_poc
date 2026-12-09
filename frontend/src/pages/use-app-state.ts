@@ -235,7 +235,15 @@ export function useAppState() {
             setPendingQuestions(event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : [])
           },
         })
-        if (streamedTurn?.status === TURN_STATUS.COMPLETED) return streamedTurn
+        if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
+          // The SSE envelope is a lifecycle projection. Re-read the persisted
+          // turn so rendering always uses the authoritative assistant result.
+          return queryClient.fetchQuery({
+            queryKey: appQueryKeys.turn(turnId),
+            queryFn: () => turnApi.get(turnId),
+            staleTime: 0,
+          })
+        }
         if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
         if (streamedTurn && streamedTurn.status !== TURN_STATUS.QUEUED && streamedTurn.status !== TURN_STATUS.RUNNING)
           return streamedTurn
