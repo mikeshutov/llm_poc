@@ -91,7 +91,6 @@ def append_execution_messages(state: AgentState) -> None:
 
 
 def replace_question_tool_response(state: AgentState, answers: list[AgentQuestionAnswer]) -> bool:
-    """Replace the paused question tool result with its durable user answers."""
     payload = {
         "tool_name": QUESTION_TOOL_NAME,
         "status": QUESTION_TOOL_ANSWERED_STATUS,

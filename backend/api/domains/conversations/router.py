@@ -159,6 +159,7 @@ def list_messages(
             RoundtripMessages(
                 roundtrip_id=roundtrip.id,
                 conversation_id=conversation_id,
+                status=roundtrip.status,
                 user_request=by_role.get("user"),
                 assistant_response=by_role.get(ROLE_ASSISTANT),
             )

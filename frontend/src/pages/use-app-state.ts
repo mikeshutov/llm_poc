@@ -22,6 +22,7 @@ import {
   useConversationsQuery,
   useFilesQuery,
   useProfileQuery,
+  useTurnQuestionsQuery,
 } from "../queries/app-queries"
 import { toAgent, toAssistantMessage, toConversation, toMessage, toRoundtripMessages, toUser } from "../lib/api-mappers"
 import type { Conversation, Job, Message, UserProfile } from "../types/domain"
@@ -162,6 +163,9 @@ export function useAppState() {
   const conversations = useMemo(() => flattenConversations(conversationsQuery.data), [conversationsQuery.data])
   const resolvedActiveId = activeId || conversations[0]?.id || ""
   const messageQuery = useConversationMessagesQuery(sessionUserId, resolvedActiveId)
+  const latestRoundtrip = messageQuery.data?.pages[0]?.items.at(-1)
+  const waitingTurnId = latestRoundtrip?.status === TURN_STATUS.WAITING_FOR_INPUT ? latestRoundtrip.roundtrip_id : null
+  const questionsQuery = useTurnQuestionsQuery(waitingTurnId)
   const modelQuery = useConversationModelQuery(sessionUserId, resolvedActiveId)
   const modelDialogQuery = useConversationModelQuery(sessionUserId, modelConversationId ?? "")
 
@@ -198,6 +202,7 @@ export function useAppState() {
     ...message,
     feedback: feedback[message.id] ?? message.feedback,
   }))
+  const displayedQuestions = questionsQuery.data ?? pendingQuestions
   const activeConversation: Conversation = activeSummary
     ? {
         ...activeSummary,
@@ -254,7 +259,9 @@ export function useAppState() {
         const streamedTurn = await turnApi.streamEvents(turnId, {
           onEvent: (event: TurnEvent) => {
             setProgressStatus(event.message)
-            setPendingQuestions(event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : [])
+            const questions = event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : []
+            setPendingQuestions(questions)
+            queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
           },
         })
         if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
@@ -346,6 +353,11 @@ export function useAppState() {
 
   const answerQuestion = async (questionId: string, answer: string) => {
     const answered = await turnApi.answerQuestion(questionId, answer)
+    queryClient.setQueryData<Question[]>(appQueryKeys.turnQuestions(answered.turn_id), (current) =>
+      current?.map((question) =>
+        question.question_id === questionId ? { ...question, status: answered.status } : question,
+      ),
+    )
     setPendingQuestions((current) =>
       current.map((question) =>
         question.question_id === questionId ? { ...question, status: answered.status } : question,
@@ -530,7 +542,7 @@ export function useAppState() {
     responseMode,
     setResponseMode,
     progressStatus,
-    pendingQuestions,
+    pendingQuestions: displayedQuestions,
     answerQuestion,
     allowQuestions,
     setAllowQuestions,

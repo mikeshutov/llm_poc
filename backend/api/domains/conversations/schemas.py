@@ -3,6 +3,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
+from conversation.models.roundtrips import ConversationRoundtripStatus
 
 
 class Conversation(BaseModel):
@@ -41,6 +42,7 @@ class RoundtripMessages(BaseModel):
 
     roundtrip_id: UUID
     conversation_id: UUID
+    status: ConversationRoundtripStatus
     user_request: Message | None = None
     assistant_response: Message | None = None
 
