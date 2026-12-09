@@ -1,15 +1,10 @@
-<<<<<<< HEAD
 BEGIN;
-
-=======
->>>>>>> 19d69d23 (questions endpoints and tooling)
 ALTER TABLE conversation_roundtrip
     DROP CONSTRAINT IF EXISTS conversation_roundtrip_status_check;
 
 ALTER TABLE conversation_roundtrip
     ADD CONSTRAINT conversation_roundtrip_status_check
     CHECK (status IN ('pending', 'waiting_for_input', 'completed'));
-<<<<<<< HEAD
 
 ALTER TABLE agent_question DROP CONSTRAINT IF EXISTS agent_question_status_check;
 ALTER TABLE agent_question DROP CONSTRAINT IF EXISTS agent_question_check;
@@ -29,5 +24,3 @@ ALTER TABLE agent_question ADD CONSTRAINT agent_question_answer_state_check
     );
 
 COMMIT;
-=======
->>>>>>> 19d69d23 (questions endpoints and tooling)
