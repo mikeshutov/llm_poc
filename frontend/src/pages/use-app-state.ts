@@ -8,6 +8,7 @@ import {
   FEEDBACK_VALUE,
   TURN_STATUS,
   RESPONSE_MODE,
+  QUESTION_STATUS,
   type ResponseMode,
   type FeedbackValue,
 } from "../constants/domain-values"
@@ -75,7 +76,11 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
   // persistence boundary a short, bounded reconciliation window.
   let failedRefreshes = 0
   let completedWithoutAnswerRefreshes = 0
-  while (current.status === TURN_STATUS.COMPLETED && !current.answer && completedWithoutAnswerRefreshes < 4) {
+  // The roundtrip status and assistant message are written by the same
+  // continuation, but they can become visible to separate HTTP requests at
+  // slightly different times. Do not treat a completed turn with no answer as
+  // the final UI state while that persistence boundary is settling.
+  while (current.status === TURN_STATUS.COMPLETED && !current.answer && completedWithoutAnswerRefreshes < 12) {
     await new Promise((resolve) => setTimeout(resolve, 250))
     current = await queryClient.fetchQuery({
       queryKey: appQueryKeys.turn(turnId),
@@ -363,8 +368,15 @@ export function useAppState() {
         question.question_id === questionId ? { ...question, status: answered.status } : question,
       ),
     )
-    const remaining = pendingQuestions.filter((question) => question.question_id !== questionId)
+    const currentQuestions =
+      queryClient.getQueryData<Question[]>(appQueryKeys.turnQuestions(answered.turn_id)) ?? pendingQuestions
+    const remaining = currentQuestions.filter(
+      (question) => question.question_id !== questionId && question.status === QUESTION_STATUS.PENDING,
+    )
     if (remaining.length || !answered.continuation_started) return
+
+    setPendingQuestions([])
+    queryClient.setQueryData<Question[]>(appQueryKeys.turnQuestions(answered.turn_id), [])
 
     setBusy(true)
     setProgressStatus(undefined)

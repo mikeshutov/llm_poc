@@ -68,7 +68,6 @@ from capabilities.adapters.web import generic_web_search, web_fetch
 from capabilities.adapters.weather import (
     get_weather,
 )
-from capabilities.adapters.writing import writing_templates
 from capabilities.adapters.workspace import (
     file_delete,
     file_edit,
@@ -111,7 +110,6 @@ from common.cache.policy import ToolCachePolicy
 from capabilities.retry.policy import RetryPolicy
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WEB_PAGE
-from capabilities.registry.constants import TOOL_RESULT_TYPE_WRITING_TEMPLATES
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WORKSPACE_FILE
 from capabilities.registry.models import RateLimitPolicy, Tool, ToolCategory
 
@@ -178,14 +176,7 @@ MEMORY_TOOLS = [
     Tool(search_memories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
 ]
 ASSET_TOOLS = [Tool(search_assets, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
-WRITING_TOOLS = [
-    Tool(
-        writing_templates, can_run_concurrently=True,
-        result_type=TOOL_RESULT_TYPE_WRITING_TEMPLATES,
-        version=1,
-        cache_policy=ToolCachePolicy(3600),
-    ),
-]
+WRITING_TOOLS: list[Tool] = []
 FILE_READ_TOOLS = [
     Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
     Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=1),
@@ -324,11 +315,10 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     ),
     TOOL_CATEGORY_WRITING: ToolCategory(
         tools=WRITING_TOOLS,
-        description="Discover reusable writing template metadata and supported document formats.",
+        description="Use preloaded writing template metadata when creating documents.",
         rules=[
-            "For every new document, use writing_templates to select a suitable structure before file_create unless the user or parent agent explicitly supplied a template or equivalent required section structure.",
-            "Use the selected template's required_fields to structure the document; do not silently create a free-form document when a suitable catalog template exists.",
-            "The tool returns metadata only; do not assume template content is available.",
+            "Use supplied or preloaded template metadata to select a suitable structure before creating a document.",
+            "Use the selected template's required_fields to structure the document when available.",
         ],
     ),
     TOOL_CATEGORY_WORKSPACE: ToolCategory(

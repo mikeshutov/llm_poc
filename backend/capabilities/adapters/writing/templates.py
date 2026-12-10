@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from langchain_core.tools import tool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from common.config import UTF8_ENCODING
@@ -13,15 +12,10 @@ from assets.files.file_types import (
     DOCUMENT_FILE_TYPES_DESCRIPTION,
     FileType,
 )
-from capabilities.registry.constants import (
-    TOOL_NAME_WRITING_TEMPLATES,
-    TOOL_RESULT_TYPE_WRITING_TEMPLATES,
-)
-from retrieval.evidence import EvidenceView, ToolResult
 
 
-# Keep definitions beside the writing_templates capability so the tool and its
-# catalog are deployed together.
+# Keep definitions beside the writing capability so they can be preloaded into
+# agent context without requiring a discovery tool call.
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 TEMPLATE_DEFINITIONS_FILE = "definitions.yaml"
 SUPPORTED_TEMPLATE_FORMATS = DOCUMENT_FILE_TYPES - {FileType.SVG}
@@ -87,22 +81,6 @@ class WritingTemplateMetadata(BaseModel):
     def from_template(cls, template: WritingTemplate) -> "WritingTemplateMetadata":
         """Project a validated definition into the metadata-only result model."""
         return cls(**template.model_dump(exclude={"template_file"}))
-
-
-class WritingTemplateListResult(BaseModel):
-    templates: list[WritingTemplateMetadata] = Field(default_factory=list)
-
-
-class WritingTemplatesArgs(BaseModel):
-    query: str | None = Field(
-        default=None,
-        description="Reserved for database-backed template search; currently ignored.",
-    )
-    category: str | None = Field(default=None, description="Optional template category filter.")
-    format: str | None = Field(
-        default=None,
-        description=f"Optional output format filter: {SUPPORTED_TEMPLATE_FORMATS_DESCRIPTION}.",
-    )
 
 
 def load_writing_templates(directory: Path | None = None) -> list[WritingTemplate]:
@@ -172,63 +150,13 @@ def load_writing_template_content(
         raise ValueError(f"Unable to read writing template '{template.template_file}'.") from exc
 
 
-def _matches(template: WritingTemplate, args: WritingTemplatesArgs) -> bool:
-    if args.category and template.category.casefold() != args.category.strip().casefold():
-        return False
-    if args.format and args.format.strip().lower() not in template.formats:
-        return False
-    # Query matching is intentionally deferred until template metadata is
-    # stored in the database. For now, discovery returns the catalog entries
-    # selected by the structured category/format filters.
-    return True
-
-
-@tool(
-    TOOL_NAME_WRITING_TEMPLATES,
-    args_schema=WritingTemplatesArgs,
-    description=(
-        "Discover available writing templates and their supported output formats. "
-        "Returns template metadata only; it does not return template content."
-    ),
-)
-def writing_templates(
-    query: str | None = None,
-    category: str | None = None,
-    format: str | None = None,
-) -> ToolResult:
-    args = WritingTemplatesArgs(query=query, category=category, format=format)
-    if args.format and args.format.strip().lower() not in SUPPORTED_TEMPLATE_FORMATS:
-        raise ValueError(
-            f"Unsupported template format '{args.format}'. "
-            f"Supported formats are {SUPPORTED_TEMPLATE_FORMATS_DESCRIPTION}."
-        )
-    matches = [template for template in load_writing_templates() if _matches(template, args)]
-    metadata = [WritingTemplateMetadata.from_template(template) for template in matches]
-    result = WritingTemplateListResult(templates=metadata)
-    evidence = [
-        EvidenceView(
-            summary=template.description,
-            source=TOOL_NAME_WRITING_TEMPLATES,
-        type=TOOL_RESULT_TYPE_WRITING_TEMPLATES,
-        metadata=WritingTemplateMetadata.from_template(template).model_dump(mode="json"),
-        data={
-            "item_id": template.id,
-            "title": template.name,
-        })
-        for template in matches
-    ]
-    return ToolResult(result=result, evidence=evidence)
-
-
 __all__ = [
     "TEMPLATES_DIR",
     "TEMPLATE_DEFINITIONS_FILE",
     "WritingTemplate",
     "WritingTemplateMetadata",
-    "WritingTemplateListResult",
     "load_writing_templates",
     "load_writing_template_content",
-    "writing_templates",
 ]
 
 

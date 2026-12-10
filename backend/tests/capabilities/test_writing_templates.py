@@ -8,7 +8,6 @@ from capabilities.adapters.writing.templates import (
     WritingTemplate,
     load_writing_template_content,
     load_writing_templates,
-    writing_templates,
 )
 
 
@@ -92,59 +91,6 @@ def test_load_writing_templates_rejects_unsupported_formats(writing_catalog_fact
 
     with pytest.raises(ValueError, match="Unsupported template format"):
         load_writing_templates(tmp_path)
-
-
-def test_writing_templates_filters_and_returns_metadata_only(
-    writing_catalog_factory,
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
-    writing_catalog_factory(
-        """
-  - id: essay
-    name: Essay
-    description: A structured essay.
-    category: academic
-    formats: [docx, pdf]
-    tags: [essay, research]
-    required_fields: [title, topic]
-    template_file: essay.md
-    version: 1
-  - id: meeting-notes
-    name: Meeting Notes
-    description: Notes and action items.
-    category: notes
-    formats: [md]
-    tags: [meeting]
-    required_fields: [title]
-    template_file: notes.md
-    version: 1
-""",
-        **{"essay.md": "private essay body", "notes.md": "private notes body"},
-    )
-    monkeypatch.setattr(
-        "capabilities.adapters.writing.templates.TEMPLATES_DIR",
-        tmp_path,
-    )
-
-    # Query is currently ignored; format remains an active filter.
-    result = writing_templates.invoke({"query": "does-not-match", "format": "PDF"})
-
-    assert [template.id for template in result.result.templates] == ["essay"]
-    assert len(result.evidence) == 1
-    assert result.evidence[0].data["item_id"] == "essay"
-    assert "content" not in result.evidence[0].metadata
-    assert "private essay body" not in str(result)
-
-
-def test_writing_templates_fails_when_directory_is_missing(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(
-        "capabilities.adapters.writing.templates.TEMPLATES_DIR",
-        tmp_path / "missing",
-    )
-
-    with pytest.raises(FileNotFoundError, match="Writing templates directory does not exist"):
-        writing_templates.invoke({})
 
 
 def test_template_body_is_loaded_only_explicitly(writing_catalog_factory, tmp_path: Path) -> None:

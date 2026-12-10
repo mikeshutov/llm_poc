@@ -11,7 +11,6 @@ def test_document_writing_agent_exposes_safe_file_tools() -> None:
         "file_search",
         "memory_lookup_evidence",
         "web_fetch",
-        "writing_templates",
         "file_write",
         "file_read",
         "file_edit",
@@ -41,7 +40,7 @@ def test_document_writing_react_prompt_exposes_file_creation_rules(agent_state_f
 
     assert "file_write" in {tool.name for tool in tools}
     assert "file_promote" in {tool.name for tool in tools}
-    assert "select a writing template before calling file_write" in prompt.build()
+    assert "use a supplied writing template or equivalent required" in prompt.build()
     assert "required_fields" in prompt.build()
     assert "OUTPUT CONTRACT" in prompt.build()
     assert '"status"' in prompt.build()

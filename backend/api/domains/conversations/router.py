@@ -131,6 +131,10 @@ def list_messages(
         limit=page.limit + 1,
         before_message_index=before_message_index,
         newest_first=True,
+        # The active waiting roundtrip is needed to restore question prompts
+        # after a browser reload. It is still rendered without an assistant
+        # response until the continuation produces one.
+        include_active=True,
     )
     has_more = len(roundtrips) > page.limit
     recent_roundtrips = roundtrips[-page.limit:]
