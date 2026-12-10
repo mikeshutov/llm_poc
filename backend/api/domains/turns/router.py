@@ -25,6 +25,7 @@ from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.replay import execute_replay, prepare_replay
 from llm.repository.repo_factory import get_conversation_model_config_repo
+from capabilities.registry.repository.message_repository import MessageToolRepository
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
@@ -457,7 +458,6 @@ def answer_question(
     if not pending_questions:
         roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
         if roundtrip is not None:
-            state_repository = AgentStateRepository()
             answered_questions = question_repository.search_questions(
                 agent_state_id=state_id,
                 status=AgentQuestionStatus.ANSWERED,
@@ -471,7 +471,7 @@ def answer_question(
                 for item in answered_questions
                 if item.answer is not None
             ]
-            state_repository.complete_question_tool_response(roundtrip.id, question_answers)
+            MessageToolRepository().complete_question_tool_response(roundtrip.id, question_answers)
             messages = get_conversation_repo().list_messages(
                 turn_id,
                 include_internal=False,

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
-import json
 from uuid import UUID
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -15,11 +14,6 @@ from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentSt
 from agent_runtime.persistence.serialization import serialize_state, deserialize_state
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, UNSAVED_REVISION
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
-from agent_runtime.models.agent_question import (
-    AgentQuestionAnswer,
-    QUESTION_TOOL_ANSWERED_STATUS,
-    QUESTION_TOOL_NAME,
-)
 
 if TYPE_CHECKING:
     from agent_runtime.models.agent_state import AgentState
@@ -186,47 +180,3 @@ class AgentStateRepository:
         execution_id = self.get_main_state_id(roundtrip_id)
         return None if execution_id is None else self.load(execution_id, **load_options)
 
-    def complete_question_tool_response(
-        self,
-        roundtrip_id: UUID,
-        answers: list[AgentQuestionAnswer],
-    ) -> bool:
-        """Persist answers into the paused question tool message."""
-        payload = {
-            "tool_name": QUESTION_TOOL_NAME,
-            "status": QUESTION_TOOL_ANSWERED_STATUS,
-            "questions": [answer.model_dump(mode="json") for answer in answers],
-        }
-        try:
-            with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(
-                    "SELECT id, revision, snapshot FROM agent_state WHERE roundtrip_id = %s",
-                    (roundtrip_id,),
-                )
-                row = cursor.fetchone()
-                if row is None:
-                    return False
-
-                snapshot = row["snapshot"]
-                history = snapshot.get("reasoner_message_history", [])
-                for message in reversed(history):
-                    data = message.get("data", {}) if isinstance(message, dict) else {}
-                    if message.get("type") != "tool" or data.get("name") != QUESTION_TOOL_NAME:
-                        continue
-                    data["content"] = json.dumps(payload, default=str)
-                    cursor.execute(
-                        """UPDATE agent_state
-                           SET snapshot = %s, revision = revision + 1, updated_at = now()
-                           WHERE id = %s AND revision = %s""",
-                        (Jsonb(snapshot), row["id"], row["revision"]),
-                    )
-                    if cursor.rowcount != 1:
-                        raise AgentStateRevisionConflict(f"Stale execution revision: {row['id']}")
-                    return True
-                return False
-        except AgentStatePersistenceError:
-            raise
-        except Exception as exc:
-            raise AgentStatePersistenceError(
-                f"Could not complete question tool response for roundtrip {roundtrip_id}"
-            ) from exc
