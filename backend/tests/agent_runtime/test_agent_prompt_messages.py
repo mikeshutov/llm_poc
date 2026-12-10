@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from conversation.models.conversation_models import ConversationContext
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 from agent_runtime.models.agent_question import AgentQuestionAnswer
-from agent_runtime.execution.message_history import replace_question_tool_response
+from agent_runtime.execution.message_history import complete_question_tool_response
 
 
 def test_checkpoint_file_is_not_duplicated_in_system_context():
@@ -97,7 +97,7 @@ def test_question_tool_response_is_replaced_with_durable_answers() -> None:
         ToolMessage(content='{"status":"waiting_for_input"}', tool_call_id="question-call", name="ask_questions"),
     ]
 
-    replaced = replace_question_tool_response(state, [AgentQuestionAnswer(
+    replaced = complete_question_tool_response(state, [AgentQuestionAnswer(
         question_id=uuid4(), question="Which format?", answer="CSV",
     )])
 
