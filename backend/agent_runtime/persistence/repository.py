@@ -14,10 +14,11 @@ from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentSt
 from agent_runtime.persistence.serialization import serialize_state, deserialize_state
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus, UNSAVED_REVISION
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
+from capabilities.registry.repository.message_repository import MessageToolRepository
+import json
 
 if TYPE_CHECKING:
     from agent_runtime.models.agent_state import AgentState
-
 
 class AgentStateRepository:
     """One execution per write. Each operation owns its connection in production."""
@@ -125,6 +126,27 @@ class AgentStateRepository:
                 state = deserialize_state(
                     row["snapshot"], state_type, resolve_tool=resolve_tool, llm=llm, register_profiles=register_profiles,
                 )
+                # Temporary bridge until Temporal resumes the live AgentState directly.
+                if state.execution_context.roundtrip_id is not None:
+                    persisted_results = MessageToolRepository().get_tool_result_messages(
+                        state.execution_context.roundtrip_id,
+                    )
+                    persisted_by_call_id = {
+                        str(message.payload.get("provider_tool_call_id")): message
+                        for message in persisted_results
+                        if message.payload.get("provider_tool_call_id")
+                    }
+                    for index, history_message in enumerate(state.reasoner_message_history):
+                        call_id = getattr(history_message, "tool_call_id", None)
+                        persisted = persisted_by_call_id.get(str(call_id))
+                        if persisted is None:
+                            continue
+                        output_payload = persisted.payload.get("output_payload")
+                        if output_payload is None:
+                            continue
+                        state.reasoner_message_history[index] = history_message.model_copy(
+                            update={"content": json.dumps(output_payload, default=str)},
+                        )
                 state.execution = ExecutionState(
                     id=row["id"], parent_state_id=row["parent_state_id"], revision=row["revision"],
                     message_cursor=row["message_cursor"], status=AgentLifecycleStatus(row["status"]),

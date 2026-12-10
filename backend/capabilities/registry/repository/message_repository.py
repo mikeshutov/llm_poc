@@ -147,6 +147,13 @@ class MessageToolRepository:
             return True
         return False
 
+    def get_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
+        return [
+            message
+            for message in self._repo.list_messages(roundtrip_id, include_internal=True)
+            if message.kind == ConversationMessageKind.TOOL_RESULT
+        ]
+
     def _tool_messages_for_ids(self, message_ids: list[UUID]):
         if not message_ids:
             return []
