@@ -12,10 +12,9 @@ from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.agent_state import AgentState
-from agent_runtime.models.agent_question import AgentQuestionAnswer, AgentQuestionStatus, AgentQuestionUpdate
+from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
-from agent_runtime.execution.message_history import complete_question_tool_response
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
 from conversation.context_builder import build_roundtrip_context
@@ -106,17 +105,6 @@ def run_request_orchestrator_for_query(
             agent_state_id=existing_state.execution.id,
             status=AgentQuestionStatus.ANSWERED,
         )
-        question_answers = [
-            AgentQuestionAnswer(
-                question_id=item.id,
-                question=item.question,
-                answer=item.answer,
-            )
-            for item in answered_questions
-            if item.answer is not None
-        ]
-        existing_state.inputs.question_answers = question_answers
-        complete_question_tool_response(existing_state, question_answers)
     else:
         conversation_context = build_roundtrip_context(
             conversation_id,

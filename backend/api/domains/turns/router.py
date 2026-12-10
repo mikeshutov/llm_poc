@@ -16,7 +16,7 @@ from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
-from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
+from agent_runtime.models.agent_question import AgentQuestionAnswer, AgentQuestionStatus, AgentQuestionUpdate
 from agent_runtime.persistence.errors import AgentQuestionConflict
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.constants import NodeName
@@ -457,6 +457,21 @@ def answer_question(
     if not pending_questions:
         roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
         if roundtrip is not None:
+            state_repository = AgentStateRepository()
+            answered_questions = question_repository.search_questions(
+                agent_state_id=state_id,
+                status=AgentQuestionStatus.ANSWERED,
+            )
+            question_answers = [
+                AgentQuestionAnswer(
+                    question_id=item.id,
+                    question=item.question,
+                    answer=item.answer,
+                )
+                for item in answered_questions
+                if item.answer is not None
+            ]
+            state_repository.complete_question_tool_response(roundtrip.id, question_answers)
             messages = get_conversation_repo().list_messages(
                 turn_id,
                 include_internal=False,
