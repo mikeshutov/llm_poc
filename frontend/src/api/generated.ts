@@ -673,6 +673,10 @@ export interface components {
             created_at?: string | null;
             /** Updated At */
             updated_at?: string | null;
+            /** Model Provider */
+            model_provider?: string | null;
+            /** Model */
+            model?: string | null;
         };
         /** ConversationCreate */
         ConversationCreate: {

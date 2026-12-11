@@ -5,6 +5,7 @@ import { Dialog } from "../../components/ui/dialog"
 import { formatDateTime } from "../../lib/date"
 import { classNames } from "../../lib/utils"
 import type { Conversation } from "../../types/domain"
+import { ProviderCorner } from "../../components/conversation/provider-corner"
 
 type SidebarProps = {
   conversations: Conversation[]
@@ -80,14 +81,15 @@ export function Sidebar({
               <div
                 key={conversation.id}
                 className={classNames(
-                  "group flex items-center rounded-lg transition-colors",
+                  "group relative flex items-center rounded-lg transition-colors",
                   activeConversation === conversation.id
                     ? "bg-marble text-charcoal shadow-sm"
                     : "text-marble-dim hover:bg-marble-bright/10 hover:text-marble",
                 )}
               >
+                <ProviderCorner provider={conversation.modelProvider} />
                 <button
-                  className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-w-0 flex-1 rounded-lg pl-2 pr-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   type="button"
                   onClick={() => onSelectConversation(conversation.id)}
                 >

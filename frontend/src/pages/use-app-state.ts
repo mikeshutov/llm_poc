@@ -7,9 +7,7 @@ import {
   DEFAULT_CONVERSATION_TITLE,
   FEEDBACK_VALUE,
   TURN_STATUS,
-  RESPONSE_MODE,
   QUESTION_STATUS,
-  type ResponseMode,
   type FeedbackValue,
 } from "../constants/domain-values"
 import { authApi, conversationApi, fileApi, identityApi, setAccessToken, turnApi } from "../api"
@@ -65,58 +63,6 @@ function mergeMessages(messages: Message[], incoming: Message[]): Message[] {
   return [...byId.values()]
 }
 
-async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQueryClient>) {
-  let current = await queryClient.fetchQuery({
-    queryKey: appQueryKeys.turn(turnId),
-    queryFn: () => turnApi.get(turnId),
-    staleTime: 0,
-  })
-  // The execution lifecycle can reach a terminal failure state just before
-  // the worker commits the authoritative roundtrip response. Give that
-  // persistence boundary a short, bounded reconciliation window.
-  let failedRefreshes = 0
-  let completedWithoutAnswerRefreshes = 0
-  // The roundtrip status and assistant message are written by the same
-  // continuation, but they can become visible to separate HTTP requests at
-  // slightly different times. Do not treat a completed turn with no answer as
-  // the final UI state while that persistence boundary is settling.
-  while (current.status === TURN_STATUS.COMPLETED && !current.answer && completedWithoutAnswerRefreshes < 12) {
-    await new Promise((resolve) => setTimeout(resolve, 250))
-    current = await queryClient.fetchQuery({
-      queryKey: appQueryKeys.turn(turnId),
-      queryFn: () => turnApi.get(turnId),
-      staleTime: 0,
-    })
-    completedWithoutAnswerRefreshes += 1
-  }
-  while (
-    current.status === TURN_STATUS.QUEUED ||
-    current.status === TURN_STATUS.RUNNING ||
-    current.status === TURN_STATUS.WAITING_FOR_INPUT
-  ) {
-    if (current.status === TURN_STATUS.WAITING_FOR_INPUT) {
-      const questions = await turnApi.questions(turnId)
-      if (questions.length) break
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    current = await queryClient.fetchQuery({
-      queryKey: appQueryKeys.turn(turnId),
-      queryFn: () => turnApi.get(turnId),
-      staleTime: 0,
-    })
-  }
-  while (current.status === TURN_STATUS.FAILED && failedRefreshes < 3) {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    current = await queryClient.fetchQuery({
-      queryKey: appQueryKeys.turn(turnId),
-      queryFn: () => turnApi.get(turnId),
-      staleTime: 0,
-    })
-    failedRefreshes += 1
-  }
-  return current
-}
-
 export function useAppState() {
   const queryClient = useQueryClient()
   const [sessionUserId, setSessionUserId] = useState<string | null>(null)
@@ -129,10 +75,9 @@ export function useAppState() {
   const [modelConversationId, setModelConversationId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<Record<string, Message[]>>({})
   const [feedback, setFeedback] = useState<Record<string, FeedbackValue>>({})
-  const [responseMode, setResponseMode] = useState<ResponseMode>(RESPONSE_MODE.POLLING)
   const [progressStatus, setProgressStatus] = useState<string | undefined>()
   const [pendingQuestions, setPendingQuestions] = useState<Question[]>([])
-  const [allowQuestions, setAllowQuestions] = useState(false)
+  const [allowQuestions, setAllowQuestions] = useState(true)
 
   useEffect(() => {
     let cancelled = false
@@ -259,34 +204,23 @@ export function useAppState() {
   }
 
   const waitForSelectedTurn = async (turnId: string) => {
-    if (responseMode === RESPONSE_MODE.SSE) {
-      try {
-        const streamedTurn = await turnApi.streamEvents(turnId, {
-          onEvent: (event: TurnEvent) => {
-            setProgressStatus(event.message)
-            const questions = event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : []
-            setPendingQuestions(questions)
-            queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
-          },
-        })
-        if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
-          // The SSE envelope is a lifecycle projection. Re-read the persisted
-          // turn so rendering always uses the authoritative assistant result.
-          const authoritativeTurn = await queryClient.fetchQuery({
-            queryKey: appQueryKeys.turn(turnId),
-            queryFn: () => turnApi.get(turnId),
-            staleTime: 0,
-          })
-          return authoritativeTurn.answer ? authoritativeTurn : waitForTurn(turnId, queryClient)
-        }
-        if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
-        if (streamedTurn && streamedTurn.status !== TURN_STATUS.QUEUED && streamedTurn.status !== TURN_STATUS.RUNNING)
-          return streamedTurn
-      } catch {
-        // The stream is an optional transport. Preserve the established polling path if it is unavailable.
-      }
+    const streamedTurn = await turnApi.streamEvents(turnId, {
+      onEvent: (event: TurnEvent) => {
+        setProgressStatus(event.message)
+        const questions = event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : []
+        setPendingQuestions(questions)
+        queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
+      },
+    })
+    if (!streamedTurn) throw new Error("The turn event stream ended before a terminal result was received")
+    if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
+      return queryClient.fetchQuery({
+        queryKey: appQueryKeys.turn(turnId),
+        queryFn: () => turnApi.get(turnId),
+        staleTime: 0,
+      })
     }
-    return waitForTurn(turnId, queryClient)
+    return streamedTurn
   }
 
   const sendMessage = async (text: string, file?: File, questionsAllowed = false) => {
@@ -551,8 +485,6 @@ export function useAppState() {
     saveUserModel,
     uploadUserFile,
     deleteUserFile,
-    responseMode,
-    setResponseMode,
     progressStatus,
     pendingQuestions: displayedQuestions,
     answerQuestion,

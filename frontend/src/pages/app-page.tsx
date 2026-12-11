@@ -63,8 +63,6 @@ export function AppPage() {
             state.setModelConversationId(state.activeConversation.id)
             state.setDialog(APP_DIALOG.MODEL)
           }}
-          responseMode={state.responseMode}
-          onResponseModeChange={state.setResponseMode}
           progressStatus={state.progressStatus}
           pendingQuestions={state.pendingQuestions}
           onAnswerQuestion={state.answerQuestion}

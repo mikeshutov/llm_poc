@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { ThinkingBubble } from "../components/ui/thinking-bubble"
-import { QUESTION_STATUS, type FeedbackValue, type ResponseMode } from "../constants/domain-values"
+import { QUESTION_STATUS, type FeedbackValue } from "../constants/domain-values"
 import { ConversationComposer } from "../components/conversation/conversation-composer"
 import { MessageList } from "../components/conversation/message-list"
 import { PendingQuestions } from "../components/conversation/pending-questions"
@@ -14,8 +14,6 @@ type ConversationPageProps = {
   onReplay: (messageId: string) => void
   modelLabel?: string
   onOpenModelConfig?: () => void
-  responseMode?: ResponseMode
-  onResponseModeChange?: (mode: ResponseMode) => void
   onLoadPrevious: () => void
   loadingPrevious?: boolean
   busy?: boolean
@@ -33,15 +31,13 @@ export function ConversationPage({
   onReplay,
   modelLabel,
   onOpenModelConfig,
-  responseMode,
-  onResponseModeChange,
   onLoadPrevious,
   loadingPrevious = false,
   busy = false,
   progressStatus,
   pendingQuestions = [],
   onAnswerQuestion,
-  allowQuestions = false,
+  allowQuestions = true,
   onAllowQuestionsChange,
 }: ConversationPageProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -122,8 +118,6 @@ export function ConversationPage({
             }}
             modelLabel={modelLabel}
             onOpenModelConfig={onOpenModelConfig}
-            responseMode={responseMode}
-            onResponseModeChange={onResponseModeChange}
             allowQuestions={allowQuestions}
             onAllowQuestionsChange={onAllowQuestionsChange}
           />
