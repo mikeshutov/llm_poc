@@ -36,9 +36,9 @@ export function toConversation(
     createdAt: conversation.created_at ?? undefined,
     updatedAt: conversation.updated_at ?? conversation.created_at ?? new Date().toISOString(),
     messages,
-    modelProvider: modelConfig?.provider ?? undefined,
-    model: modelConfig?.model ?? undefined,
     modelInherited: modelConfig?.inherited,
+    modelProvider: conversation.model_provider ?? modelConfig?.provider ?? undefined,
+    model: conversation.model ?? modelConfig?.model ?? undefined,
   }
 }
 

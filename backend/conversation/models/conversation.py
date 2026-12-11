@@ -29,6 +29,8 @@ class Conversation:
     summary: str = ""
     summary_embedding: Optional[list[float]] = None
     updated_at: str = ""
+    model_provider: str | None = None
+    model: str | None = None
 
     def __post_init__(self) -> None:
         self.metadata = ConversationMetadata.model_validate(self.metadata)

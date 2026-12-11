@@ -2,13 +2,23 @@ import { Field, selectClassName } from "../ui/field"
 import { formatProviderName } from "../../lib/model"
 
 export const MODEL_OPTIONS: Record<string, string[]> = {
-  openai: ["gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol", "o3", "o4-mini"],
-  anthropic: ["claude-haiku-4-5", "claude-sonnet-5", "claude-opus-4-8"],
-  google: ["gemini-3.5-flash", "gemini-3.5-flash-lite"],
-  xai: ["grok-4.20", "grok-4.5"],
-  mistral: ["mistral-small-latest", "mistral-large-latest"],
-  cohere: ["command-a-plus-05-2026"],
-  deepseek: ["deepseek-v4-flash", "deepseek-v4-pro"],
+  openai: [
+    "gpt-6-luna",
+    "gpt-6.1-sol",
+    "gpt-6-astra",
+    "gpt-5.6-cyber",
+    "gpt-5.6-luna",
+    "gpt-5.6-terra",
+    "gpt-5.6-sol",
+    "o3",
+    "o4-mini",
+  ],
+  anthropic: ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-6", "claude-sonnet-5", "claude-opus-4-8"],
+  google: ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+  xai: ["grok-4.6", "grok-4.3", "grok-4.20", "grok-4.5"],
+  mistral: ["mistral-large-4", "mistral-small-4", "codestral", "mistral-small-latest", "mistral-large-latest"],
+  cohere: ["command-a-03-2025", "command-a-plus-05-2026"],
+  deepseek: ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-flash"],
 }
 
 export function ModelPicker({

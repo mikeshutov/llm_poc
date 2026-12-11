@@ -36,6 +36,8 @@ def _to_conversation(value) -> Conversation:
         metadata=value.metadata.model_dump(mode="json"),
         created_at=iso(value.created_at),
         updated_at=iso(value.updated_at),
+        model_provider=value.model_provider,
+        model=value.model,
     )
 
 
@@ -97,7 +99,7 @@ def get_conversation(conversation_id: UUID, user_id: Annotated[str, Depends(get_
 
 @router.patch("/{conversation_id}", response_model=Conversation, summary="Update conversation", description="Updates metadata for a conversation owned by the authenticated user.")
 def update_conversation(conversation_id: UUID, request: ConversationUpdate, user_id: Annotated[str, Depends(get_current_user_id)]) -> Conversation:
-    conversation = _owned_conversation(conversation_id, user_id)
+    _owned_conversation(conversation_id, user_id)
     repo = get_conversation_repo()
     if request.title is not None:
         repo.set_conversation_title(str(conversation_id), request.title)
@@ -123,17 +125,11 @@ def list_messages(
         before_message_index = int(page.before) if page.before is not None else None
     except ValueError as error:
         raise HTTPException(status_code=400, detail="before must be a valid roundtrip cursor") from error
-    # The API limit is measured in roundtrips, not individual persisted
-    # messages. Each roundtrip normally contributes a user message and an
-    # assistant response, while internal tool messages remain excluded.
     roundtrips = repo.list_roundtrips(
         conversation_id,
         limit=page.limit + 1,
         before_message_index=before_message_index,
         newest_first=True,
-        # The active waiting roundtrip is needed to restore question prompts
-        # after a browser reload. It is still rendered without an assistant
-        # response until the continuation produces one.
         include_active=True,
     )
     has_more = len(roundtrips) > page.limit
@@ -198,8 +194,3 @@ def update_model_config(conversation_id: UUID, request: ModelConfig, user_id: An
     else:
         raise ValueError("provider and model must be supplied together")
     return get_model_config(conversation_id, user_id)
-
-
-def page_result(items, limit: int, mapper):
-    has_more = len(items) > limit
-    return {"items": [mapper(item) for item in items[:limit]], "next_cursor": None, "previous_cursor": None, "has_more": has_more}

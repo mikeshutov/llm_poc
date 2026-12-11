@@ -14,6 +14,8 @@ class Conversation(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    model_provider: str | None = None
+    model: str | None = None
 
 
 class ConversationCreate(BaseModel):

@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { agentApi, conversationApi, fileApi, identityApi, turnApi } from "../api"
-import { TURN_STATUS } from "../constants/domain-values"
 
 export const appQueryKeys = {
   profile: (userId: string) => ["profile", userId] as const,
@@ -65,18 +64,6 @@ export function useConversationModelQuery(userId: string | null, conversationId:
     queryFn: () => conversationApi.modelConfig(conversationId),
     enabled: Boolean(userId) && Boolean(conversationId),
     staleTime: 30_000,
-  })
-}
-
-export function useTurnQuery(turnId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: appQueryKeys.turn(turnId ?? ""),
-    queryFn: () => turnApi.get(turnId ?? ""),
-    enabled: enabled && Boolean(turnId),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status === TURN_STATUS.QUEUED || status === TURN_STATUS.RUNNING ? 500 : false
-    },
   })
 }
 

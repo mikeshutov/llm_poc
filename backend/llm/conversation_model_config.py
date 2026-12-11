@@ -67,6 +67,9 @@ class ConversationModelConfig(ModelSelection):
     }
     MODEL_PRICING_REGISTRY: ClassVar[dict[str, dict[str, ModelPricing]]] = {
         OPENAI_PROVIDER: {
+            "gpt-6-astra": ModelPricing(input_price_per_million_tokens=Decimal("5.00"), cached_input_price_per_million_tokens=Decimal("0.50"), output_price_per_million_tokens=Decimal("25.00")),
+            "gpt-6.1-sol": ModelPricing(input_price_per_million_tokens=Decimal("1.00"), cached_input_price_per_million_tokens=Decimal("0.05"), output_price_per_million_tokens=Decimal("5.00")),
+            "gpt-5.6-cyber": ModelPricing(input_price_per_million_tokens=Decimal("12.50"), cached_input_price_per_million_tokens=Decimal("1.25"), output_price_per_million_tokens=Decimal("75.00")),
             "gpt-5.6": ModelPricing(input_price_per_million_tokens=Decimal("4.00"), cached_input_price_per_million_tokens=Decimal("0.40"), output_price_per_million_tokens=Decimal("20.00")),
             "gpt-5.6-sol": ModelPricing(input_price_per_million_tokens=Decimal("4.00"), cached_input_price_per_million_tokens=Decimal("0.40"), output_price_per_million_tokens=Decimal("20.00")),
             "gpt-5.6-terra": ModelPricing(input_price_per_million_tokens=Decimal("2.00"), cached_input_price_per_million_tokens=Decimal("0.20"), output_price_per_million_tokens=Decimal("12.00")),
@@ -80,28 +83,39 @@ class ConversationModelConfig(ModelSelection):
             "o1-pro": ModelPricing(input_price_per_million_tokens=Decimal("150.00"), output_price_per_million_tokens=Decimal("600.00")),
         },
         ANTHROPIC_PROVIDER: {
+            "claude-sonnet-4-6": ModelPricing(input_price_per_million_tokens=Decimal("3.00"), cached_input_price_per_million_tokens=Decimal("0.30"), output_price_per_million_tokens=Decimal("15.00")),
+            "claude-opus-4-6": ModelPricing(input_price_per_million_tokens=Decimal("5.00"), cached_input_price_per_million_tokens=Decimal("0.50"), output_price_per_million_tokens=Decimal("25.00")),
             "claude-haiku-4-5": ModelPricing(input_price_per_million_tokens=Decimal("1.00"), output_price_per_million_tokens=Decimal("5.00")),
             "claude-sonnet-5": ModelPricing(input_price_per_million_tokens=Decimal("2.00"), output_price_per_million_tokens=Decimal("10.00")),
             "claude-opus-4-8": ModelPricing(input_price_per_million_tokens=Decimal("5.00"), output_price_per_million_tokens=Decimal("25.00")),
             "claude-fable-5": ModelPricing(input_price_per_million_tokens=Decimal("10.00"), output_price_per_million_tokens=Decimal("50.00")),
         },
         GOOGLE_PROVIDER: {
+            "gemini-4-argon": ModelPricing(input_price_per_million_tokens=Decimal("4.00"), cached_input_price_per_million_tokens=Decimal("0.20"), output_price_per_million_tokens=Decimal("20.00")),
+            "gemini-3.8-flash": ModelPricing(input_price_per_million_tokens=Decimal("0.75"), cached_input_price_per_million_tokens=Decimal("0.075"), output_price_per_million_tokens=Decimal("3.75")),
             "gemini-3.5-flash": ModelPricing(input_price_per_million_tokens=Decimal("1.50"), output_price_per_million_tokens=Decimal("9.00")),
             "gemini-3.5-flash-lite": ModelPricing(input_price_per_million_tokens=Decimal("0.30"), output_price_per_million_tokens=Decimal("2.50")),
         },
         XAI_PROVIDER: {
+            "grok-4.6": ModelPricing(input_price_per_million_tokens=Decimal("2.00"), cached_input_price_per_million_tokens=Decimal("0.50"), output_price_per_million_tokens=Decimal("6.00")),
+            "grok-4.3": ModelPricing(input_price_per_million_tokens=Decimal("1.25"), cached_input_price_per_million_tokens=Decimal("0.20"), output_price_per_million_tokens=Decimal("2.50")),
             "grok-4.20": ModelPricing(input_price_per_million_tokens=Decimal("1.25"), output_price_per_million_tokens=Decimal("2.50")),
             "grok-4.5": ModelPricing(input_price_per_million_tokens=Decimal("2.00"), output_price_per_million_tokens=Decimal("6.00")),
         },
         MISTRAL_PROVIDER: {
+            "mistral-small-4": ModelPricing(input_price_per_million_tokens=Decimal("0.15"), cached_input_price_per_million_tokens=Decimal("0.015"), output_price_per_million_tokens=Decimal("0.60")),
+            "mistral-large-4": ModelPricing(input_price_per_million_tokens=Decimal("0.70"), cached_input_price_per_million_tokens=Decimal("0.07"), output_price_per_million_tokens=Decimal("2.10")),
+            "codestral": ModelPricing(input_price_per_million_tokens=Decimal("0.30"), cached_input_price_per_million_tokens=Decimal("0.03"), output_price_per_million_tokens=Decimal("0.90")),
             "mistral-small-latest": ModelPricing(input_price_per_million_tokens=Decimal("0.15"), output_price_per_million_tokens=Decimal("0.60")),
             "mistral-large-latest": ModelPricing(input_price_per_million_tokens=Decimal("0.50"), output_price_per_million_tokens=Decimal("1.50")),
             "mistral-medium-latest": ModelPricing(input_price_per_million_tokens=Decimal("1.50"), output_price_per_million_tokens=Decimal("7.50")),
         },
         COHERE_PROVIDER: {
+            "command-a-03-2025": ModelPricing(input_price_per_million_tokens=Decimal("2.50"), output_price_per_million_tokens=Decimal("10.00")),
             "command-a-plus-05-2026": ModelPricing(input_price_per_million_tokens=Decimal("2.50"), output_price_per_million_tokens=Decimal("10.00")),
         },
         DEEPSEEK_PROVIDER: {
+            "deepseek-flash": ModelPricing(input_price_per_million_tokens=Decimal("0.30"), cached_input_price_per_million_tokens=Decimal("0.006"), output_price_per_million_tokens=Decimal("1.20")),
             "deepseek-v4-flash": ModelPricing(input_price_per_million_tokens=Decimal("0.14"), output_price_per_million_tokens=Decimal("0.28")),
             "deepseek-v4-pro": ModelPricing(input_price_per_million_tokens=Decimal("0.435"), output_price_per_million_tokens=Decimal("0.87")),
         },

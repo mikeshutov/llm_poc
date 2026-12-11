@@ -37,13 +37,6 @@ export const QUESTION_STATUS = {
 
 export type QuestionStatus = (typeof QUESTION_STATUS)[keyof typeof QUESTION_STATUS]
 
-export const RESPONSE_MODE = {
-  POLLING: "polling",
-  SSE: "sse",
-} as const
-
-export type ResponseMode = (typeof RESPONSE_MODE)[keyof typeof RESPONSE_MODE]
-
 export const FEEDBACK_VALUE = {
   UP: "up",
   DOWN: "down",

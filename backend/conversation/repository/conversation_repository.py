@@ -24,6 +24,7 @@ from conversation.models.roundtrips import (
 )
 from common.data import bounded_json_value
 from db.connection import get_connection
+from llm.conversation_model_config import DEFAULT_MODEL, DEFAULT_MODEL_PROVIDER
 from personalization.tone.models import TonePreferences
 from agent_runtime.constants import NodeName
 from agent_runtime.tool_payload import serialize_tool_payload
@@ -295,7 +296,7 @@ class ConversationRepository:
             assert row is not None
             conversation = Conversation(**row)
 
-        return conversation
+        return self.get_conversation(conversation.id) or conversation
 
     def create_pending_roundtrip(
         self,
@@ -533,11 +534,16 @@ class ConversationRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, user_id, title, created_at, updated_at, metadata, tone_state, summary, summary_embedding
-                FROM conversation
+                SELECT c.id, c.user_id, c.title, c.created_at, c.updated_at, c.metadata, c.tone_state,
+                       c.summary, c.summary_embedding,
+                       COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
+                       COALESCE(cmd.model, up.default_model, %s) AS model
+                FROM conversation c
+                LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
+                LEFT JOIN user_profile up ON up.user_id = c.user_id
                 WHERE id = %s
                 """,
-                (conversation_id,),
+                (DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, conversation_id),
             )
             row = cur.fetchone()
             return Conversation(**row) if row else None
@@ -645,14 +651,19 @@ class ConversationRepository:
             params.append(limit)
             cur.execute(
                 f"""
-                SELECT id, user_id, created_at, updated_at, metadata, title, tone_state, summary, summary_embedding
-                FROM conversation
-                WHERE user_id = %s
+                SELECT c.id, c.user_id, c.created_at, c.updated_at, c.metadata, c.title, c.tone_state,
+                       c.summary, c.summary_embedding,
+                       COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
+                       COALESCE(cmd.model, up.default_model, %s) AS model
+                FROM conversation c
+                LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
+                LEFT JOIN user_profile up ON up.user_id = c.user_id
+                WHERE c.user_id = %s
                   {cursor_filter}
-                ORDER BY updated_at DESC
+                ORDER BY c.updated_at DESC
                 LIMIT %s
                 """,
-                params,
+                [DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, *params],
             )
             rows = cur.fetchall()
             return [Conversation(**r) for r in rows]
@@ -917,12 +928,17 @@ class ConversationRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, user_id, title, created_at, updated_at, metadata, tone_state, summary, summary_embedding
-                FROM conversation
-                WHERE user_id = %s
-                order by updated_at DESC
+                SELECT c.id, c.user_id, c.title, c.created_at, c.updated_at, c.metadata, c.tone_state,
+                       c.summary, c.summary_embedding,
+                       COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
+                       COALESCE(cmd.model, up.default_model, %s) AS model
+                FROM conversation c
+                LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
+                LEFT JOIN user_profile up ON up.user_id = c.user_id
+                WHERE c.user_id = %s
+                ORDER BY c.updated_at DESC
                 """,
-                (user_id,),
+                (DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, user_id),
             )
             row = cur.fetchone()
             return Conversation(**row) if row else None
