@@ -6,7 +6,7 @@ from requests import HTTPError
 
 from agent_runtime.models.plan import Plan, PlanStep
 from agent_runtime.models.agent_profile import AgentKind
-from capabilities.adapters.writing.templates import load_writing_template_content, load_writing_templates
+from capabilities.tools.writing.templates import load_writing_template_content, load_writing_templates
 from tests.fixtures.evidence import selected_evidence
 
 

@@ -3,12 +3,12 @@ import pytest
 from agents.coding.profile import CODING_PROFILE
 from agent_runtime.models.agent_profile import AgentDelegationArgs
 from agent_runtime.evaluation.prompts.evaluator_schema_prompt import EVALUATOR_SCHEMA
-from capabilities.adapters.memories.lookup_evidence import LookupEvidenceArgs
+from capabilities.tools.memories.lookup_evidence import LookupEvidenceArgs
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
 from agents.research.profile import RESEARCH_PROFILE
 from agents.main.prompts import build_reasoner_prompt
 from agents.main.request import TOP_LEVEL_PROFILE
-from capabilities.adapters.products import search_products
+from capabilities.tools.products import search_products
 from capabilities.registry.constants import TOOL_CATEGORY_PRODUCTS
 from capabilities.registry.global_registry import (
     register_agent_tools, GLOBAL_TOOL_REGISTRY, UnknownToolError, build_agent_tool,

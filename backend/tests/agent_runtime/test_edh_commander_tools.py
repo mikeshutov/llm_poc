@@ -5,8 +5,8 @@ import importlib
 from integrations.edhrec.models import EdhrecCommanderPage
 from integrations.scryfall.models import ScryfallCard
 from retrieval.evidence import ToolResult
-from capabilities.adapters.games.get_commander_cards import get_commander_cards
-from capabilities.adapters.games.get_commander_details import get_commander_details
+from capabilities.tools.games.get_commander_cards import get_commander_cards
+from capabilities.tools.games.get_commander_details import get_commander_details
 
 
 def test_get_commander_details_returns_typed_result(commander_page_factory) -> None:
@@ -27,7 +27,7 @@ def test_get_commander_details_returns_typed_result(commander_page_factory) -> N
             )
 
     module = importlib.import_module(
-        "capabilities.adapters.games.get_commander_details"
+        "capabilities.tools.games.get_commander_details"
     )
     original_client = module._edhrec_client
     original_scryfall_client = module._scryfall_client
@@ -85,7 +85,7 @@ def test_get_commander_cards_returns_reranked_card_evidence(commander_page_facto
             ]
 
     module = importlib.import_module(
-        "capabilities.adapters.games.get_commander_cards"
+        "capabilities.tools.games.get_commander_cards"
     )
     original_client = module._edhrec_client
     original_scryfall_client = module._scryfall_client

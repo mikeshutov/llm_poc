@@ -4,11 +4,11 @@ import importlib
 from uuid import uuid4
 
 from agent_runtime.context import bind_agent_context
-from capabilities.adapters.memories.get_memory_detail import get_memory_detail
+from capabilities.tools.memories.get_memory_detail import get_memory_detail
 
 
 def test_checkpoint_tool_automatically_condenses_current_roundtrip() -> None:
-    module = importlib.import_module("capabilities.adapters.workspace.checkpoint")
+    module = importlib.import_module("capabilities.tools.workspace.checkpoint")
     tool_description = module.add_checkpoint.description
 
     assert "checkpoint" in tool_description
@@ -18,7 +18,7 @@ def test_checkpoint_tool_automatically_condenses_current_roundtrip() -> None:
 
 
 def test_workspace_write_and_edit_only_update_files(runtime_workspace) -> None:
-    module = importlib.import_module("capabilities.adapters.workspace.files")
+    module = importlib.import_module("capabilities.tools.workspace.files")
 
     write_result = module.file_write.invoke({
         "file_name": "notes.md",
@@ -78,7 +78,7 @@ def test_get_memory_detail_returns_typed_result(
             return self.messages
 
     module = importlib.import_module(
-        "capabilities.adapters.memories.get_memory_detail"
+        "capabilities.tools.memories.get_memory_detail"
     )
     fake_repo = FakeConversationRepo()
     original_repo_getter = module.get_conversation_repo

@@ -3,7 +3,7 @@ import importlib
 from integrations.nager.models import PublicHoliday
 
 
-lookup_module = importlib.import_module("capabilities.adapters.calendar.public_holidays_lookup")
+lookup_module = importlib.import_module("capabilities.tools.calendar.public_holidays_lookup")
 
 
 def test_public_holidays_lookup_filters_to_region(monkeypatch) -> None:

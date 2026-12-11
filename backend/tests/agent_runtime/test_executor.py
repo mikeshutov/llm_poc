@@ -26,7 +26,7 @@ from langchain_core.tools import StructuredTool
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE
 from agent_runtime.strategies.single_pass.graph import DirectReturnStrategy
 from agent_runtime.context import current_agent_state
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from agent_runtime.models.agent_question import QUESTION_TOOL_NAME
 from tests.fixtures.evidence import selected_evidence
 

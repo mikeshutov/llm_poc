@@ -27,7 +27,7 @@ from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.strategies.react.graph import ReactStrategy
 from agent_runtime.strategies.react.decision import DecisionResult
 from agent_runtime.models.decision import DecisionStatus
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from agent_runtime.models.agent_profile import AgentName
 from common.config import ANONYMOUS_OWNER
 

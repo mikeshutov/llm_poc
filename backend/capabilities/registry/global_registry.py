@@ -20,13 +20,13 @@ from capabilities.registry.tools import (
     FILE_PROMOTION_TOOLS,
 )
 from capabilities.discovery.discover_capabilities_tool import CAPABILITY_DISCOVERY_TOOL
-from capabilities.adapters.questions import ASK_QUESTIONS_TOOL
-from capabilities.adapters.profile import (
+from capabilities.tools.questions import ASK_QUESTIONS_TOOL
+from capabilities.tools.profile import (
     USER_MANAGEMENT_TOOL,
     update_user_names,
     update_user_tone,
 )
-from capabilities.adapters.user_attributes import upsert_user_attribute
+from capabilities.tools.user_attributes import upsert_user_attribute
 from common.cache.repository import InvalidCachePayloadError, ToolCacheRepository
 from agent_runtime.context import current_agent_state
 from agent_runtime.persistence.errors import AgentStatePersistenceError

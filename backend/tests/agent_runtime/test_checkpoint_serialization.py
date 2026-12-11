@@ -9,7 +9,7 @@ from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 from agent_runtime.tool_payload import serialize_tool_payload
 from retrieval.evidence import ToolResult
 from agent_runtime.context import bind_agent_context
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from tests.fixtures.evidence import selected_evidence
 
 

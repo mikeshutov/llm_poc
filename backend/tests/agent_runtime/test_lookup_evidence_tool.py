@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 
 from agent_runtime.context import bind_agent_context
-from capabilities.adapters.memories.lookup_evidence import lookup_evidence
+from capabilities.tools.memories.lookup_evidence import lookup_evidence
 
 
 def test_lookup_evidence_returns_a_batch_in_request_order(agent_state_factory, evidence_factory) -> None:
@@ -23,7 +23,7 @@ def test_lookup_evidence_returns_a_batch_in_request_order(agent_state_factory, e
             return {"first": first, "second": second}
 
     module = importlib.import_module(
-        "capabilities.adapters.memories.lookup_evidence"
+        "capabilities.tools.memories.lookup_evidence"
     )
     original_evidence_repository = module.EvidenceRepository
     module.EvidenceRepository = FakeEvidenceRepository

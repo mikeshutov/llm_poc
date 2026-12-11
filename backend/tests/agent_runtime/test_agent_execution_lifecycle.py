@@ -7,7 +7,7 @@ from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, UnknownToolError
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from retrieval.evidence import ToolResult
 from tests.fixtures.evidence import selected_evidence
 

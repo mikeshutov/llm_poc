@@ -5,10 +5,10 @@ from integrations.brave.models import NewsResult, NewsSearchQuery, NewsSearchRes
 from products.models.product_search_results import ProductSearchResults
 from products.models.product_source import ProductSource
 from retrieval.evidence import EvidenceView
-from capabilities.adapters.products.find_products import _product_summary
-from capabilities.adapters.products.find_products import _tool_result as product_tool_result
-from capabilities.adapters.search.brave_news_search import _tool_result as brave_news_tool_result
-from capabilities.adapters.web.generic_web_search import _news_search_tool_result, _web_search_tool_result
+from capabilities.tools.products.find_products import _product_summary
+from capabilities.tools.products.find_products import _tool_result as product_tool_result
+from capabilities.tools.search.brave_news_search import _tool_result as brave_news_tool_result
+from capabilities.tools.web.generic_web_search import _news_search_tool_result, _web_search_tool_result
 from retrieval.reranker_models import Candidate
 
 

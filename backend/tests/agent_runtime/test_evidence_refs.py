@@ -128,7 +128,7 @@ def test_refs_survive_compaction_and_resolve_for_checkpoint_and_lookup(
         looked_up.append(ids)
         return {canonical_id: source}
 
-    module = import_module("capabilities.adapters.memories.lookup_evidence")
+    module = import_module("capabilities.tools.memories.lookup_evidence")
     monkeypatch.setattr(module, "EvidenceRepository", lambda: SimpleNamespace(get_by_ids=lookup))
     state.begin_plan(plan_factory(steps=[plan_step_factory(tool="memory_lookup_evidence", args={"evidence_ids": ["ev_1"]})]))
     run_executor(state)

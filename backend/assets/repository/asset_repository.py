@@ -77,8 +77,19 @@ class AssetRepository:
             AssetChunkRepository(self._conn).ensure_asset_chunk(file_asset)
             return file_asset
 
-    def delete_file(self, asset_id: UUID, *, user_id: str | None = None) -> bool:
+    def delete_file(
+        self,
+        asset_id: UUID,
+        *,
+        user_id: str | None = None,
+        origin: AssetOrigin | None = None,
+    ) -> bool:
         resolved_user_id = self._normalize_user_id(user_id)
+        origin_clause = ""
+        params: list[Any] = [asset_id, resolved_user_id, resolved_user_id, AssetType.FILE.value]
+        if origin is not None:
+            origin_clause = " AND origin = %s"
+            params.append(origin.value)
         with self._conn.cursor() as cur:
             cur.execute(
                 """
@@ -86,8 +97,8 @@ class AssetRepository:
                 WHERE id = %s
                   AND (user_id IS NULL OR (%s::text IS NOT NULL AND user_id = %s::text))
                   AND asset_type = %s
-                """,
-                (asset_id, resolved_user_id, resolved_user_id, AssetType.FILE.value),
+                """ + origin_clause,
+                params,
             )
             return cur.rowcount > 0
 
@@ -150,8 +161,19 @@ class AssetRepository:
             cur.execute("UPDATE file_assets SET storage_path = %s WHERE asset_id = %s", (storage_path, asset_id))
             return True
 
-    def get_file(self, asset_id: UUID, *, user_id: str | None = None) -> FileAsset | None:
+    def get_file(
+        self,
+        asset_id: UUID,
+        *,
+        user_id: str | None = None,
+        origin: AssetOrigin | None = None,
+    ) -> FileAsset | None:
         resolved_user_id = self._normalize_user_id(user_id)
+        origin_clause = ""
+        params: list[Any] = [asset_id, resolved_user_id, resolved_user_id, AssetType.FILE.value]
+        if origin is not None:
+            origin_clause = " AND a.origin = %s"
+            params.append(origin.value)
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
@@ -163,19 +185,29 @@ class AssetRepository:
                 WHERE a.id = %s
                   AND (a.user_id IS NULL OR (%s::text IS NOT NULL AND a.user_id = %s::text))
                   AND a.asset_type = %s
-                """,
-                (asset_id, resolved_user_id, resolved_user_id, AssetType.FILE.value),
+                """ + origin_clause,
+                params,
             )
             row = cur.fetchone()
             return self._file_from_row(row) if row else None
 
-    def list_files(self, user_id: str | None = None, *, query: str | None = None, limit: int = 100) -> list[FileAsset]:
+    def list_files(
+        self,
+        user_id: str | None = None,
+        *,
+        query: str | None = None,
+        limit: int = 100,
+        origin: AssetOrigin | None = None,
+    ) -> list[FileAsset]:
         resolved_user_id = self._normalize_user_id(user_id)
         query_text = query.strip() if isinstance(query, str) else ""
         query_clause = ""
         params: list[Any] = [resolved_user_id, resolved_user_id, AssetType.FILE.value]
+        if origin is not None:
+            query_clause += " AND a.origin = %s"
+            params.append(origin.value)
         if query_text:
-            query_clause = " AND a.name ILIKE %s"
+            query_clause += " AND a.name ILIKE %s"
             params.append(f"%{query_text}%")
         params.append(limit)
         with self._conn.cursor(row_factory=dict_row) as cur:

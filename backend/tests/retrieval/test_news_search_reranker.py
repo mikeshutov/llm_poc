@@ -1,5 +1,5 @@
 from integrations.brave.models import NewsSearchResponse
-from capabilities.adapters.search.candidate_mapper import (
+from capabilities.tools.search.candidate_mapper import (
     news_result_to_candidate,
     rerank_news_search_response,
 )

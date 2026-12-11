@@ -1,7 +1,7 @@
 import pytest
 
 from products.models.product_source import ProductSource
-from capabilities.adapters.products.find_products import search_products
+from capabilities.tools.products.find_products import search_products
 
 
 def test_product_search_supports_explicit_internal_web_and_both_sources(

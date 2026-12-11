@@ -34,7 +34,9 @@ export function ProviderCorner({ provider }: ProviderCornerProps) {
   return (
     <span
       aria-label={`${name} model provider`}
-      className={`pointer-events-none flex w-3.5 shrink-0 self-stretch items-center justify-center rounded-l-lg ${PROVIDER_COLORS[normalized] ?? "bg-marble-dim"}`}
+      className={`flex w-3.5 shrink-0 self-stretch items-center justify-center rounded-l-lg ${PROVIDER_COLORS[normalized] ?? "bg-marble-dim"}`}
+      role="img"
+      tabIndex={0}
       title={name}
     >
       {icon ? (

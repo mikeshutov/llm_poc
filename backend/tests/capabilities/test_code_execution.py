@@ -2,12 +2,8 @@ import io
 import tarfile
 from types import SimpleNamespace
 
-from capabilities.adapters.code.execution import (
-    CodeExecuteArgs,
-    CodeInputFile,
-    _copy_workspace_into_container,
-    _run_python_in_docker,
-)
+from capabilities.tools.code.models import CodeExecuteArgs, CodeInputFile
+from capabilities.tools.code.sandbox import SandboxCodeExecutor
 from common.config import UTF8_ENCODING
 
 
@@ -21,13 +17,13 @@ def test_code_execution_uses_restricted_docker_invocation(monkeypatch) -> None:
             return SimpleNamespace(stdout="4\n", stderr="", returncode=0)
         return SimpleNamespace(stdout="4\n", stderr="", returncode=0)
 
-    monkeypatch.setattr("capabilities.adapters.code.execution.subprocess.run", fake_run)
-    monkeypatch.setattr("capabilities.adapters.code.execution._copy_workspace_from_container", lambda *_args: "")
+    monkeypatch.setattr("capabilities.tools.code.execution.subprocess.run", fake_run)
+    monkeypatch.setattr(SandboxCodeExecutor, "copy_from_container", lambda *_args: ("", []))
 
-    result = _run_python_in_docker("print(2 + 2)", timeout_seconds=7)
+    result = SandboxCodeExecutor().execute("print(2 + 2)", timeout_seconds=7)
 
     command = next(command for command in captured["commands"] if command[1] == "create")
-    assert result.stdout == "4\n"
+    assert result.message == "Code execution completed. Read the generated workspace files for the results."
     assert "--network" in command and command[command.index("--network") + 1] == "none"
     assert "--read-only" in command
     assert "--cap-drop" in command and command[command.index("--cap-drop") + 1] == "ALL"
@@ -50,9 +46,9 @@ def test_selected_workspace_files_are_archived_for_sandbox_input(tmp_path, monke
         captured["kwargs"] = kwargs
         return SimpleNamespace(stdout=b"", stderr=b"", returncode=0)
 
-    monkeypatch.setattr("capabilities.adapters.code.execution.subprocess.run", fake_run)
+    monkeypatch.setattr("capabilities.tools.code.execution.subprocess.run", fake_run)
 
-    assert _copy_workspace_into_container("sandbox", [(source, "data.csv")]) == ""
+    assert SandboxCodeExecutor().copy_into_container("sandbox", [(source, "data.csv")]) == ""
     assert captured["command"] == [
         "docker", "exec", "--interactive", "sandbox", "tar", "-C", "/workspace", "-xf", "-"
     ]

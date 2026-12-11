@@ -9,7 +9,7 @@ from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.models.agent_checkpoint import AgentToolResult, Checkpoint, CheckpointState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.planning.prompts.planner_prompt import build_planner_prompt
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY
 from retrieval.evidence import ToolResult
 from tests.fixtures.evidence import selected_evidence

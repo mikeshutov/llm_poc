@@ -91,6 +91,7 @@ class AssetChunkRepository:
         *,
         asset_id: UUID | None = None,
         asset_type: str | None = None,
+        origin: str | None = None,
         content_type: AssetContentType | None = None,
         user_id: str | None = None,
         limit: int = 10,
@@ -107,6 +108,9 @@ class AssetChunkRepository:
         if asset_type:
             conditions.append("a.asset_type = %s")
             params.append(asset_type)
+        if origin:
+            conditions.append("a.origin = %s")
+            params.append(origin)
         if content_type == AssetContentType.IMAGE:
             conditions.append("fa.mime_type LIKE 'image/%%'")
         elif content_type == AssetContentType.TEXT:
