@@ -549,10 +549,12 @@ class ConversationRepository:
         after_message_index: Optional[int] = None,
         before_message_index: Optional[int] = None,
         newest_first: bool = False,
+        include_active: bool = False,
     ) -> list[ConversationRoundtrip]:
         with self._conn.cursor(row_factory=dict_row) as cur:
             order_direction = "DESC" if newest_first else "ASC"
             index_filter = ""
+            status_filter = "" if include_active else "AND rt.status = %s"
             params: list[Any] = [conversation_id]
             if after_message_index is not None:
                 index_filter = "AND rt.message_index > %s"
@@ -560,7 +562,9 @@ class ConversationRepository:
             elif before_message_index is not None:
                 index_filter = "AND rt.message_index < %s"
                 params.append(before_message_index)
-            params.extend([ConversationRoundtripStatus.COMPLETED.value, limit])
+            if not include_active:
+                params.append(ConversationRoundtripStatus.COMPLETED.value)
+            params.append(limit)
             cur.execute(
                 f"""
                 SELECT rt.id, rt.conversation_id, rt.message_index, rt.status,
@@ -569,7 +573,7 @@ class ConversationRepository:
                 FROM conversation_roundtrip rt
                 WHERE rt.conversation_id = %s
                   {index_filter}
-                  AND rt.status = %s
+                  {status_filter}
                 ORDER BY rt.message_index {order_direction}
                 LIMIT %s
                 """,

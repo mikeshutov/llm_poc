@@ -16,7 +16,6 @@ from capabilities.registry.constants import (
     TOOL_NAME_FILE_READ,
     TOOL_NAME_LOOKUP_EVIDENCE,
     TOOL_NAME_WEB_FETCH,
-    TOOL_NAME_WRITING_TEMPLATES,
     TOOL_NAME_FILE_EDIT,
     TOOL_NAME_FILE_SEARCH,
     TOOL_NAME_FILE_PROMOTE,
@@ -27,7 +26,6 @@ from capabilities.registry.tools import (
     MEMORY_TOOLS,
     TOOL_CATEGORIES,
     WEB_SEARCH_TOOLS,
-    WRITING_TOOLS,
     FILE_TOOLS,
     CHECKPOINT_TOOLS,
 )
@@ -39,7 +37,6 @@ _DOCUMENT_WRITING_TOOL_NAMES = {
     TOOL_NAME_FILE_SEARCH,
     TOOL_NAME_LOOKUP_EVIDENCE,
     TOOL_NAME_WEB_FETCH,
-    TOOL_NAME_WRITING_TEMPLATES,
     TOOL_NAME_FILE_EDIT,
     TOOL_NAME_FILE_SEARCH,
     TOOL_NAME_FILE_PROMOTE,
@@ -51,7 +48,7 @@ _DOCUMENT_WRITING_TOOL_NAMES = {
 def build_document_writing_profile() -> AgentProfile:
     static_tools = [
         tool
-        for tool in [*FILE_TOOLS, *MEMORY_TOOLS, *WEB_SEARCH_TOOLS, *WRITING_TOOLS]
+        for tool in [*FILE_TOOLS, *MEMORY_TOOLS, *WEB_SEARCH_TOOLS]
         if tool.name in _DOCUMENT_WRITING_TOOL_NAMES
     ]
     return AgentProfile(
