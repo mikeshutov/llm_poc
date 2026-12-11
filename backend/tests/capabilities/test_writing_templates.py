@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from capabilities.adapters.writing.templates import (
+from capabilities.tools.writing.templates import (
     WritingTemplate,
     load_writing_template_content,
     load_writing_templates,
@@ -113,7 +113,7 @@ def test_template_body_is_loaded_only_explicitly(writing_catalog_factory, tmp_pa
 
 
 def test_research_paper_template_contains_required_baseline_sections() -> None:
-    from capabilities.adapters.writing.templates import TEMPLATES_DIR
+    from capabilities.tools.writing.templates import TEMPLATES_DIR
 
     definitions = {template.id: template for template in load_writing_templates(TEMPLATES_DIR)}
     research = definitions["research-paper"]
@@ -142,7 +142,7 @@ def test_research_paper_template_contains_required_baseline_sections() -> None:
 
 
 def test_essay_template_contains_required_baseline_sections() -> None:
-    from capabilities.adapters.writing.templates import TEMPLATES_DIR
+    from capabilities.tools.writing.templates import TEMPLATES_DIR
 
     definitions = {template.id: template for template in load_writing_templates(TEMPLATES_DIR)}
     essay = definitions["essay"]

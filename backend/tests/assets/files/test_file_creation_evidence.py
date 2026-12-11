@@ -1,5 +1,5 @@
 from assets.files.writer import normalize_file_format as _normalize_format
-from capabilities.adapters.files.management import _file_created_result
+from capabilities.tools.files.management import _file_created_result
 
 
 def test_file_format_normalization_accepts_descriptive_and_mime_values() -> None:

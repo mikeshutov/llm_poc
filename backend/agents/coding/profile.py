@@ -13,9 +13,9 @@ from agent_runtime.models.agent_profile import (
     AgentProfile,
     AgentName,
 )
-from capabilities.adapters.math import calculate
-from capabilities.adapters.finance import get_crypto_historical_prices
-from capabilities.adapters.web import web_fetch
+from capabilities.tools.math import calculate
+from capabilities.tools.finance import get_crypto_historical_prices
+from capabilities.tools.web import web_fetch
 from capabilities.registry.constants import (
     TOOL_NAME_CALCULATE,
     TOOL_NAME_GET_CRYPTO_HISTORICAL_PRICES,

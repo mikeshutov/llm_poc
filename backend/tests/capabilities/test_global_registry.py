@@ -20,7 +20,7 @@ from common.cache.policy import ToolCachePolicy
 from capabilities.registry.models import RateLimitPolicy, Tool
 from capabilities.retry.policy import RetryPolicy
 from retrieval.evidence import ToolResult
-from capabilities.adapters.profile import USER_MANAGEMENT_TOOL
+from capabilities.tools.profile import USER_MANAGEMENT_TOOL
 
 
 def test_runtime_structured_tool_without_cache_policy_is_executable() -> None:

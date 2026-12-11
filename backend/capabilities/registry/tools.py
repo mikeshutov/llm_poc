@@ -21,54 +21,54 @@ from capabilities.registry.constants import (
     TOOL_CATEGORY_USER_PROFILE,
 )
 from common.config import get_env_bool, get_env_float, get_env_int
-from capabilities.adapters.books import search_books
-from capabilities.adapters.code import code_execute
-from capabilities.adapters.calendar import get_world_time, public_holidays_lookup
-from capabilities.adapters.files import (
+from capabilities.tools.books import search_books
+from capabilities.tools.code import code_execute
+from capabilities.tools.calendar import get_world_time, public_holidays_lookup
+from capabilities.tools.files import (
     get_file_by_id,
     search_asset_details,
     search_assets,
 )
-from capabilities.adapters.finance import (
+from capabilities.tools.finance import (
     exchange_rates_lookup,
     get_crypto_historical_prices,
     get_crypto_markets,
     get_stock_price,
 )
-from capabilities.adapters.food import search_cocktails, search_meals
-from capabilities.adapters.games import (
+from capabilities.tools.food import search_cocktails, search_meals
+from capabilities.tools.games import (
     get_commander_cards,
     get_commander_details,
     get_magic_card_rulings,
     search_magic_cards,
 )
-from capabilities.adapters.language import define_word
-from capabilities.adapters.location import get_caller_location
-from capabilities.adapters.math import calculate
-from capabilities.adapters.memories import (
+from capabilities.tools.language import define_word
+from capabilities.tools.location import get_caller_location
+from capabilities.tools.math import calculate
+from capabilities.tools.memories import (
     get_memory_detail,
     lookup_evidence,
     search_memories,
 )
-from capabilities.adapters.news import hn_search
-from capabilities.adapters.products import (
+from capabilities.tools.news import hn_search
+from capabilities.tools.products import (
     list_product_categories,
     search_products,
 )
-from capabilities.adapters.profile import (
+from capabilities.tools.profile import (
     USER_MANAGEMENT_TOOL,
 )
-from capabilities.adapters.search import (
+from capabilities.tools.search import (
     country_lookup,
     news_search,
     structured_facts_lookup,
     wikipedia_search,
 )
-from capabilities.adapters.web import generic_web_search, web_fetch
-from capabilities.adapters.weather import (
+from capabilities.tools.web import generic_web_search, web_fetch
+from capabilities.tools.weather import (
     get_weather,
 )
-from capabilities.adapters.workspace import (
+from capabilities.tools.workspace import (
     file_delete,
     file_edit,
     file_search,
@@ -76,7 +76,7 @@ from capabilities.adapters.workspace import (
     file_read,
     file_write,
 )
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from capabilities.registry.constants import TOOL_RESULT_TYPE_BOOK_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CALCULATION
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CODE_EXECUTION

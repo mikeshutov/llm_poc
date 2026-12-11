@@ -1,4 +1,4 @@
-from capabilities.adapters.user_attributes.user_attribute_evidence_metadata import (
+from capabilities.tools.user_attributes.user_attribute_evidence_metadata import (
     USER_ATTRIBUTE_OPERATION_CREATED,
     USER_ATTRIBUTE_OPERATION_UPDATED,
     UserAttributeEvidenceMetadata,

@@ -1,9 +1,9 @@
 from integrations.open_library.models import BookSearchResult
-from capabilities.adapters.books.candidate_mapper import (
+from capabilities.tools.books.candidate_mapper import (
     book_to_candidate,
     rerank_book_search_result,
 )
-from capabilities.adapters.books.constants import DEFAULT_BOOK_SEARCH_LIMIT
+from capabilities.tools.books.constants import DEFAULT_BOOK_SEARCH_LIMIT
 
 
 def test_book_to_candidate_maps_book_fields() -> None:

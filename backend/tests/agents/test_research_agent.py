@@ -111,9 +111,9 @@ def test_research_can_write_validate_and_handoff_a_distilled_brief(
         name=kwargs["name"], storage_path=kwargs["storage_path"], mime_type=kwargs["mime_type"],
         size_bytes=kwargs["size_bytes"],
     )
-    monkeypatch.setattr("capabilities.adapters.workspace.files.AssetRepository", lambda: repository)
-    monkeypatch.setattr("capabilities.adapters.workspace.files.scoped_file_path", lambda name, **kwargs: runtime_workspace / "managed" / name)
-    monkeypatch.setattr("capabilities.adapters.workspace.files.static_file_url", lambda path: "/api/files/user-123/artifacts/research-brief.md")
+    monkeypatch.setattr("capabilities.tools.workspace.files.AssetRepository", lambda: repository)
+    monkeypatch.setattr("capabilities.tools.workspace.files.scoped_file_path", lambda name, **kwargs: runtime_workspace / "managed" / name)
+    monkeypatch.setattr("capabilities.tools.workspace.files.static_file_url", lambda path: "/api/files/user-123/artifacts/research-brief.md")
     brief = "# Research brief\n\nVerified finding. [Primary source](https://example.com/source).\n\n## Gaps\nPublication date unconfirmed.\n"
     steps = [
         ("add_checkpoint", {"relevant_evidence": selected_evidence("ev_1"), "note": "Verified the useful finding."}),

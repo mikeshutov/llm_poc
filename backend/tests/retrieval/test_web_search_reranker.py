@@ -1,5 +1,5 @@
 from integrations.brave.models import WebSearchResponse
-from capabilities.adapters.search.candidate_mapper import rerank_web_search_response, web_search_result_to_candidate
+from capabilities.tools.search.candidate_mapper import rerank_web_search_response, web_search_result_to_candidate
 
 
 def test_web_search_result_to_candidate_maps_result_fields() -> None:

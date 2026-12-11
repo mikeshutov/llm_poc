@@ -4,8 +4,8 @@ import importlib
 
 from integrations.scryfall.models import MagicCardPriceEntry, ScryfallCardSearchResult
 from retrieval.evidence import ToolResult
-from capabilities.adapters.games.mtg_color_identity import apply_commander_color_identity_filter
-from capabilities.adapters.games.search_magic_cards import search_magic_cards
+from capabilities.tools.games.mtg_color_identity import apply_commander_color_identity_filter
+from capabilities.tools.games.search_magic_cards import search_magic_cards
 
 
 def test_search_magic_cards_returns_typed_result() -> None:
@@ -42,7 +42,7 @@ def test_search_magic_cards_returns_typed_result() -> None:
             )
 
     module = importlib.import_module(
-        "capabilities.adapters.games.search_magic_cards"
+        "capabilities.tools.games.search_magic_cards"
     )
     original_client = module._scryfall_client
     module._scryfall_client = FakeScryfallClient()
@@ -107,7 +107,7 @@ def test_search_magic_cards_applies_commander_color_identity_filter() -> None:
             )
 
     module = importlib.import_module(
-        "capabilities.adapters.games.search_magic_cards"
+        "capabilities.tools.games.search_magic_cards"
     )
     original_client = module._scryfall_client
     module._scryfall_client = FakeScryfallClient()
@@ -214,7 +214,7 @@ def test_search_magic_cards_can_include_pricing() -> None:
             )
 
     module = importlib.import_module(
-        "capabilities.adapters.games.search_magic_cards"
+        "capabilities.tools.games.search_magic_cards"
     )
     original_client = module._scryfall_client
     module._scryfall_client = FakeScryfallClient()
@@ -288,7 +288,7 @@ def test_search_magic_cards_supports_internal_pagination() -> None:
             )
 
     module = importlib.import_module(
-        "capabilities.adapters.games.search_magic_cards"
+        "capabilities.tools.games.search_magic_cards"
     )
     original_client = module._scryfall_client
     module._scryfall_client = FakeScryfallClient()

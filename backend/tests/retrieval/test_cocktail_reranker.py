@@ -1,5 +1,5 @@
 from integrations.cocktail_db.models import CocktailSearchResult
-from capabilities.adapters.food.candidate_mapper import (
+from capabilities.tools.food.candidate_mapper import (
     cocktail_to_candidate,
     rerank_cocktail_search_result,
 )

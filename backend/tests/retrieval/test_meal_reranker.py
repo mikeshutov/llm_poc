@@ -1,5 +1,5 @@
 from integrations.meal_db.models import MealSearchResult
-from capabilities.adapters.food.candidate_mapper import meal_to_candidate, rerank_meal_search_result
+from capabilities.tools.food.candidate_mapper import meal_to_candidate, rerank_meal_search_result
 
 
 def test_meal_to_candidate_maps_meal_fields() -> None:

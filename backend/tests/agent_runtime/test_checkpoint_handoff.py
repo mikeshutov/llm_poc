@@ -1,7 +1,7 @@
 from agent_runtime.context import bind_agent_context
 from agent_runtime.execution.tool_executor import _agent_completion_result
 from agent_runtime.models.agent_checkpoint import AgentToolResult
-from capabilities.adapters.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.checkpoint import add_checkpoint
 from retrieval.evidence import ToolResult
 from tests.fixtures.evidence import selected_evidence
 

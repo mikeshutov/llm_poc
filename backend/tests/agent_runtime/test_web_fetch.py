@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from integrations.web_fetch.client import WebFetchClient, WebFetchError
-from capabilities.adapters.web.web_fetch import web_fetch
+from capabilities.tools.web.web_fetch import web_fetch
 
 
 @pytest.mark.parametrize("content_type", ["application/pdf", "application/octet-stream"])
@@ -65,7 +65,7 @@ def test_web_fetch_client_extracts_page_details(http_response_factory, monkeypat
 
 
 def test_web_fetch_returns_typed_tool_result(monkeypatch) -> None:
-    web_fetch_module = importlib.import_module("capabilities.adapters.web.web_fetch")
+    web_fetch_module = importlib.import_module("capabilities.tools.web.web_fetch")
     monkeypatch.setattr(
         web_fetch_module._client,
         "fetch",

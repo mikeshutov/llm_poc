@@ -7,11 +7,11 @@ from agent_runtime.models.agent_profile import (
     AgentProfile,
     AgentName,
 )
-from capabilities.adapters.profile import (
+from capabilities.tools.profile import (
     update_user_names,
     update_user_tone,
 )
-from capabilities.adapters.user_attributes import upsert_user_attribute
+from capabilities.tools.user_attributes import upsert_user_attribute
 from capabilities.registry.tools import TOOL_CATEGORIES
 from agents.profile_management.prompts import build_profile_management_rules
 

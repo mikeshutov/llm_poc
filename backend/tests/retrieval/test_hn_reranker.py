@@ -1,9 +1,9 @@
 from integrations.hn_algolia.models import HnSearchResult
-from capabilities.adapters.news.candidate_mapper import (
+from capabilities.tools.news.candidate_mapper import (
     hn_hit_to_candidate,
     rerank_hn_search_result,
 )
-from capabilities.adapters.news.constants import DEFAULT_HN_SEARCH_LIMIT
+from capabilities.tools.news.constants import DEFAULT_HN_SEARCH_LIMIT
 
 
 def test_hn_hit_to_candidate_maps_hit_fields() -> None:

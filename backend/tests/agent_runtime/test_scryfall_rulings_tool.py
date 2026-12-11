@@ -4,7 +4,7 @@ import importlib
 
 from integrations.scryfall.models import ScryfallCard, ScryfallRulingList
 from retrieval.evidence import ToolResult
-from capabilities.adapters.games.get_magic_card_rulings import get_magic_card_rulings
+from capabilities.tools.games.get_magic_card_rulings import get_magic_card_rulings
 
 
 def test_get_magic_card_rulings_returns_typed_result() -> None:
@@ -49,7 +49,7 @@ def test_get_magic_card_rulings_returns_typed_result() -> None:
             )
 
     module = importlib.import_module(
-        "capabilities.adapters.games.get_magic_card_rulings"
+        "capabilities.tools.games.get_magic_card_rulings"
     )
     original_client = module._scryfall_client
     module._scryfall_client = FakeScryfallClient()

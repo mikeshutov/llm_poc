@@ -6,8 +6,8 @@ import importlib
 from agent_runtime.context import bind_agent_context
 from agents.profile_management.profile import build_profile_management_profile
 from agents.profile_management.prompts import build_profile_management_rules
-from capabilities.adapters.profile.update_user_names import update_user_names
-from capabilities.adapters.profile.update_user_tone import update_user_tone
+from capabilities.tools.profile.update_user_names import update_user_names
+from capabilities.tools.profile.update_user_tone import update_user_tone
 from personalization.profile.models import UserProfile
 from personalization.tone.models import TonePreferences
 from retrieval.evidence import ToolResult
@@ -37,7 +37,7 @@ def test_update_user_names_updates_supplied_fields_and_ignores_empty_fields(agen
             self.profile.display_name = kwargs["display_name"]
             return self.profile
 
-    module = importlib.import_module("capabilities.adapters.profile.update_user_names")
+    module = importlib.import_module("capabilities.tools.profile.update_user_names")
     fake_repo = FakeProfileRepo()
     original_repo_getter = module.get_user_profile_repo
     module.get_user_profile_repo = lambda: fake_repo
@@ -76,7 +76,7 @@ def test_update_user_tone_merges_with_existing_preferences(agent_state_factory) 
             self.profile.tone = self.updated_tone
             return self.profile
 
-    module = importlib.import_module("capabilities.adapters.profile.update_user_tone")
+    module = importlib.import_module("capabilities.tools.profile.update_user_tone")
     fake_repo = FakeProfileRepo()
     original_repo_getter = module.get_user_profile_repo
     module.get_user_profile_repo = lambda: fake_repo

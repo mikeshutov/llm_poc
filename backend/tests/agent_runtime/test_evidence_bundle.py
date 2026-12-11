@@ -8,7 +8,7 @@ from integrations.brave.models import NewsSearchResponse, WebSearchResponse
 from integrations.meal_db.models import MealSearchResult
 from integrations.wikidata.models import SparqlResult
 from retrieval.evidence import EvidenceView
-from capabilities.adapters.search.wikipedia_search import WikipediaSearchResponse
+from capabilities.tools.search.wikipedia_search import WikipediaSearchResponse
 from integrations.wikipedia.models import WikipediaPageSummary, WikipediaSearchResult
 from retrieval.evidence import ToolMetadata, ToolResult
 from agent_runtime.models.plan import Plan
@@ -16,13 +16,13 @@ from retrieval.evidence_store import (
     build_evidence_bundle_from_tool_results,
     build_evidence_steps_from_tool_results,
 )
-from capabilities.adapters.food.search_meals import _tool_result as meal_tool_result
-from capabilities.adapters.web.generic_web_search import _web_search_tool_result
-from capabilities.adapters.search.structured_facts_lookup import _tool_result as structured_facts_tool_result
-from capabilities.adapters.search.wikipedia_search import _tool_result as wikipedia_tool_result
+from capabilities.tools.food.search_meals import _tool_result as meal_tool_result
+from capabilities.tools.web.generic_web_search import _web_search_tool_result
+from capabilities.tools.search.structured_facts_lookup import _tool_result as structured_facts_tool_result
+from capabilities.tools.search.wikipedia_search import _tool_result as wikipedia_tool_result
 from integrations.open_meteo.models import CurrentWeather, GeocodedLocation
-from capabilities.adapters.search.brave_news_search import _tool_result as news_tool_result
-from capabilities.adapters.weather.get_current_weather import CurrentWeatherResult, _tool_result as current_weather_tool_result
+from capabilities.tools.search.brave_news_search import _tool_result as news_tool_result
+from capabilities.tools.weather.get_current_weather import CurrentWeatherResult, _tool_result as current_weather_tool_result
 
 
 @dataclass
