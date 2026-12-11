@@ -82,8 +82,7 @@ DISCOVERY_METADATA: dict[str, ToolDiscoveryMetadata] = {
     "file_edit": ToolDiscoveryMetadata("Edit a workspace file", TOOL_DISCOVERY_CATEGORY_FILE_MANAGEMENT, "Apply a targeted text replacement to a file in the current conversation workspace.", ("modify file", "replace text", "workspace"), version=2),
     "file_delete": ToolDiscoveryMetadata("Delete a workspace file", TOOL_DISCOVERY_CATEGORY_FILE_MANAGEMENT, "Remove a file from the current conversation workspace.", ("remove file", "delete file", "workspace"), version=2),
     "file_promote": ToolDiscoveryMetadata("Promote a workspace file", TOOL_DISCOVERY_CATEGORY_FILE_MANAGEMENT, "Publish completed conversation workspace files as managed artifacts.", ("publish file", "artifact", "download"), version=3),
-    "user_update_names": ToolDiscoveryMetadata("Update user names", TOOL_DISCOVERY_CATEGORY_USER_PROFILE, "Update any explicitly provided display, first, or last name fields; empty fields remain unchanged."),
-    "user_update_tone": ToolDiscoveryMetadata("Update user tone preferences", TOOL_DISCOVERY_CATEGORY_USER_PROFILE, "Store durable preferences for response tone, directness, humor, and technical depth."),
+    "user_management": ToolDiscoveryMetadata("User profile management", TOOL_DISCOVERY_CATEGORY_USER_PROFILE, "Manage durable user profile information such as names, preferences, tone, and user attributes.", ("profile", "preferences", "user information")),
 }
 
 def get_tool_discovery_metadata(tool_name: str) -> ToolDiscoveryMetadata:

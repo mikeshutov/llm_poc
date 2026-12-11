@@ -30,7 +30,7 @@ from capabilities.registry.constants import (
     TOOL_NAME_WEB_FETCH,
 )
 from capabilities.registry.tools import MEMORY_TOOLS
-from capabilities.registry.tools import CHECKPOINT_TOOLS, FILE_TOOLS
+from capabilities.registry.tools import FILE_TOOLS
 from agents.coding.prompts import build_coding_prompt
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -73,7 +73,7 @@ def build_coding_profile() -> AgentProfile:
             "Do not wrap source code in Markdown."
         ),
         allowed_categories={TOOL_CATEGORY_MATH, TOOL_CATEGORY_FINANCE, TOOL_CATEGORY_FINANCE_CRYPTO, TOOL_CATEGORY_CODE_EXECUTION},
-        static_tools=[*static_tools, *CHECKPOINT_TOOLS],
+        static_tools=static_tools,
         execution_strategy=AgentExecutionStrategy.PLANNER_EXECUTOR_EVALUATOR,
         can_delegate_agents=True,
         default_available_agent_names={AgentName.DELEGATE},

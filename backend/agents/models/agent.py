@@ -6,7 +6,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from capabilities.registry.tools import CHECKPOINT_TOOLS
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentKind, AgentProfile
 
@@ -55,7 +54,7 @@ class Agent(BaseModel):
             execution_strategy=self.execution_strategy,
             allowed_categories=set(self.allowed_categories),
             planner_instruction=self.planner_instruction,
-            static_tools=[] if self.execution_strategy == AgentExecutionStrategy.DIRECT_RETURN else list(CHECKPOINT_TOOLS),
+            static_tools=[],
             delegatable=True,
             max_turns=self.max_turns,
         )

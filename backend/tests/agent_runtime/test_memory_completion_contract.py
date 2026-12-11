@@ -176,7 +176,7 @@ def test_database_agents_are_not_instructed_to_use_unavailable_memory(
     prompt, tools = builder(state)
 
     assert profile.uses_checkpoints == (strategy != AgentExecutionStrategy.DIRECT_RETURN)
-    assert ("add_checkpoint" in {tool.name for tool in tools}) == profile.uses_checkpoints
+    assert "add_checkpoint" not in {tool.name for tool in tools}
 
 
 def test_profile_management_has_no_impossible_memory_instructions(agent_state_factory):

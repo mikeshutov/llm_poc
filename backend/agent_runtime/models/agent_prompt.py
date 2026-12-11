@@ -2,15 +2,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from functools import lru_cache
 from typing import Any
 
 from pydantic import BaseModel, Field
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-import tiktoken
-
-from common.config import CHUNK_ENCODING, ROLE_ASSISTANT, ROLE_TOOL, ROLE_USER
+from common.config import ROLE_ASSISTANT, ROLE_TOOL, ROLE_USER
 from common.data import bounded_json_value, is_meaningful_prompt_value, prune_empty_prompt_values
+from common.tokenization import count_tokens
 from personalization.profile.models import UserProfile
 from conversation.models.context import ConversationContext
 from conversation.models.messages import ConversationMessageKind
@@ -76,26 +74,6 @@ INPUT_SECTION_KEYS = (
     PromptSectionKeys.QUESTION_ANSWERS,
 )
 OUTPUT_CONTRACT_SECTION_KEYS = (PromptSectionKeys.SCHEMA,)
-
-@lru_cache(maxsize=1)
-def _get_prompt_encoding():
-    try:
-        return tiktoken.get_encoding(CHUNK_ENCODING)
-    except Exception:
-        return None
-
-
-def _count_prompt_tokens(text: str) -> int:
-    if not text:
-        return 0
-    encoding = _get_prompt_encoding()
-    if encoding is None:
-        return max(1, (len(text) + 3) // 4)
-    try:
-        return len(encoding.encode(text))
-    except Exception:
-        return max(1, (len(text) + 3) // 4)
-
 
 @dataclass
 class AgentPrompt:
@@ -334,7 +312,7 @@ class AgentPrompt:
         return value
 
     def prompt_token_count(self) -> int:
-        return _count_prompt_tokens(self.build())
+        return count_tokens(self.build())
 
     @staticmethod
     def _serialize_json(value: Any, default: Any = str) -> str:

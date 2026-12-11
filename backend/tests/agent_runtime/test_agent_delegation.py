@@ -1,9 +1,16 @@
+from uuid import uuid4
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
 from agent_runtime.planning.tool_wrapper import build_tools
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register_agent_tools
 from agent_runtime.tool_manager import ToolManager
+import agent_runtime.tool_manager as tool_manager_module
 from agent_runtime.execution.tool_executor import run_executor
 from agents.document_writing.profile import DOCUMENT_WRITING_PROFILE, DocumentWritingDelegationArgs
 from capabilities.discovery.models import AvailableAgent, CapabilityDiscoveryResult
+from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
+from capabilities.registry.tools import CHECKPOINT_TOOLS
 
 
 def test_agent_tool_receives_explicit_task_and_normalizes_evidence(
@@ -91,6 +98,40 @@ def test_non_delegating_agent_exposes_no_delegation_targets(
     register_agent_tools([agent_profile_factory(name="other", scope="main_agent")])
 
     assert ToolManager().get_eligible_agent_tools(parent) == []
+
+
+def test_checkpoint_tool_ignores_non_tool_context(agent_profile_factory, agent_state_factory, monkeypatch) -> None:
+    monkeypatch.setattr(tool_manager_module, "CHECKPOINT_TOOL_TOKEN_THRESHOLD", 100)
+    state = agent_state_factory(profile=agent_profile_factory(static_tools=list(CHECKPOINT_TOOLS)))
+    state.reasoner_message_history = [HumanMessage(content="context " * 500)]
+
+    visible, _ = ToolManager().get_eligible_tools_with_rules(state)
+
+    assert TOOL_NAME_ADD_CHECKPOINT not in {tool.name for tool in visible}
+
+
+def test_checkpoint_tool_is_exposed_after_tool_context_threshold(agent_profile_factory, agent_state_factory, monkeypatch) -> None:
+    monkeypatch.setattr(tool_manager_module, "CHECKPOINT_TOOL_TOKEN_THRESHOLD", 100)
+    state = agent_state_factory(
+        profile=agent_profile_factory(static_tools=list(CHECKPOINT_TOOLS)),
+    )
+    state.reasoner_message_history = [
+        AIMessage(content="", tool_calls=[{
+            "id": str(uuid4()),
+            "type": "tool_call",
+            "name": "some_tool",
+            "args": {"query": "tool call " * 100},
+        }]),
+        ToolMessage(
+            content="tool response " * 100,
+            tool_call_id=str(uuid4()),
+            name="some_tool",
+        ),
+    ]
+
+    visible, _ = ToolManager().get_eligible_tools_with_rules(state)
+
+    assert TOOL_NAME_ADD_CHECKPOINT in {tool.name for tool in visible}
 
 
 def test_delegated_agent_execution_rejects_self_delegation(

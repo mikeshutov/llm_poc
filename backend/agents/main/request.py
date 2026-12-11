@@ -17,13 +17,9 @@ from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisRe
 from agent_runtime.context import bind_agent_context
 from agents.main.agent import MainReasonerStrategy
 from capabilities.adapters.math import calculate
-from capabilities.adapters.profile import (
-    USER_MANAGEMENT_TOOL,
-)
 from capabilities.discovery.discover_capabilities_tool import (
     CAPABILITY_DISCOVERY_TOOL,
 )
-from capabilities.registry.tools import CHECKPOINT_TOOLS
 from capabilities.adapters.questions import ASK_QUESTIONS_TOOL
 from capabilities.registry.constants import TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
@@ -84,10 +80,8 @@ TOP_LEVEL_PROFILE = AgentProfile(
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
     static_tools=[
         CAPABILITY_DISCOVERY_TOOL,
-        USER_MANAGEMENT_TOOL,
         calculate,
         ASK_QUESTIONS_TOOL,
-        *CHECKPOINT_TOOLS,
     ],
     include_user_profile=True,
     planner_instruction="Use the available tools to complete the user's request.",

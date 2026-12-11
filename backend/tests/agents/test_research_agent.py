@@ -27,7 +27,6 @@ def test_research_agent_records_a_structured_checkpoint_handoff() -> None:
     }
     assert not {TOOL_CATEGORY_FILE_MANAGEMENT, "profile"}.intersection(RESEARCH_PROFILE.allowed_category_names())
     assert {tool.name for tool in RESEARCH_PROFILE.static_tools} >= {
-        "add_checkpoint",
         "memory_lookup_evidence",
         "file_write",
         "file_read",
@@ -53,7 +52,6 @@ def test_research_rules_use_web_search_query_text_argument() -> None:
 
     assert "query_text" in rules
     assert "not `query`" in rules
-    assert "checkpoint notes" in rules
     assert "research-{topic}.md" not in rules
     assert "document-writing agent" in rules
 
@@ -85,12 +83,11 @@ def test_research_delegation_guidance_is_optional_and_profile_driven(agent_state
 def test_research_brief_distills_selected_evidence_before_completion(agent_state_factory):
     state = agent_state_factory(profile=RESEARCH_PROFILE)
     prompt, tools = build_planner_prompt(state)
-    assert "distills all evidence selected as relevant in your checkpoints" in prompt.instruction
+    assert "distills all evidence selected as relevant" in prompt.instruction
     assert "omit discarded results and raw tool output" in prompt.instruction
     assert "source links for durable citations" in prompt.instruction
     assert "Read the file back" in prompt.instruction
     assert "promote it with file_promote" in prompt.instruction
-    assert "Record the brief filename in a checkpoint before completing" in prompt.instruction
     assert "Do not create, write, validate, or promote" not in prompt.instruction
     assert {"memory_lookup_evidence", "file_write", "file_read", "file_promote"} <= {
         tool.name for tool in tools

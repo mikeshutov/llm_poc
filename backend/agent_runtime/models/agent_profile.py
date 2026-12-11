@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 
 from llm.conversation_model_config import EVALUATOR_STAGE, PLANNER_STAGE
 from capabilities.registry.tools import TOOL_CATEGORIES
-from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 from agent_runtime.planning.prompts.planner_rules import DEFAULT_PLANNER_PROMPT_INSTRUCTION
 
 class AgentName(StrEnum):
@@ -134,4 +133,4 @@ class AgentProfile:
 
     @property
     def uses_checkpoints(self) -> bool:
-        return self.execution_strategy != AgentExecutionStrategy.DIRECT_RETURN and TOOL_NAME_ADD_CHECKPOINT in self.tools_by_name
+        return self.execution_strategy != AgentExecutionStrategy.DIRECT_RETURN

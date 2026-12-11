@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from threading import Lock, RLock
 from time import monotonic, sleep
@@ -179,7 +180,7 @@ class ToolRegistry:
                 return True
         return False
 
-    def call_tool(self, name: str, tool_input: Any = None, *, allowed_tool_names: set[str] | None = None) -> Any:
+    def call_tool(self, name: str, tool_input: Any = None, *, allowed_tool_names: Collection[str] | None = None) -> Any:
         if allowed_tool_names is not None and name not in allowed_tool_names:
             raise DisallowedToolError(f"Tool '{name}' is not allowed for this agent.")
         tool = self.get(name)
@@ -330,7 +331,7 @@ def register_agent_tools(profiles, *, user_id: str | None = None) -> None:
             GLOBAL_TOOL_REGISTRY.register(build_agent_tool(profile), user_id=owner, replace=existing is not None)
 
 
-def call_tool(name: str, tool_input: Any = None, allowed_tool_names: set[str] | None = None) -> Any:
+def call_tool(name: str, tool_input: Any = None, allowed_tool_names: Collection[str] | None = None) -> Any:
     register_default_tools()
     if allowed_tool_names is None and name in AGENT_ONLY_TOOL_NAMES:
         raise DisallowedToolError(f"Tool '{name}' is restricted to authorized agent profiles.")
