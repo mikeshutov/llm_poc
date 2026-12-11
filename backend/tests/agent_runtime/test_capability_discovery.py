@@ -150,14 +150,14 @@ def test_capability_discovery_limits_ranked_results_to_five(monkeypatch, agent_s
     assert len(result.agents) <= 5
 
 
-def test_capability_discovery_excludes_static_tools_and_profile_agent(monkeypatch, agent_state_factory) -> None:
+def test_capability_discovery_excludes_internal_profile_tools_and_profile_agent(monkeypatch, agent_state_factory) -> None:
     monkeypatch.setattr(discover_module, "embed_text", lambda _: [1.0, 0.0])
     state = agent_state_factory(task="Find anything")
 
     result = capability_discovery(state)
 
     assert "discover_capabilities" not in {tool.name for tool in result.tools}
-    assert "user_management" not in {tool.name for tool in result.tools}
+    assert "user_management" in {tool.name for tool in result.tools}
     assert "profile_management" not in {agent.agent for agent in result.agents}
 
 

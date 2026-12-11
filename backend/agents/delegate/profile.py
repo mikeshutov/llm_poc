@@ -6,7 +6,7 @@ from agent_runtime.models.agent_profile import (
     AgentProfile,
 )
 from capabilities.discovery.discover_capabilities_tool import CAPABILITY_DISCOVERY_TOOL
-from capabilities.registry.tools import CHECKPOINT_TOOLS, FILE_TOOLS
+from capabilities.registry.tools import FILE_TOOLS
 from capabilities.registry.constants import (
     TOOL_CATEGORY_PRODUCTS,
     TOOL_CATEGORY_WEATHER,
@@ -63,7 +63,7 @@ def build_delegate_profile() -> AgentProfile:
             TOOL_CATEGORY_WORKSPACE,
         },
         static_tools=[
-            CAPABILITY_DISCOVERY_TOOL, *CHECKPOINT_TOOLS,
+            CAPABILITY_DISCOVERY_TOOL,
             *(tool for tool in FILE_TOOLS if tool.name in {
                 TOOL_NAME_FILE_WRITE, TOOL_NAME_FILE_EDIT, TOOL_NAME_FILE_PROMOTE,
             }),

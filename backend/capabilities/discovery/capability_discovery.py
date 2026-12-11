@@ -5,6 +5,7 @@ import os
 import re
 from time import perf_counter
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Collection
 from typing import Any
 
 from llm.clients.embeddings import embed_text
@@ -25,7 +26,12 @@ from agents.repository.repo_factory import get_agent_repo
 
 MAX_DISCOVERED_CAPABILITIES = 5
 RUNTIME_DISCOVERY_TOOL_NAME = "discover_capabilities"
-STATIC_CAPABILITY_TOOL_NAMES = {RUNTIME_DISCOVERY_TOOL_NAME, "user_management"}
+STATIC_CAPABILITY_TOOL_NAMES = {
+    RUNTIME_DISCOVERY_TOOL_NAME,
+    "user_update_names",
+    "user_update_tone",
+    "user_upsert_attribute",
+}
 RETRIEVAL_K = max(
     MAX_DISCOVERED_CAPABILITIES,
     int(os.getenv("CAPABILITY_DISCOVERY_RETRIEVAL_TOP_K", "20")),
@@ -173,7 +179,7 @@ def _build_tool_candidates() -> list[tuple[str, str, AvailableTool]]:
 def _discover_persisted_tools(
     query: str,
     query_embedding: list[float] | None,
-    allowed_tool_names: set[str] | None = None,
+    allowed_tool_names: Collection[str] | None = None,
 ) -> list[tuple[float, AvailableTool]]:
     if query_embedding is None:
         return []
@@ -290,7 +296,7 @@ def capability_discovery(
     *,
     include_agents: bool = True,
     query: str | None = None,
-    allowed_tool_names: set[str] | None = None,
+    allowed_tool_names: Collection[str] | None = None,
 ) -> CapabilityDiscoveryResult:
     """Find concrete capabilities relevant to the current request.
 

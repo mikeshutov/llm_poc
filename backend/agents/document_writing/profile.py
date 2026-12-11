@@ -27,7 +27,6 @@ from capabilities.registry.tools import (
     TOOL_CATEGORIES,
     WEB_SEARCH_TOOLS,
     FILE_TOOLS,
-    CHECKPOINT_TOOLS,
 )
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 
@@ -67,7 +66,7 @@ def build_document_writing_profile() -> AgentProfile:
         ),
         allowed_categories=set(),
         excluded_categories=set(TOOL_CATEGORIES),
-        static_tools=[*static_tools, *CHECKPOINT_TOOLS],
+        static_tools=static_tools,
         execution_strategy=AgentExecutionStrategy.REACT,
         delegatable=True,
         planner_instruction=(

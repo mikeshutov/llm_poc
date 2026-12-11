@@ -18,6 +18,7 @@ TOOL_CATEGORY_FILE_MANAGEMENT = "file_management"
 TOOL_CATEGORY_WRITING = "writing"
 TOOL_CATEGORY_WORKSPACE = "workspace"
 TOOL_CATEGORY_AGENTS = "agents"
+TOOL_CATEGORY_USER_PROFILE = "user_profile"
 
 # Discovery labels are indexed text, distinct from profile permission keys.
 TOOL_DISCOVERY_CATEGORY_INTERNAL_PRODUCTS = "internal products"

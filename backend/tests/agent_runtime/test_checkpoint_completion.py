@@ -30,9 +30,9 @@ from retrieval.evidence import ToolResult
 @pytest.mark.parametrize("profile", [
     TOP_LEVEL_PROFILE, CODING_PROFILE, DELEGATE_PROFILE, DOCUMENT_WRITING_PROFILE, RESEARCH_PROFILE,
 ], ids=lambda profile: profile.name)
-def test_iterative_profiles_explicitly_enable_checkpoints(profile):
+def test_iterative_profiles_enable_checkpoint_completion(profile):
     assert profile.uses_checkpoints
-    assert "add_checkpoint" in profile.tool_names
+    assert "add_checkpoint" not in profile.tool_names
     assert "task_completed=true" not in profile.planner_instruction
 
 

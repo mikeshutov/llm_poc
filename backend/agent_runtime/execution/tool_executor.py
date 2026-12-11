@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Collection
 from copy import deepcopy
 from contextvars import copy_context
 from dataclasses import dataclass
@@ -102,7 +103,7 @@ def execute_step(
     step: PlanStep,
     *,
     tool_results_by_step_id: dict[str, ToolResult],
-    allowed_tool_names: set[str] | None,
+    allowed_tool_names: Collection[str] | None,
     resolved_args: dict[str, Any] | None = None,
     rejection_reason: str = "",
 ) -> StepExecutionResult:
@@ -213,7 +214,9 @@ def execute_agent_tool(
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
                 delegated_run.inputs.discovered_capabilities = capability_discovery(
                     delegated_run, include_agents=False, query=delegated_run.inputs.task,
-                    allowed_tool_names=ToolManager().get_profile_tool_names(delegated_run),
+                    allowed_tool_names=ToolManager().get_tool_names(
+                        ToolManager().get_available_tools(delegated_run),
+                    ),
                 )
             completed = agent_registry.get(profile)(delegated_run)
         except AgentStatePersistenceError:

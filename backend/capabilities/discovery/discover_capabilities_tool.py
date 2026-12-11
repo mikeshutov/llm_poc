@@ -24,7 +24,7 @@ def _discover(prompt: str) -> dict[str, Any]:
     tool_manager = ToolManager()
     result = capability_discovery(
         state, include_agents=state.agent_profile.can_delegate_agents, query=query,
-        allowed_tool_names=tool_manager.get_profile_tool_names(state),
+        allowed_tool_names=tool_manager.get_tool_names(tool_manager.get_available_tools(state)),
     )
     state.inputs.discovered_capabilities = result
     payload = {

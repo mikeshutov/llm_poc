@@ -31,7 +31,9 @@ def enrich_state(
                 capability_lookup,
                 capability_state,
                 include_agents=include_agents,
-                allowed_tool_names=tool_manager.get_profile_tool_names(capability_state),
+                allowed_tool_names=tool_manager.get_tool_names(
+                    tool_manager.get_available_tools(capability_state),
+                ),
             )
             main_state.discovered_attribute_types = attribute_future.result()
             main_state.discovered_capabilities = capability_future.result()

@@ -18,6 +18,7 @@ from capabilities.registry.constants import (
     TOOL_CATEGORY_FILE_MANAGEMENT,
     TOOL_CATEGORY_WRITING,
     TOOL_CATEGORY_WORKSPACE,
+    TOOL_CATEGORY_USER_PROFILE,
 )
 from common.config import get_env_bool, get_env_float, get_env_int
 from capabilities.adapters.books import search_books
@@ -55,8 +56,7 @@ from capabilities.adapters.products import (
     search_products,
 )
 from capabilities.adapters.profile import (
-    update_user_names,
-    update_user_tone,
+    USER_MANAGEMENT_TOOL,
 )
 from capabilities.adapters.search import (
     country_lookup,
@@ -163,7 +163,7 @@ FOOD_TOOLS = [
     Tool(search_cocktails, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_COCKTAIL_RESULTS, cache_policy=ToolCachePolicy(3600)),
 ]
 MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_CALCULATION, cache_policy=ToolCachePolicy(86400))]
-CODE_EXECUTION_TOOLS = [Tool(code_execute, result_type=TOOL_RESULT_TYPE_CODE_EXECUTION, version=2)]
+CODE_EXECUTION_TOOLS = [Tool(code_execute, result_type=TOOL_RESULT_TYPE_CODE_EXECUTION, version=3)]
 GAMES_TOOLS = [
     Tool(get_commander_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_DECKS, cache_policy=ToolCachePolicy(3600)),
     Tool(get_commander_cards, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CARD_RESULTS, cache_policy=ToolCachePolicy(3600)),
@@ -179,7 +179,7 @@ ASSET_TOOLS = [Tool(search_assets, can_run_concurrently=True, result_type=TOOL_R
 WRITING_TOOLS: list[Tool] = []
 FILE_READ_TOOLS = [
     Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
-    Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=1),
+    Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=2),
 ]
 FILE_COMMON_TOOLS = [
     Tool(file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
@@ -196,23 +196,10 @@ FILE_TOOLS = [*FILE_COMMON_TOOLS, *FILE_PROMOTION_TOOLS]
 FILE_MUTATION_TOOLS = [
     tool for tool in FILE_COMMON_TOOLS if tool.name not in {item.name for item in FILE_READ_TOOLS}
 ]
-PROFILE_TOOLS = [
+USER_MANAGEMENT_TOOLS = [
     Tool(
-        update_user_names,
+        USER_MANAGEMENT_TOOL,
         result_type=TOOL_RESULT_TYPE_PROFILE,
-        rules=(
-            "Pass only the supplied name fields; leave other fields empty so they remain unchanged.",
-            "Use only for names explicitly provided by the user; do not infer or guess values.",
-        ),
-    ),
-    Tool(
-        update_user_tone,
-        result_type=TOOL_RESULT_TYPE_TONE,
-        rules=(
-            "Use only when the user clearly expresses an ongoing preference for how responses should sound or be structured.",
-            "Pass confidence from 0 to 1; values below 0.9 are rejected.",
-            "Pass only explicitly supported fields, preserve other stored fields, and do not call when requested values are already stored.",
-        ),
     ),
 ]
 
@@ -329,9 +316,13 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
             "Use file_read to inspect a workspace file; do not modify workspace files through this category.",
         ],
     ),
+    TOOL_CATEGORY_USER_PROFILE: ToolCategory(
+        tools=USER_MANAGEMENT_TOOLS,
+        description="Delegate durable user profile updates to the profile-management agent.",
+    ),
 }
 
-tools = [*PRODUCT_TOOLS, *WEATHER_TOOLS, *FINANCE_TOOLS, *CRYPTO_TOOLS, *WEB_SEARCH_TOOLS, *KNOWLEDGE_TOOLS, *CALENDAR_TOOLS, *LOCATION_TOOLS, *BOOKS_TOOLS, *LANGUAGE_TOOLS, *FOOD_TOOLS, *MATH_TOOLS, *CODE_EXECUTION_TOOLS, *GAMES_TOOLS, *MEMORY_TOOLS, *ASSET_TOOLS, *WRITING_TOOLS, *PROFILE_TOOLS, *FILE_TOOLS]
+tools = [*PRODUCT_TOOLS, *WEATHER_TOOLS, *FINANCE_TOOLS, *CRYPTO_TOOLS, *WEB_SEARCH_TOOLS, *KNOWLEDGE_TOOLS, *CALENDAR_TOOLS, *LOCATION_TOOLS, *BOOKS_TOOLS, *LANGUAGE_TOOLS, *FOOD_TOOLS, *MATH_TOOLS, *CODE_EXECUTION_TOOLS, *GAMES_TOOLS, *MEMORY_TOOLS, *ASSET_TOOLS, *WRITING_TOOLS, *USER_MANAGEMENT_TOOLS, *FILE_TOOLS]
 
 TOOLS_BY_NAME = {tool.name: tool for tool in tools}
 

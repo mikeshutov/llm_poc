@@ -19,6 +19,7 @@ from capabilities.registry.constants import (
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.execution.tool_executor import _agent_completion_result, _substitute_refs, run_executor
+from agent_runtime.tool_manager import ToolManager
 from capabilities.registry.global_registry import register_agent_tools, GLOBAL_TOOL_REGISTRY, build_agent_tool
 from capabilities.discovery.models import AvailableTool, CapabilityDiscoveryResult
 from langchain_core.tools import StructuredTool
@@ -338,7 +339,9 @@ def test_discovery_cannot_grant_permissions_at_execution(
 
     def call_tool(**kwargs):
         called.append(kwargs["name"])
-        assert kwargs["allowed_tool_names"] == state.agent_profile.tool_names
+        assert kwargs["allowed_tool_names"] == ToolManager().get_tool_names(
+            ToolManager().get_available_tools(state),
+        )
         return ToolResult(result={"ok": True})
 
     monkeypatch.setattr("agent_runtime.execution.tool_executor.call_tool", call_tool)

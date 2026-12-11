@@ -274,7 +274,7 @@ def test_top_level_reasoner_does_not_receive_subagent_decision_contract(agent_st
     assert "OUTPUT CONTRACT" not in prompt.build()
 
 
-def test_top_level_reasoner_uses_profile_management_facade(agent_state_factory) -> None:
+def test_top_level_reasoner_exposes_discovered_profile_management_facade(agent_state_factory) -> None:
     state = agent_state_factory(
         profile=TOP_LEVEL_PROFILE,
         task="Remember that I prefer concise technical explanations.",
@@ -282,7 +282,7 @@ def test_top_level_reasoner_uses_profile_management_facade(agent_state_factory) 
         llm=object(),
     )
     state.inputs.discovered_capabilities = CapabilityDiscoveryResult(
-        tools=[AvailableTool(name="user_update_tone", description="Update tone")]
+        tools=[AvailableTool(name="user_management", description="Manage user profile")]
     )
 
     _, tools = main_reasoner.build_reasoner_prompt(state)
@@ -396,49 +396,5 @@ def test_runtime_discovery_tool_is_static_and_updates_active_capabilities(
     assert CAPABILITY_DISCOVERY_TOOL.name == "discover_capabilities"
     assert output["tools"][0]["name"] == "food_search"
     assert agent_state.inputs.discovered_capabilities == expected
-
-
-def test_user_management_static_tool_runs_profile_agent(
-    plan_factory,
-    plan_step_factory,
-    agent_profile_factory,
-    main_state_factory,
-    agent_state_factory,
-    monkeypatch,
-) -> None:
-    main_state = main_state_factory(
-        task="Remember my preference",
-        execution_context=AgentExecutionContext.new(),
-        llm=object(),
-        agent_profiles=[build_profile_management_profile()],
-    )
-    agent_state = agent_state_factory(
-        profile=agent_profile_factory(name="request_orchestrator", scope="main_agent"),
-        execution_context=main_state.execution_context,
-        llm=object(),
-    )
-    captured: list[str] = []
-
-    def fake_runner(profile_state):
-        captured.append(profile_state.inputs.task)
-        return profile_state
-
-    monkeypatch.setattr("agents.registry.agent_registry.get", lambda profile: fake_runner)
-    from agent_runtime.execution.tool_executor import run_executor
-
-    agent_state.agent_profile = TOP_LEVEL_PROFILE
-    step = plan_step_factory(
-        id="E1", tool="user_management", plan="Remember the preference.",
-        args={"task": "Remember that I like spicy food."},
-    )
-    agent_state.node_states.planner.plan = plan_factory(steps=[step])
-    run_executor(agent_state)
-    output = agent_state.direct_tool_results[0]
-
-    assert captured == ["Remember that I like spicy food."]
-    assert output.tool_name == "user_management"
-    assert set(output.result) == {"checkpoints", "relevant_evidence", "artifact_paths"}
-    assert output.state.status == "needs_input"
-    assert len(agent_state.substates) == 1
 
 
