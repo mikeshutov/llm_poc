@@ -16,7 +16,7 @@ from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
-from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
+from agent_runtime.models.agent_question import AgentQuestionAnswer, AgentQuestionStatus, AgentQuestionUpdate
 from agent_runtime.persistence.errors import AgentQuestionConflict
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.constants import NodeName
@@ -25,6 +25,7 @@ from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.repository.repo_factory import get_conversation_repo
 from conversation.replay import execute_replay, prepare_replay
 from llm.repository.repo_factory import get_conversation_model_config_repo
+from capabilities.registry.repository.message_repository import MessageToolRepository
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
@@ -68,7 +69,9 @@ def _pending_questions(turn_id: UUID) -> list[Question]:
             turn_id=turn_id,
             question=item.question,
             choices=item.choices,
+            allow_other=item.allow_other,
             status=item.status.value,
+            continuation_started=False,
         )
         for item in AgentQuestionRepository().search_questions(
             agent_state_id=state_id,
@@ -393,7 +396,7 @@ def _question_for_user(question_id: UUID, user_id: str):
     question = question_repository.get_question(question_id)
     if question is None:
         raise not_found("Question")
-    roundtrip_id = AgentStateRepository().get_roundtrip_id(question.agent_state_id)
+    roundtrip_id = AgentStateRepository().get_roundtrip_by_state_id(question.agent_state_id)
     if roundtrip_id is None:
         raise not_found("Question")
     roundtrip = get_conversation_repo().get_roundtrip_for_user(roundtrip_id, user_id)
@@ -402,13 +405,20 @@ def _question_for_user(question_id: UUID, user_id: str):
     return question_repository, question, roundtrip_id
 
 
-def _question_response(question, turn_id: UUID) -> Question:
+def _question_response(
+    question,
+    turn_id: UUID,
+    *,
+    continuation_started: bool = False,
+) -> Question:
     return Question(
         question_id=question.id,
         turn_id=turn_id,
         question=question.question,
         choices=question.choices,
+        allow_other=question.allow_other,
         status=question.status.value,
+        continuation_started=continuation_started,
     )
 
 @router.post("/questions/{question_id}/answer", response_model=Question, summary="Submit an answer to a question")
@@ -444,9 +454,24 @@ def answer_question(
         if state_id is not None
         else []
     )
+    continuation_started = False
     if not pending_questions:
         roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
         if roundtrip is not None:
+            answered_questions = question_repository.search_questions(
+                agent_state_id=state_id,
+                status=AgentQuestionStatus.ANSWERED,
+            )
+            question_answers = [
+                AgentQuestionAnswer(
+                    question_id=item.id,
+                    question=item.question,
+                    answer=item.answer,
+                )
+                for item in answered_questions
+                if item.answer is not None
+            ]
+            MessageToolRepository().complete_question_tool_response(roundtrip.id, question_answers)
             messages = get_conversation_repo().list_messages(
                 turn_id,
                 include_internal=False,
@@ -454,7 +479,6 @@ def answer_question(
             )
             user_message = next((message for message in messages if message.role == ROLE_USER), None)
             if user_message is not None:
-                execution = AgentStateRepository().load_main_state(turn_id)
                 background_tasks.add_task(
                     _start_temporal_turn,
                     AgentRequestInput(
@@ -462,10 +486,14 @@ def answer_question(
                         user_id=user_id,
                         query=user_message.content,
                         roundtrip_id=str(turn_id),
-                        allow_questions=bool(execution and execution.execution_context.allow_questions),
                     ),
                 )
-    return _question_response(answered, turn_id)
+                continuation_started = True
+    return _question_response(
+        answered,
+        turn_id,
+        continuation_started=continuation_started,
+    )
 
 @router.post("/questions/{question_id}/cancel", response_model=Question, summary="Cancel a pending question")
 def cancel_question(question_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Question:

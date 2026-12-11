@@ -19,15 +19,25 @@ class AgentQuestionRepository:
         return nullcontext(self._connection) if self._connection is not None else get_connection()
 
     def create_question(
-        self, agent_state_id: UUID, question: str, *, choices: list[str] | None = None,
+        self,
+        agent_state_id: UUID,
+        question: str,
+        *,
+        choices: list[str] | None = None,
+        allow_other: bool = False,
     ) -> AgentQuestion:
-        item = AgentQuestion.model_validate({"agent_state_id": agent_state_id, "question": question, "choices": choices})
+        item = AgentQuestion.model_validate({
+            "agent_state_id": agent_state_id,
+            "question": question,
+            "choices": choices,
+            "allow_other": allow_other,
+        })
         try:
             with self._connection_scope() as connection, connection.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(
-                    """INSERT INTO agent_question (id, agent_state_id, question, choices, status)
-                       VALUES (%s, %s, %s, %s, %s) RETURNING *""",
-                    (item.id, item.agent_state_id, item.question, item.choices, item.status.value),
+                    """INSERT INTO agent_question (id, agent_state_id, question, choices, allow_other, status)
+                       VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
+                    (item.id, item.agent_state_id, item.question, item.choices, item.allow_other, item.status.value),
                 )
                 return AgentQuestion.model_validate(cursor.fetchone())
         except Exception as exc:
@@ -78,7 +88,7 @@ class AgentQuestionRepository:
         if not updates:
             return []
         try:
-            values = ", ".join(["(%s, %s, %s, %s, %s)"] * len(updates))
+            values = ", ".join(["(%s, %s, %s, %s::uuid, %s::timestamptz)"] * len(updates))
             parameters = tuple(
                 value
                 for update in updates
@@ -107,7 +117,7 @@ class AgentQuestionRepository:
                        )
                        WHERE agent_question.id = updates.id
                        RETURNING agent_question.*""",
-                    (*parameters, AgentQuestionStatus.ANSWERED.value),
+                    (AgentQuestionStatus.ANSWERED.value, *parameters),
                 )
                 return [AgentQuestion.model_validate(row) for row in cursor.fetchall()]
         except Exception as exc:

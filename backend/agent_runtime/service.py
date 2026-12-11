@@ -12,6 +12,7 @@ from agent_runtime.models.agent_execution_context import AgentExecutionContext
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.agent_state import AgentState
+from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
 from agent_runtime.persistence.repository import AgentStateRepository
@@ -99,8 +100,11 @@ def run_request_orchestrator_for_query(
             main_agent_state=existing_state,
             llm=existing_state.llm,
         )
-        answered_questions = AgentQuestionRepository().list_answered_unprocessed(existing_state.execution.id)
-        existing_state.inputs.question_answers = answered_questions
+        question_repository = AgentQuestionRepository()
+        answered_questions = question_repository.search_questions(
+            agent_state_id=existing_state.execution.id,
+            status=AgentQuestionStatus.ANSWERED,
+        )
     else:
         conversation_context = build_roundtrip_context(
             conversation_id,
@@ -148,8 +152,19 @@ def run_request_orchestrator_for_query(
         metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
         status=(ConversationRoundtripStatus.WAITING_FOR_INPUT if waiting_for_input else ConversationRoundtripStatus.COMPLETED),
     )
-    if existing_state is not None and answered_questions and main_state.main_agent_state.execution.status != AgentLifecycleStatus.FAILED:
-        AgentQuestionRepository().mark_processed([item.question_id for item in answered_questions])
+    if (
+        existing_state is not None
+        and answered_questions
+        and not waiting_for_input
+        and main_state.main_agent_state.execution.status != AgentLifecycleStatus.FAILED
+    ):
+        AgentQuestionRepository().update_questions([
+            AgentQuestionUpdate(
+                question_id=item.question_id,
+                status=AgentQuestionStatus.PROCESSED,
+            )
+            for item in answered_questions
+        ])
     try:
         update_conversation_summary(
             conversation_id,

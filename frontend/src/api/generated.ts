@@ -801,6 +801,8 @@ export interface components {
             roundtrip_id: string;
             /** Conversation Id */
             conversation_id: string;
+            /** Status */
+            status: "pending" | "waiting_for_input" | "completed";
             /** User Request */
             user_request?: components["schemas"]["Message"] | null;
             /** Assistant Response */
@@ -936,6 +938,10 @@ export interface components {
             question: string;
             /** Choices */
             choices?: string[] | null;
+            /** Allow Other */
+            allow_other: boolean;
+            /** Continuation Started */
+            continuation_started: boolean;
             /**
              * Status
              * @enum {string}

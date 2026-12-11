@@ -16,11 +16,16 @@ class AgentQuestionStatus(StrEnum):
 
 QuestionText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 QUESTION_TOOL_NAME = "ask_questions"
+QUESTION_TOOL_ANSWERED_STATUS = "answered"
 
 
 class AgentQuestionRequest(BaseModel):
     question: QuestionText
     choices: list[QuestionText] | None = Field(default=None, min_length=1)
+    allow_other: bool = Field(
+        default=False,
+        description="Allow the user to choose Other and provide a custom free-text answer.",
+    )
 
 
 class AgentQuestionAnswer(BaseModel):
@@ -48,6 +53,7 @@ class AgentQuestion(BaseModel):
     agent_state_id: UUID
     question: QuestionText
     choices: list[QuestionText] | None = Field(default=None, min_length=1)
+    allow_other: bool = False
     status: AgentQuestionStatus = AgentQuestionStatus.PENDING
     answer: QuestionText | None = None
     answer_message_id: UUID | None = None

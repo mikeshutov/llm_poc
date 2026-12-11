@@ -64,7 +64,13 @@ def test_create_question(agent_question_factory, agent_question_repository_facto
     created = repository.create_question(question.agent_state_id, question.question, choices=question.choices)
     assert created == question
     values = cursor.execute.call_args.args[1]
-    assert values[1:] == (question.agent_state_id, question.question, question.choices, AgentQuestionStatus.PENDING.value)
+    assert values[1:] == (
+        question.agent_state_id,
+        question.question,
+        question.choices,
+        question.allow_other,
+        AgentQuestionStatus.PENDING.value,
+    )
 
 
 def test_create_validates_before_accessing_database(agent_question_repository_factory):
@@ -114,11 +120,11 @@ def test_update_questions_applies_a_batch_of_status_updates(agent_question_repos
     repository.update_questions(updates)
 
     sql, values = cursor.execute.call_args.args
-    assert "FROM (VALUES (%s, %s, %s, %s, %s), (%s, %s, %s, %s, %s))" in sql
+    assert "FROM (VALUES (%s, %s, %s, %s::uuid, %s::timestamptz), (%s, %s, %s, %s::uuid, %s::timestamptz))" in sql
     assert values == (
+        AgentQuestionStatus.ANSWERED.value,
         updates[0].question_id, AgentQuestionStatus.PROCESSED.value, None, None, None,
         updates[1].question_id, AgentQuestionStatus.CANCELLED.value, None, None, None,
-        AgentQuestionStatus.ANSWERED.value,
     )
 
 

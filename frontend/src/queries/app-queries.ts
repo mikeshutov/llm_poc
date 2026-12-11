@@ -12,6 +12,7 @@ export const appQueryKeys = {
   conversationModel: (userId: string, conversationId: string) =>
     ["conversation-model", userId, conversationId] as const,
   turn: (turnId: string) => ["turn", turnId] as const,
+  turnQuestions: (turnId: string) => ["turn-questions", turnId] as const,
 }
 
 export function useProfileQuery(userId: string | null) {
@@ -76,5 +77,15 @@ export function useTurnQuery(turnId: string | null, enabled = true) {
       const status = query.state.data?.status
       return status === TURN_STATUS.QUEUED || status === TURN_STATUS.RUNNING ? 500 : false
     },
+  })
+}
+
+export function useTurnQuestionsQuery(turnId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: appQueryKeys.turnQuestions(turnId ?? ""),
+    queryFn: () => turnApi.questions(turnId ?? ""),
+    enabled: enabled && Boolean(turnId),
+    staleTime: 0,
+    refetchOnMount: "always",
   })
 }

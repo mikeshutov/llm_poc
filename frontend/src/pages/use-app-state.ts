@@ -22,6 +22,7 @@ import {
   useConversationsQuery,
   useFilesQuery,
   useProfileQuery,
+  useTurnQuestionsQuery,
 } from "../queries/app-queries"
 import { toAgent, toAssistantMessage, toConversation, toMessage, toRoundtripMessages, toUser } from "../lib/api-mappers"
 import type { Conversation, Job, Message, UserProfile } from "../types/domain"
@@ -73,6 +74,16 @@ async function waitForTurn(turnId: string, queryClient: ReturnType<typeof useQue
   // the worker commits the authoritative roundtrip response. Give that
   // persistence boundary a short, bounded reconciliation window.
   let failedRefreshes = 0
+  let completedWithoutAnswerRefreshes = 0
+  while (current.status === TURN_STATUS.COMPLETED && !current.answer && completedWithoutAnswerRefreshes < 4) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    current = await queryClient.fetchQuery({
+      queryKey: appQueryKeys.turn(turnId),
+      queryFn: () => turnApi.get(turnId),
+      staleTime: 0,
+    })
+    completedWithoutAnswerRefreshes += 1
+  }
   while (
     current.status === TURN_STATUS.QUEUED ||
     current.status === TURN_STATUS.RUNNING ||
@@ -152,6 +163,9 @@ export function useAppState() {
   const conversations = useMemo(() => flattenConversations(conversationsQuery.data), [conversationsQuery.data])
   const resolvedActiveId = activeId || conversations[0]?.id || ""
   const messageQuery = useConversationMessagesQuery(sessionUserId, resolvedActiveId)
+  const latestRoundtrip = messageQuery.data?.pages[0]?.items.at(-1)
+  const waitingTurnId = latestRoundtrip?.status === TURN_STATUS.WAITING_FOR_INPUT ? latestRoundtrip.roundtrip_id : null
+  const questionsQuery = useTurnQuestionsQuery(waitingTurnId)
   const modelQuery = useConversationModelQuery(sessionUserId, resolvedActiveId)
   const modelDialogQuery = useConversationModelQuery(sessionUserId, modelConversationId ?? "")
 
@@ -169,13 +183,26 @@ export function useAppState() {
     () => new Set(serverMessages.map((message) => message.roundtripId).filter((id): id is string => Boolean(id))),
     [serverMessages],
   )
-  const visibleOptimisticMessages = (optimisticMessages[resolvedActiveId] ?? []).filter(
-    (message) => !message.roundtripId || !persistedRoundtripIds.has(message.roundtripId),
+  const persistedAssistantRoundtripIds = useMemo(
+    () =>
+      new Set(
+        serverMessages
+          .filter((message) => message.role === MESSAGE_ROLE_ASSISTANT)
+          .map((message) => message.roundtripId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    [serverMessages],
   )
+  const visibleOptimisticMessages = (optimisticMessages[resolvedActiveId] ?? []).filter((message) => {
+    if (!message.roundtripId) return true
+    if (message.role === MESSAGE_ROLE_ASSISTANT) return !persistedAssistantRoundtripIds.has(message.roundtripId)
+    return !persistedRoundtripIds.has(message.roundtripId)
+  })
   const activeMessages = mergeMessages(serverMessages, visibleOptimisticMessages).map((message) => ({
     ...message,
     feedback: feedback[message.id] ?? message.feedback,
   }))
+  const displayedQuestions = questionsQuery.data ?? pendingQuestions
   const activeConversation: Conversation = activeSummary
     ? {
         ...activeSummary,
@@ -232,10 +259,21 @@ export function useAppState() {
         const streamedTurn = await turnApi.streamEvents(turnId, {
           onEvent: (event: TurnEvent) => {
             setProgressStatus(event.message)
-            setPendingQuestions(event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : [])
+            const questions = event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : []
+            setPendingQuestions(questions)
+            queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
           },
         })
-        if (streamedTurn?.status === TURN_STATUS.COMPLETED) return streamedTurn
+        if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
+          // The SSE envelope is a lifecycle projection. Re-read the persisted
+          // turn so rendering always uses the authoritative assistant result.
+          const authoritativeTurn = await queryClient.fetchQuery({
+            queryKey: appQueryKeys.turn(turnId),
+            queryFn: () => turnApi.get(turnId),
+            staleTime: 0,
+          })
+          return authoritativeTurn.answer ? authoritativeTurn : waitForTurn(turnId, queryClient)
+        }
         if (streamedTurn?.status === TURN_STATUS.FAILED) return waitForTurn(turnId, queryClient)
         if (streamedTurn && streamedTurn.status !== TURN_STATUS.QUEUED && streamedTurn.status !== TURN_STATUS.RUNNING)
           return streamedTurn
@@ -315,9 +353,18 @@ export function useAppState() {
 
   const answerQuestion = async (questionId: string, answer: string) => {
     const answered = await turnApi.answerQuestion(questionId, answer)
+    queryClient.setQueryData<Question[]>(appQueryKeys.turnQuestions(answered.turn_id), (current) =>
+      current?.map((question) =>
+        question.question_id === questionId ? { ...question, status: answered.status } : question,
+      ),
+    )
+    setPendingQuestions((current) =>
+      current.map((question) =>
+        question.question_id === questionId ? { ...question, status: answered.status } : question,
+      ),
+    )
     const remaining = pendingQuestions.filter((question) => question.question_id !== questionId)
-    setPendingQuestions(remaining)
-    if (remaining.length) return
+    if (remaining.length || !answered.continuation_started) return
 
     setBusy(true)
     setProgressStatus(undefined)
@@ -495,7 +542,7 @@ export function useAppState() {
     responseMode,
     setResponseMode,
     progressStatus,
-    pendingQuestions,
+    pendingQuestions: displayedQuestions,
     answerQuestion,
     allowQuestions,
     setAllowQuestions,

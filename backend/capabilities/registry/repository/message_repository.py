@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from common.config import ROLE_ASSISTANT, ROLE_TOOL
@@ -13,6 +14,11 @@ from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.models.plan import Plan, PlanStep
 from capabilities.registry.repository.models import ToolCall
+from agent_runtime.models.agent_question import (
+    AgentQuestionAnswer,
+    QUESTION_TOOL_ANSWERED_STATUS,
+    QUESTION_TOOL_NAME,
+)
 from conversation.models.messages import ConversationMessage, ConversationMessageKind, ConversationMessageVisibility
 
 
@@ -113,6 +119,40 @@ class MessageToolRepository:
                 """,
                 (evidence_ids, tool_result_ids, ConversationMessageKind.TOOL_RESULT.value),
             )
+
+    def complete_question_tool_response(
+        self,
+        roundtrip_id: UUID,
+        answers: list[AgentQuestionAnswer],
+    ) -> bool:
+        result_payload = {
+            "tool_name": QUESTION_TOOL_NAME,
+            "status": QUESTION_TOOL_ANSWERED_STATUS,
+            "questions": [answer.model_dump(mode="json") for answer in answers],
+        }
+        messages = self._repo.list_messages(roundtrip_id, include_internal=True)
+        for message in reversed(messages):
+            if message.kind != ConversationMessageKind.TOOL_RESULT:
+                continue
+            if message.payload.get("tool_name") != QUESTION_TOOL_NAME:
+                continue
+            payload = dict(message.payload)
+            payload["output_payload"] = result_payload
+            payload["status"] = "completed"
+            with self._repo._conn.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE conversation_message SET payload = %s WHERE id = %s",
+                    (Jsonb(payload), message.id),
+                )
+            return True
+        return False
+
+    def get_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
+        return [
+            message
+            for message in self._repo.list_messages(roundtrip_id, include_internal=True)
+            if message.kind == ConversationMessageKind.TOOL_RESULT
+        ]
 
     def _tool_messages_for_ids(self, message_ids: list[UUID]):
         if not message_ids:

@@ -6,13 +6,14 @@ from pydantic import BaseModel
 
 from common.data import bounded_json_value, sanitize_for_json_storage
 from agent_runtime.models.agent_checkpoint import AgentToolResult
+from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 
 
 def serialize_tool_payload(value: Any, *, max_bytes: int) -> Any:
-    """Pass checkpoint handoffs through whole; bound ordinary tool output."""
+    if isinstance(value, OrchestratorPayload):
+        return sanitize_for_json_storage(value)
+
     payload = value.model_dump() if isinstance(value, BaseModel) else value
-    # Follow the canonical envelopes used by tool and conversation storage.
-    # The model-facing projection passes the response dictionary directly.
     for field in ("output_payload", "result"):
         if isinstance(payload, dict):
             payload = payload.get(field, payload)
