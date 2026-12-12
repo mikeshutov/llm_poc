@@ -15,7 +15,7 @@ class FakeUserAttributeRepository:
         self.created_attributes.append(attribute)
         return attribute
 
-    def list_attributes(self, *, limit: int = 50, order_by: str = 'updated_at', descending: bool = True, user_id: str | None = None, is_active: bool | None = None, attribute_type: str | None = None, group_key: str | None = None, source: str | None = None) -> list[UserAttribute]:
+    def list_attributes(self, *, limit: int = 50, order_by: str = 'updated_at', descending: bool = True, user_id: str | None = None, is_active: bool | None = None, attribute_type: str | None = None, group_key: str | None = None, source: str | None = None, query_embedding=None) -> list[UserAttribute]:
         attributes = list(self.created_attributes)
         if is_active is not None:
             attributes = [attribute for attribute in attributes if attribute.is_active == is_active]

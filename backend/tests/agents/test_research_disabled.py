@@ -21,7 +21,7 @@ def test_builtin_research_is_not_registered_but_implementation_remains():
 def test_saved_system_research_cannot_reappear_in_discovery(monkeypatch, db_agent_factory, agent_state_factory):
     saved = db_agent_factory(agent_type=AgentType.SYSTEM, name="research")
     monkeypatch.setattr("capabilities.discovery.capability_discovery.get_agent_repo", lambda: SimpleNamespace(
-        list_system_agents=lambda: [saved], list_relevant_for_user=lambda *args, **kwargs: [],
+        list_agents=lambda **kwargs: [saved] if kwargs.get("agent_type") == AgentType.SYSTEM else [],
     ))
     state = agent_state_factory()
     register_agent_tools([RESEARCH_PROFILE])
@@ -32,7 +32,7 @@ def test_saved_system_research_cannot_reappear_in_discovery(monkeypatch, db_agen
 def test_user_owned_research_agent_is_not_disabled(monkeypatch, db_agent_factory, agent_state_factory):
     saved = db_agent_factory(user_id="alice", name="research")
     monkeypatch.setattr("capabilities.discovery.capability_discovery.get_agent_repo", lambda: SimpleNamespace(
-        list_system_agents=lambda: [], list_relevant_for_user=lambda *args, **kwargs: [saved],
+        list_agents=lambda **kwargs: [saved] if kwargs.get("agent_type") == AgentType.USER else [],
     ))
     profiles = _discover_agent_profiles(agent_state_factory(user_id="alice"), [1.0])
     assert "research" in {profile.name for profile in profiles}
@@ -44,7 +44,7 @@ def test_request_loading_filters_only_system_research(
 ):
     saved = db_agent_factory(agent_type=agent_type, user_id="alice" if agent_type == AgentType.USER else None, name="research")
     monkeypatch.setattr("agents.discovery.load_agents.get_agent_repo", lambda: SimpleNamespace(
-        list_for_user=lambda *args: [saved], list_relevant_for_user=lambda *args, **kwargs: [saved],
+        list_agents=lambda **kwargs: [saved],
     ))
     monkeypatch.setattr("agents.discovery.load_agents.embed_text", lambda *args: [1.0])
     state = main_state_factory(task="Research the topic", execution_context=execution_context_factory(user_id="alice"))

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -11,7 +12,6 @@ from common.data import bounded_json_value
 from agent_runtime.tool_payload import serialize_tool_payload
 from common.signatures import build_signature
 from retrieval.evidence import EvidenceView, ToolResult
-from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.models.plan import Plan, PlanStep
 from capabilities.registry.repository.models import ToolCall
 from agent_runtime.models.agent_question import (
@@ -149,12 +149,38 @@ class MessageToolRepository:
             return True
         return False
 
-    def list_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
-        return [
-            message
-            for message in self._repo.list_messages(roundtrip_id, include_internal=True)
-            if message.kind == ConversationMessageKind.TOOL_RESULT
-        ]
+    class ListType(StrEnum):
+        RESULT_MESSAGES = "result_messages"
+        CALLS = "calls"
+        RESULTS = "results"
+
+    def list_tool_messages(
+        self,
+        *,
+        type: ListType,
+        roundtrip_id: UUID | None = None,
+        message_ids: list[UUID] | None = None,
+    ) -> list[ConversationMessage] | list[ToolCall] | list[ToolResult]:
+        """List tool activity with one selector and a type-specific projection."""
+        if type == self.ListType.RESULT_MESSAGES:
+            if roundtrip_id is None or message_ids is not None:
+                raise ValueError("result_messages requires roundtrip_id")
+            messages = [
+                message
+                for message in self._repo.list_messages(roundtrip_id, include_internal=True)
+                if message.kind == ConversationMessageKind.TOOL_RESULT
+            ]
+            return messages
+
+        if message_ids is None or roundtrip_id is not None:
+            raise ValueError(f"{type} requires message_ids")
+        messages = self._tool_messages_for_ids(message_ids)
+        calls = [self._tool_call_from_message(message) for message in messages]
+        if type == self.ListType.CALLS:
+            return calls
+        if type != self.ListType.RESULTS:
+            raise ValueError(f"Unknown tool message type: {type}")
+        return [self._tool_result_from_call(message, call) for message, call in zip(messages, calls)]
 
     def _tool_messages_for_ids(self, message_ids: list[UUID]):
         if not message_ids:
@@ -182,47 +208,39 @@ class MessageToolRepository:
             summary=payload.get("summary"), created_at=message.created_at,
         )
 
-    def list_tool_calls(self, tool_call_ids: list[UUID]) -> list[ToolCall]:
-        return [self._tool_call_from_message(message) for message in self._tool_messages_for_ids(tool_call_ids)]
-
-    def list_tool_results(self, tool_call_ids: list[UUID]) -> list[ToolResult]:
-        results: list[ToolResult] = []
-        messages = self._tool_messages_for_ids(tool_call_ids)
-        for message in messages:
-            call = self._tool_call_from_message(message)
-            payload = call.output_payload if isinstance(call.output_payload, dict) else {}
-            stored_evidence = message.payload.get("evidence", [])
-            evidence: list[EvidenceView] = []
-            for item in stored_evidence if isinstance(stored_evidence, list) else []:
-                try:
-                    evidence.append(EvidenceView.model_validate(item))
-                except Exception:
-                    continue
-
-            # Output payloads are persisted as JSON, so validate the complete
-            # result after restoring evidence models. This keeps the repository
-            # boundary typed and prevents dicts leaking into orchestration code.
-            result_payload = dict(payload)
-            result_payload.update({
-                "visible_evidence_ids": message.visible_evidence_ids,
-                "tool_call_id": call.id,
-                "plan_step_id": call.plan_step_id,
-                "tool_name": call.tool_name,
-                "hypothesis": call.hypothesis,
-                "call_metadata": call.call_metadata,
-                "evidence": evidence,
-            })
+    def _tool_result_from_call(self, message: ConversationMessage, call: ToolCall) -> ToolResult:
+        payload = call.output_payload if isinstance(call.output_payload, dict) else {}
+        stored_evidence = message.payload.get("evidence", [])
+        evidence: list[EvidenceView] = []
+        for item in stored_evidence if isinstance(stored_evidence, list) else []:
             try:
-                results.append(ToolResult.model_validate(result_payload))
+                evidence.append(EvidenceView.model_validate(item))
             except Exception:
-                results.append(ToolResult(
-                    visible_evidence_ids=message.visible_evidence_ids,
-                    result=payload,
-                    tool_call_id=call.id,
-                    plan_step_id=call.plan_step_id,
-                    tool_name=call.tool_name,
-                    hypothesis=call.hypothesis,
-                    call_metadata=call.call_metadata,
-                    evidence=evidence,
-                ))
-        return results
+                continue
+
+        # Output payloads are persisted as JSON, so validate the complete
+        # result after restoring evidence models. This keeps the repository
+        # boundary typed and prevents dicts leaking into orchestration code.
+        result_payload = dict(payload)
+        result_payload.update({
+            "visible_evidence_ids": message.visible_evidence_ids,
+            "tool_call_id": call.id,
+            "plan_step_id": call.plan_step_id,
+            "tool_name": call.tool_name,
+            "hypothesis": call.hypothesis,
+            "call_metadata": call.call_metadata,
+            "evidence": evidence,
+        })
+        try:
+            return ToolResult.model_validate(result_payload)
+        except Exception:
+            return ToolResult(
+                visible_evidence_ids=message.visible_evidence_ids,
+                result=payload,
+                tool_call_id=call.id,
+                plan_step_id=call.plan_step_id,
+                tool_name=call.tool_name,
+                hypothesis=call.hypothesis,
+                call_metadata=call.call_metadata,
+                evidence=evidence,
+            )

@@ -13,10 +13,10 @@ from llm.conversation_model_config import ConversationModelConfig
 from personalization.profile.models import UserProfile
 from common.config import ANONYMOUS_OWNER
 
-from conversation.models.conversation_models import (
-    Conversation, ConversationMessage, ConversationRoundtrip, ConversationSummary,
-    ConversationRoundtripStatus, ConversationContext,
-)
+from conversation.models.context import ConversationContext
+from conversation.models.conversation import Conversation
+from conversation.models.messages import ConversationMessage
+from conversation.models.roundtrips import ConversationRoundtrip, ConversationRoundtripStatus
 from conversation.repository.conversation_repository import ConversationRepository
 from conversation.repository.message_repository import MessageRepository
 
@@ -158,16 +158,13 @@ class ContextConversationRepository:
     def get_conversation(self, conversation_id):
         return Conversation(conversation_id, "user-1", "Test", "", {}, {}, "", None)
 
-    def get_latest_summary(self, conversation_id):
-        return ConversationSummary(uuid4(), conversation_id, "", 0, "")
-
     def list_roundtrips(self, *args, **kwargs):
         return list(self.roundtrips)
 
-    def list_messages(self, roundtrip_id=None, *, conversation_id=None, include_internal=True, exclude_subagents=False):
-        self.message_queries.append((roundtrip_id or conversation_id, exclude_subagents))
+    def list_messages(self, roundtrip_id=None, *, conversation_ids=None, include_internal=True, exclude_subagents=False):
+        self.message_queries.append((roundtrip_id or conversation_ids, exclude_subagents))
         roundtrip_ids = [roundtrip_id] if roundtrip_id is not None else [
-            roundtrip.id for roundtrip in self.roundtrips if roundtrip.conversation_id == conversation_id
+            roundtrip.id for roundtrip in self.roundtrips if roundtrip.conversation_id in conversation_ids
         ]
         return [
             message for message in self.messages

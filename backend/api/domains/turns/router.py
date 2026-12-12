@@ -54,13 +54,20 @@ _PUBLIC_PHASES = {
 
 def _execution_progress(turn_id: UUID) -> dict[str, object] | None:
     try:
-        return AgentStateRepository().get_main_state_progress(turn_id)
+        state = AgentStateRepository().get_state(roundtrip_id=turn_id)
+        if state is None:
+            return None
+        return {
+            key: state[key]
+            for key in ("status", "progress_node", "progress_message", "updated_at")
+        }
     except Exception:
         return None
 
 
 def _pending_questions(turn_id: UUID) -> list[Question]:
-    state_id = AgentStateRepository().get_main_state_id(turn_id)
+    state = AgentStateRepository().get_state(roundtrip_id=turn_id)
+    state_id = state["id"] if state else None
     if state_id is None:
         return []
     return [
@@ -215,7 +222,7 @@ def list_turns(conversation_id: UUID, page: Annotated[PaginationParams, Depends(
     conversation = get_conversation_repo().get_conversation(conversation_id)
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
-    turns = get_conversation_repo().list_roundtrips(conversation_id, limit=page.limit + 1)
+    turns = get_conversation_repo().list_roundtrips([conversation_id], limit=page.limit + 1)
     return Page[Turn](items=[_roundtrip_turn(item) for item in turns[:page.limit]], has_more=len(turns) > page.limit)
 
 @router.get("/turns/{turn_id}", response_model=Turn, summary="Get turn status/result")
@@ -395,7 +402,8 @@ def _question_for_user(question_id: UUID, user_id: str):
     question = question_repository.get_question(question_id)
     if question is None:
         raise not_found("Question")
-    roundtrip_id = AgentStateRepository().get_roundtrip_by_state_id(question.agent_state_id)
+    state = AgentStateRepository().get_state(state_id=question.agent_state_id)
+    roundtrip_id = state["roundtrip_id"] if state else None
     if roundtrip_id is None:
         raise not_found("Question")
     roundtrip = get_conversation_repo().get_roundtrip(roundtrip_id, user_id)
@@ -444,7 +452,8 @@ def answer_question(
         answered = updated[0]
     except AgentQuestionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    state_id = AgentStateRepository().get_main_state_id(turn_id)
+    state = AgentStateRepository().get_state(roundtrip_id=turn_id)
+    state_id = state["id"] if state else None
     pending_questions = (
         question_repository.search_questions(
             agent_state_id=state_id,

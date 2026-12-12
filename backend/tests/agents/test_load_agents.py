@@ -27,7 +27,7 @@ def test_load_agents_adds_system_agents_before_user_agent_discovery(main_state_f
     monkeypatch.setattr(load_agents_module, "embed_text", lambda _: [1.0])
 
     class FakeRepository:
-        def list_for_user(self, user_id):
+        def list_agents(self, **kwargs):
             return []
 
     monkeypatch.setattr(load_agents_module, "get_agent_repo", lambda: FakeRepository())
@@ -76,11 +76,10 @@ def test_db_agents_are_exposed_and_executed_for_their_owner(
     }
 
     class Repository:
-        def list_for_user(self, user_id):
-            return [rows[user_id]]
-
-        def list_relevant_for_user(self, user_id, *, query_embedding):
-            assert query_embedding == [1.0]
+        def list_agents(self, *, user_id, query_embedding=None, **kwargs):
+            assert user_id in rows
+            if query_embedding is not None:
+                assert query_embedding == [1.0]
             return [rows[user_id]]
 
     monkeypatch.setattr(load_agents_module, "embed_text", lambda query: [1.0])

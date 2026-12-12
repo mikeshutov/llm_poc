@@ -28,7 +28,8 @@ def _ask_questions(questions: list[AgentQuestionRequest]) -> AgentQuestionToolRe
     if not state.execution_context.allow_questions:
         raise ValueError("Questions are disabled for this request.")
     roundtrip_id = state.execution_context.roundtrip_id
-    main_state_id = AgentStateRepository().get_main_state_id(roundtrip_id)
+    state = AgentStateRepository().get_state(roundtrip_id=roundtrip_id)
+    main_state_id = state["id"] if state else None
     if main_state_id is None:
         raise ValueError("The active agent execution has not been persisted.")
     repository = AgentQuestionRepository()

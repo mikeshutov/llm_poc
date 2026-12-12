@@ -28,7 +28,7 @@ def test_system_agent_seeder_delegates_each_profile(monkeypatch) -> None:
     calls = []
 
     class FakeRepository:
-        def list_system_agents(self):
+        def list_agents(self, **kwargs):
             return []
 
         def upsert(self, **kwargs):
@@ -56,7 +56,7 @@ def test_system_agent_seeder_deletes_profiles_removed_from_code(db_agent_factory
     deleted = []
 
     class FakeRepository:
-        def list_system_agents(self):
+        def list_agents(self, **kwargs):
             return [stale_agent]
 
         def delete_system_agents(self, names):

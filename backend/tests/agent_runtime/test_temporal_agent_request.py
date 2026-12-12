@@ -76,7 +76,7 @@ def test_activity_forwards_request_and_returns_persisted_ids(
     roundtrip = conversation_roundtrip_factory()
     service = MagicMock(return_value=(OrchestratorResult(answer=["answer"]), roundtrip))
     state_repository = MagicMock()
-    state_repository.get_main_state_id.return_value = "execution-id"
+    state_repository.get_state.return_value = {"id": "execution-id"}
     monkeypatch.setattr(activities, "run_request_orchestrator_for_query", service)
     monkeypatch.setattr(activities, "AgentStateRepository", lambda: state_repository)
     request = AgentRequestInput(str(roundtrip.conversation_id).upper(), "user", "Question", 2, geometadata)
@@ -95,7 +95,7 @@ def test_activity_forwards_request_and_returns_persisted_ids(
     assert result.execution_id == "execution-id"
     assert set(result.__dataclass_fields__) == {"conversation_id", "roundtrip_id", "execution_id", "result"}
     assert result.result.answer == ["answer"]
-    state_repository.get_main_state_id.assert_called_once()
+    state_repository.get_state.assert_called_once()
 
 
 def test_activity_requires_persisted_agent_state(conversation_roundtrip_factory, monkeypatch):
@@ -104,7 +104,7 @@ def test_activity_requires_persisted_agent_state(conversation_roundtrip_factory,
         activities, "run_request_orchestrator_for_query", MagicMock(return_value=(object(), roundtrip)),
     )
     repository = MagicMock()
-    repository.get_main_state_id.return_value = None
+    repository.get_state.return_value = None
     monkeypatch.setattr(activities, "AgentStateRepository", lambda: repository)
 
     with pytest.raises(RuntimeError, match="Agent state was not persisted"):

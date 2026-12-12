@@ -73,7 +73,7 @@ def search_memories(
         if not parsed_ids:
             return ToolResult(result=[], evidence=[])
 
-        memories = repo.search_message_memories(
+        memories = repo.search_memories(
             query_embedding=query_embedding,
             conversation_ids=parsed_ids,
             limit=limit,
@@ -102,7 +102,7 @@ def search_memories(
             )
         return ToolResult(result=memories, evidence=evidence)
 
-    roundtrip_matches = repo.search_roundtrip_memories(
+    roundtrip_matches = repo.search_memories(
         query_embedding=query_embedding,
         limit=limit,
         user_id=active_user_id,

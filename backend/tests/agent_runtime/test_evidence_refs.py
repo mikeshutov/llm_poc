@@ -22,7 +22,7 @@ from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.strategies.react.decision import DecisionResult
 from agent_runtime.strategies.react.subagent_prompt import build_subagent_decision_prompt
 from capabilities.discovery.models import CapabilityDiscoveryResult
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from retrieval.evidence import ToolResult
 from tests.fixtures.evidence import selected_evidence
 

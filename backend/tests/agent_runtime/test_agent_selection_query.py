@@ -1,5 +1,5 @@
 
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from agents.discovery.agent_selection_query import build_agent_selection_query
 
 

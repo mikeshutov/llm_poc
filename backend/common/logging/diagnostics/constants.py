@@ -1,6 +1,9 @@
-PROFILE_LOAD_KIND = "profile_load"
-PLAN_KIND = "plan"
-TOOL_CALL_KIND = "tool_call"
-EXECUTION_RESULT_KIND = "execution_result"
-LLM_CALL_KIND = "llm_call"
-RERANKER_CALL_KIND = "reranker_call"
+from common.logging.constants import LogEventType
+
+
+PROFILE_LOAD_KIND = LogEventType.PROFILE_LOAD
+PLAN_KIND = LogEventType.PLAN
+TOOL_CALL_KIND = LogEventType.TOOL_CALL
+EXECUTION_RESULT_KIND = LogEventType.EXECUTION_RESULT
+LLM_CALL_KIND = LogEventType.LLM_CALL
+RERANKER_CALL_KIND = LogEventType.RERANKER_CALL

@@ -1,4 +1,6 @@
 from dataclasses import asdict
+from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 from capabilities.registry.repository.message_repository import MessageToolRepository
@@ -28,6 +30,44 @@ def test_tool_message_lookup_queries_requested_results_in_input_order(
 def test_empty_tool_message_lookup_does_not_query():
     repository = object.__new__(MessageToolRepository)
     assert repository._tool_messages_for_ids([]) == []
+
+
+def test_list_tool_messages_uses_one_type_specific_projection(conversation_message_factory):
+    message = conversation_message_factory(
+        kind="tool_result",
+        role="tool",
+        payload={
+            "tool_name": "web_search",
+            "status": "completed",
+            "input_payload": {"query": "boots"},
+            "output_payload": {"result": {"items": []}},
+            "evidence": [],
+        },
+    )
+    repository = object.__new__(MessageToolRepository)
+    repository._repo = SimpleNamespace(
+        list_messages=Mock(return_value=[message]),
+    )
+    repository._tool_messages_for_ids = Mock(return_value=[message])
+
+    raw_messages = repository.list_tool_messages(
+        type=MessageToolRepository.ListType.RESULT_MESSAGES,
+        roundtrip_id=message.roundtrip_id,
+    )
+    calls = repository.list_tool_messages(
+        type=MessageToolRepository.ListType.CALLS,
+        message_ids=[message.id],
+    )
+    results = repository.list_tool_messages(
+        type=MessageToolRepository.ListType.RESULTS,
+        message_ids=[message.id],
+    )
+
+    assert raw_messages == [message]
+    assert calls[0].id == message.id
+    assert results[0].tool_name == "web_search"
+    repository._repo.list_messages.assert_called_once_with(message.roundtrip_id, include_internal=True)
+    assert repository._tool_messages_for_ids.call_count == 2
 
 
 def test_tool_messages_record_the_executing_agent_name(

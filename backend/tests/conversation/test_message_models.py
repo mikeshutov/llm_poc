@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from conversation.models.conversation_models import (
+from conversation.models.messages import (
     ConversationMessage,
     ConversationMessageKind,
     ConversationMessageVisibility,

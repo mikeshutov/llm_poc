@@ -512,61 +512,60 @@ class UserAttributeRepository:
         limit: int = 50,
         order_by: str = "updated_at",
         descending: bool = True,
+        query_embedding: Sequence[float] | None = None,
         user_id: Optional[str] = None,
         is_active: Optional[bool] = None,
         attribute_type: Optional[str] = None,
         group_key: Optional[str] = None,
         source: Optional[str] = None,
-    ) -> list[UserAttribute]:
+    ) -> list[UserAttribute] | list[UserAttributeSearchResult]:
         attribute_type = self._validate_attribute_type(attribute_type)
-        order_field = ATTRIBUTE_ORDER_FIELDS.get(order_by)
-        if order_field is None:
-            raise ValueError(f"Unsupported attribute order field: {order_by}")
+        filters = [
+            "(CAST(%s AS text) IS NULL OR user_id = %s)",
+            "(CAST(%s AS boolean) IS NULL OR is_active = %s)",
+            "(CAST(%s AS text) IS NULL OR attribute_type = %s)",
+            "(CAST(%s AS text) IS NULL OR group_key = %s)",
+            "(CAST(%s AS text) IS NULL OR source = %s)",
+        ]
+        params: list[Any] = [
+            user_id, user_id, is_active, is_active, attribute_type, attribute_type,
+            group_key, group_key, source, source,
+        ]
+        if query_embedding is not None:
+            filters.insert(0, "attribute_embedding IS NOT NULL")
+            select_relevance = ", (attribute_embedding <-> (%s)::vector) AS relevance_score"
+            order_clause = "ORDER BY attribute_embedding <-> (%s)::vector ASC"
+            params.insert(0, list(query_embedding))
+        else:
+            select_relevance = ""
+            order_field = ATTRIBUTE_ORDER_FIELDS.get(order_by)
+            if order_field is None:
+                raise ValueError(f"Unsupported attribute order field: {order_by}")
+            order_direction = "DESC" if descending else "ASC"
+            order_clause = f"ORDER BY {order_field} {order_direction}"
 
-        order_direction = "DESC" if descending else "ASC"
+        if query_embedding is not None:
+            params.extend([list(query_embedding), max(1, limit)])
+        else:
+            params.append(max(1, limit))
+
         query = f"""
-            SELECT
-                id,
-                user_id,
-                value,
-                NULL AS attribute_embedding,
-                attribute_type,
-                group_key,
-                source,
-                is_active,
-                created_at,
-                updated_at,
-                confidence,
-                importance
+            SELECT id, user_id, value,
+                   NULL AS attribute_embedding,
+                   attribute_type, group_key, source, is_active,
+                   created_at, updated_at, confidence, importance
+                   {select_relevance}
             FROM user_attributes
-            WHERE (CAST(%s AS text) IS NULL OR user_id = %s)
-              AND (CAST(%s AS boolean) IS NULL OR is_active = %s)
-              AND (CAST(%s AS text) IS NULL OR attribute_type = %s)
-              AND (CAST(%s AS text) IS NULL OR group_key = %s)
-              AND (CAST(%s AS text) IS NULL OR source = %s)
-            ORDER BY {order_field} {order_direction}
+            WHERE {' AND '.join(filters)}
+            {order_clause}
             LIMIT %s
         """
 
         with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                query,
-                (
-                    user_id,
-                    user_id,
-                    is_active,
-                    is_active,
-                    attribute_type,
-                    attribute_type,
-                    group_key,
-                    group_key,
-                    source,
-                    source,
-                    limit,
-                ),
-            )
+            cur.execute(query, params)
             rows = cur.fetchall()
-            return [UserAttribute(**self._normalize_attribute_row(row)) for row in rows]
+            model = UserAttributeSearchResult if query_embedding is not None else UserAttribute
+            return [model(**self._normalize_attribute_row(row)) for row in rows]
 
     def count_attributes(
         self,
@@ -604,61 +603,3 @@ class UserAttributeRepository:
             )
             row = cur.fetchone()
             return int(row["attribute_count"]) if row else 0
-
-    def search_attributes(
-        self,
-        query_embedding: Sequence[float],
-        *,
-        limit: int = 5,
-        user_id: Optional[str] = None,
-        is_active: Optional[bool] = True,
-        attribute_type: Optional[str] = None,
-        group_key: Optional[str] = None,
-        source: Optional[str] = None,
-    ) -> list[UserAttributeSearchResult]:
-        attribute_type = self._validate_attribute_type(attribute_type)
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT
-                    id,
-                    user_id,
-                    value,
-                    attribute_type,
-                    group_key,
-                    source,
-                    is_active,
-                    created_at,
-                    updated_at,
-                    confidence,
-                    importance,
-                    (attribute_embedding <-> (%s)::vector) AS relevance_score
-                FROM user_attributes
-                WHERE attribute_embedding IS NOT NULL
-                  AND (CAST(%s AS text) IS NULL OR user_id = %s)
-                  AND (CAST(%s AS boolean) IS NULL OR is_active = %s)
-                  AND (CAST(%s AS text) IS NULL OR attribute_type = %s)
-                  AND (CAST(%s AS text) IS NULL OR group_key = %s)
-                  AND (CAST(%s AS text) IS NULL OR source = %s)
-                ORDER BY attribute_embedding <-> (%s)::vector ASC
-                LIMIT %s
-                """,
-                (
-                    list(query_embedding),
-                    user_id,
-                    user_id,
-                    is_active,
-                    is_active,
-                    attribute_type,
-                    attribute_type,
-                    group_key,
-                    group_key,
-                    source,
-                    source,
-                    list(query_embedding),
-                    limit,
-                ),
-            )
-            rows = cur.fetchall()
-            return [UserAttributeSearchResult(**self._normalize_attribute_row(row)) for row in rows]
-

@@ -61,18 +61,10 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
     conversation_repository = get_conversation_repo()
     resolved_conversation_id = UUID(conversation_id)
     conversation = conversation_repository.get_conversation(resolved_conversation_id)
-    latest_summary = conversation_repository.get_latest_summary(resolved_conversation_id)
-    after_index = latest_summary.message_index_cutoff if latest_summary else None
     conversation_roundtrips = conversation_repository.list_roundtrips(
-        resolved_conversation_id,
+        [resolved_conversation_id],
         limit=limit,
-        after_message_index=after_index,
         newest_first=True,
-    )
-    latest_summary_for_context = (
-        latest_summary
-        if latest_summary is not None and latest_summary.message_index_cutoff != 0
-        else None
     )
     # Keep the ordered message stream for model callers. The
     # visible subset is derived separately for summaries and chat history.
@@ -119,9 +111,6 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
 
     return ConversationContext(
         conversation_summary=conversation.summary if conversation else "",
-        latest_conversation_summary=(
-            latest_summary_for_context.summary if latest_summary_for_context else ""
-        ),
         related_evidence_ids=related_evidence_ids,
         messages=messages,
     )

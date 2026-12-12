@@ -20,7 +20,7 @@ from agent_runtime.persistence.question_repository import AgentQuestionRepositor
 from agent_runtime.models.agent_lifecycle import UNSAVED_REVISION
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register_agent_tools
 from common.config import ROLE_TOOL, ROLE_USER
-from conversation.models.conversation_models import ConversationMessageKind, ConversationMessageVisibility
+from conversation.models.messages import ConversationMessageKind, ConversationMessageVisibility
 
 
 @pytest.fixture

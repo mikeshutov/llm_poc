@@ -199,7 +199,6 @@ class AgentPrompt:
                 key: conversation_section[key]
                 for key in (
                     "conversation_summary",
-                    "latest_conversation_summary",
                     "related_evidence_ids",
                 )
                 if is_meaningful_prompt_value(conversation_section.get(key))
