@@ -7,7 +7,7 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
 from llm.conversation_model_config import ConversationModelConfig
-from conversation.repository.repo_factory import get_conversation_repo
+from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 from retrieval.evidence import EvidenceView, ToolResult
 from agent_runtime.context import current_agent_state
 from capabilities.registry.constants import TOOL_NAME_GET_MEMORY_DETAIL
@@ -81,7 +81,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
     repo = get_conversation_repo()
     active_state = current_agent_state.get()
     active_user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
-    roundtrip = repo.get_roundtrip_for_user(
+    roundtrip = repo.get_roundtrip(
         parsed_id,
         user_id=active_user_id,
     )
@@ -98,7 +98,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
         )
 
     roundtrip_summary = (roundtrip.roundtrip_summary or "").strip()
-    messages = repo.list_messages(roundtrip.id, include_internal=True)
+    messages = get_message_repo().list_messages(roundtrip.id, include_internal=True)
     user_message = next((message for message in messages if message.kind == ConversationMessageKind.USER), None)
     synthesis = next((message for message in reversed(messages)
                       if message.metadata.get("stage") == "synthesis"), None)
@@ -126,7 +126,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
                 "metadata": message.metadata,
                 "created_at": str(message.created_at),
             }
-            for message in repo.list_messages(roundtrip.id, include_internal=True)
+            for message in get_message_repo().list_messages(roundtrip.id, include_internal=True)
         ],
     )
     metadata = MemoryDetailEvidenceMetadata(

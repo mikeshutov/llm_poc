@@ -36,7 +36,7 @@ def _update_top_level_conversation_summary(
     else:
         summary_text = previous_summary.strip()
     summary_embedding = embed_text(summary_text) if summary_text else None
-    conversation_repository.update_conversation_summary(
+    conversation_repository.save_summary(
         UUID(conversation_id),
         summary_text,
         summary_embedding=summary_embedding,
@@ -79,7 +79,7 @@ def _update_batched_conversation_summaries(
         )
         last_cutoff = batch_roundtrips[-1].message_index
         previous_batch_summary = batch_summary.conversation_summary
-        conversation_repository.create_summary(
+        conversation_repository.save_summary(
             UUID(conversation_id),
             batch_summary.conversation_summary,
             message_index_cutoff=last_cutoff,

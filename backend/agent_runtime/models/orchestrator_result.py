@@ -120,7 +120,7 @@ class OrchestratorResult:
         )
 
     def to_persistence_models(self) -> tuple[OrchestratorPayload, RelevantEvidenceByTool]:
-        tool_results = message_repository.MessageToolRepository().get_tool_results(self.agent_result.tool_call_ids)
+        tool_results = message_repository.MessageToolRepository().list_tool_results(self.agent_result.tool_call_ids)
         evidence_bundle = build_evidence_bundle_from_tool_results(tool_results)
         all_evidence_by_id = {
             evidence_id: _project_evidence_for_persistence(evidence)

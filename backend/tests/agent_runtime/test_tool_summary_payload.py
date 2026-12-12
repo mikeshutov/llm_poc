@@ -36,7 +36,7 @@ def test_persistence_caps_evidence_without_invalid_truncation_marker(evidence_fa
     with patch(
         "agent_runtime.models.orchestrator_result.message_repository.MessageToolRepository"
     ) as repository:
-        repository.return_value.get_tool_results.return_value = [tool_result]
+    repository.return_value.list_tool_results.return_value = [tool_result]
         payload, _ = result.to_persistence_models()
 
     assert len(payload.evidence_by_id) == 100
@@ -62,7 +62,7 @@ def test_orchestrator_payload_derives_tool_summary_from_evidence(evidence_factor
         )
     ]
 
-    fake_repo = SimpleNamespace(get_tool_results=lambda tool_call_ids: tool_results)
+    fake_repo = SimpleNamespace(list_tool_results=lambda tool_call_ids: tool_results)
 
     with patch("capabilities.registry.repository.message_repository.MessageToolRepository", return_value=fake_repo):
         payload, _ = OrchestratorResult(
@@ -116,7 +116,7 @@ def test_orchestrator_result_groups_relevant_evidence_by_tool(evidence_factory) 
             ],
         )
     ]
-    fake_repo = SimpleNamespace(get_tool_results=lambda tool_call_ids: tool_results)
+    fake_repo = SimpleNamespace(list_tool_results=lambda tool_call_ids: tool_results)
 
     with patch("capabilities.registry.repository.message_repository.MessageToolRepository", return_value=fake_repo):
         _, relevant_evidence = OrchestratorResult(
@@ -171,7 +171,7 @@ def test_excluded_tool_evidence_is_not_persisted(evidence_factory) -> None:
             evidence=[product_evidence],
         ),
     ]
-    fake_repo = SimpleNamespace(get_tool_results=lambda tool_call_ids: tool_results)
+    fake_repo = SimpleNamespace(list_tool_results=lambda tool_call_ids: tool_results)
 
     with patch("capabilities.registry.repository.message_repository.MessageToolRepository", return_value=fake_repo):
         payload, relevant_evidence = OrchestratorResult(

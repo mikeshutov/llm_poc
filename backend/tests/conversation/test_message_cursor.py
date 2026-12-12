@@ -7,12 +7,16 @@ from conversation.models.conversation_models import ConversationMessageKind, Con
 import pytest
 
 
-def test_query_newer_user_messages_is_read_only(conversation_repository_factory, conversation_message_factory):
+def test_query_newer_user_messages_is_read_only(message_repository_factory, conversation_message_factory):
     conversation_id = uuid4()
     messages = [conversation_message_factory(conversation_id=conversation_id, message_index=index)
                 for index in [8, 12]]
-    repository, cursor = conversation_repository_factory(rows=[asdict(message) for message in messages])
-    assert repository.list_user_messages_after(conversation_id, 7) == messages
+    repository, cursor = message_repository_factory(rows=[asdict(message) for message in messages])
+    assert repository.list_messages(
+        conversation_id=conversation_id,
+        after_message_index=7,
+        role=ROLE_USER,
+    ) == messages
     sql, parameters = cursor.execute.call_args.args
     assert parameters == (conversation_id, 7, ROLE_USER)
     assert "message_index > %s" in sql and "role = %s" in sql
@@ -20,8 +24,8 @@ def test_query_newer_user_messages_is_read_only(conversation_repository_factory,
     assert messages[0].roundtrip_id != messages[1].roundtrip_id
 
 
-def test_triggering_cursor_uses_first_user_message(conversation_repository_factory):
-    repository, cursor = conversation_repository_factory(row={"message_index": 7})
+def test_triggering_cursor_uses_first_user_message(message_repository_factory):
+    repository, cursor = message_repository_factory(row={"message_index": 7})
     assert repository.get_triggering_message_index(uuid4()) == 7
     assert "ORDER BY message_index ASC LIMIT 1" in cursor.execute.call_args.args[0]
     cursor.fetchone.return_value = None
@@ -29,10 +33,10 @@ def test_triggering_cursor_uses_first_user_message(conversation_repository_facto
         repository.get_triggering_message_index(uuid4())
 
 
-def test_append_allocates_both_indexes_in_one_statement(conversation_repository_factory, conversation_message_factory):
+def test_append_allocates_both_indexes_in_one_statement(message_repository_factory, conversation_message_factory):
     message = conversation_message_factory(message_index=23, sequence=4)
-    repository, cursor = conversation_repository_factory(row=asdict(message))
-    saved = repository.append_message(message.roundtrip_id, kind=ConversationMessageKind.TOOL_RESULT, role=ROLE_TOOL)
+    repository, cursor = message_repository_factory(row=asdict(message))
+    saved = repository.create_message(message.roundtrip_id, kind=ConversationMessageKind.TOOL_RESULT, role=ROLE_TOOL)
     assert saved.message_index == 23 and saved.sequence == 4
     cursor.execute.assert_called_once()
     sql = cursor.execute.call_args.args[0]

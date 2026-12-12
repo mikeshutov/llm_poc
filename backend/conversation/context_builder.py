@@ -4,7 +4,7 @@ from uuid import UUID
 from conversation.models.context import ConversationContext
 from conversation.models.messages import ConversationMessage, ConversationMessageKind, ConversationMessageVisibility
 from common.config import UTF8_ENCODING
-from conversation.repository.repo_factory import get_conversation_repo
+from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 from common.data import bounded_json_value
 from agent_runtime.compaction import filter_evidence
 
@@ -88,7 +88,7 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             if isinstance(evidence_id, str) and evidence_id.strip() and evidence_id not in seen_related_evidence_ids:
                 seen_related_evidence_ids.add(evidence_id)
                 related_evidence_ids.append(evidence_id)
-        roundtrip_messages = conversation_repository.list_messages(
+        roundtrip_messages = get_message_repo().list_messages(
             roundtrip.id,
             include_internal=True,
             exclude_subagents=True,

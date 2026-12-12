@@ -7,12 +7,12 @@ from agent_runtime.compaction import tool_result_for_prompt
 
 
 @pytest.mark.parametrize("visible_ids", [None, [], ["selected"]])
-def test_message_visibility_roundtrip(conversation_message_factory, conversation_repository_factory, visible_ids):
-    repository, cursor = conversation_repository_factory()
+def test_message_visibility_roundtrip(conversation_message_factory, message_repository_factory, visible_ids):
+    repository, cursor = message_repository_factory()
     message = conversation_message_factory(kind="tool_result", role="tool", visibility="internal",
                                            visible_evidence_ids=visible_ids)
     cursor.fetchone.return_value = asdict(message)
-    saved = repository.append_message(message.roundtrip_id, kind="tool_result", role="tool",
+    saved = repository.create_message(message.roundtrip_id, kind="tool_result", role="tool",
                                       visible_evidence_ids=visible_ids)
     assert saved.visible_evidence_ids == visible_ids
     query, parameters = cursor.execute.call_args.args
@@ -55,7 +55,7 @@ def test_restored_results_keep_source_records_but_prompt_reads_filter_them(
     })
     repository, _ = conversation_repository_factory(rows=[asdict(message)])
     tools = message_tool_repository_factory(repository=repository)
-    restored = tools.get_tool_results([message.id])
+    restored = tools.list_tool_results([message.id])
     assert [item.id for item in restored[0].evidence] == ["selected", "hidden"]
     projected = tool_result_for_prompt(restored[0])
     assert [item.id for item in projected.evidence] == ["selected"]

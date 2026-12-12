@@ -6,7 +6,7 @@ from conversation.models.summaries import ConversationSummaryResponse
 from common.config import CONTENT_KEY, ROLE_ASSISTANT, ROLE_KEY, ROLE_USER
 from common.data import strip_code_fences
 from conversation.utils import flatten_conversation_entries
-from conversation.repository.repo_factory import get_conversation_repo
+from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 
 
 def generate_conversation_title(prompt: str) -> str:
@@ -34,7 +34,7 @@ def generate_conversation_summary(
     for roundtrip in roundtrips:
         entries.extend(
             {ROLE_KEY: message.role, CONTENT_KEY: message.content}
-            for message in repository.list_messages(roundtrip.id, include_internal=False)
+            for message in get_message_repo().list_messages(roundtrip.id, include_internal=False)
             if message.role in {ROLE_USER, ROLE_ASSISTANT} and message.content.strip()
         )
     result = get_llm_client().call_with_tools(
