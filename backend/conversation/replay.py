@@ -7,7 +7,7 @@ from conversation.models.conversation import ConversationMetadata
 from conversation.models.messages import ConversationMessageKind
 from conversation.models.roundtrips import ConversationRoundtripStatus
 from conversation.models.replay import PopulatedReplayConversation, PreparedReplayConversation
-from conversation.repository.repo_factory import get_conversation_repo
+from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 
 
 def _resolve_replay_source(
@@ -16,6 +16,7 @@ def _resolve_replay_source(
     user_id: str | None = None,
 ):
     repo = get_conversation_repo()
+    message_repo = get_message_repo()
     parsed_roundtrip_id = UUID(str(roundtrip_id))
     source_roundtrip = repo.get_roundtrip(parsed_roundtrip_id)
     if source_roundtrip is None:
@@ -33,6 +34,7 @@ def _resolve_replay_source(
 
 def prepare_replay(roundtrip_id: str | UUID, user_id: str) -> PreparedReplayConversation:
     repo, source_roundtrip, source_conversation = _resolve_replay_source(roundtrip_id, user_id=user_id)
+    message_repo = get_message_repo()
 
     new_conversation = repo.create_conversation(
         user_id=user_id,
@@ -58,7 +60,7 @@ def prepare_replay(roundtrip_id: str | UUID, user_id: str) -> PreparedReplayConv
         source_conversation_id=str(source_roundtrip.conversation_id),
         source_message_index=source_roundtrip.message_index,
         user_prompt=next(
-            (message.content for message in repo.list_messages(source_roundtrip.id, include_internal=False)
+            (message.content for message in message_repo.get_messages(source_roundtrip.id, include_internal=False)
              if message.kind == ConversationMessageKind.USER),
             "",
         ),
@@ -69,14 +71,17 @@ def execute_replay(
     prepared_replay: PreparedReplayConversation,
 ) -> PopulatedReplayConversation:
     repo = get_conversation_repo()
+    message_repo = get_message_repo()
     parsed_conversation_id = UUID(prepared_replay.conversation_id)
     source_conversation_id = UUID(prepared_replay.source_conversation_id)
 
     history_cutoff = prepared_replay.source_message_index - 1
     source_roundtrips = (
-        repo.list_roundtrips_through_message_index(
+        repo.list_roundtrips(
             source_conversation_id,
-            history_cutoff,
+            limit=None,
+            through_message_index=history_cutoff,
+            status=ConversationRoundtripStatus.COMPLETED,
         )
         if history_cutoff >= 0
         else []
@@ -148,6 +153,7 @@ def replay_target_completed(
     preserving legitimate repeated user prompts.
     """
     repo = get_conversation_repo()
+    message_repo = get_message_repo()
     conversation_id = UUID(prepared_replay.conversation_id)
     for roundtrip in repo.list_roundtrips(
         conversation_id,
@@ -161,7 +167,7 @@ def replay_target_completed(
             continue
         if any(
             message.kind == ConversationMessageKind.USER
-            for message in repo.list_messages(roundtrip.id, include_internal=False)
+            for message in message_repo.get_messages(roundtrip.id, include_internal=False)
         ):
             return True
     return False

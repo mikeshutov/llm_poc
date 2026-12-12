@@ -18,6 +18,7 @@ from conversation.models.conversation_models import (
     ConversationRoundtripStatus, ConversationContext,
 )
 from conversation.repository.conversation_repository import ConversationRepository
+from conversation.repository.message_repository import MessageRepository
 
 
 class RecordingConversationRepository:
@@ -45,7 +46,7 @@ class RecordingConversationRepository:
         })
         return type("RecordedLog", (), {"id": uuid4()})()
 
-    def append_message(self, roundtrip_id, **kwargs):
+    def create_message(self, roundtrip_id, **kwargs):
         message = {"roundtrip_id": roundtrip_id, **kwargs}
         self.messages.append(message)
         payload = kwargs.get("payload") or {}
@@ -128,6 +129,20 @@ def conversation_repository_factory(database_connection_factory):
         connection, cursor = database_connection_factory(rows=rows, row=row)
         repository = object.__new__(ConversationRepository)
         repository._conn = connection
+        message_repository = object.__new__(MessageRepository)
+        message_repository._conn = connection
+        repository._message_repo = message_repository
+        return repository, cursor
+
+    return create
+
+
+@pytest.fixture
+def message_repository_factory(database_connection_factory):
+    def create(*, rows=(), row=None):
+        connection, cursor = database_connection_factory(rows=rows, row=row)
+        repository = object.__new__(MessageRepository)
+        repository._conn = connection
         return repository, cursor
 
     return create
@@ -149,11 +164,14 @@ class ContextConversationRepository:
     def list_roundtrips(self, *args, **kwargs):
         return list(self.roundtrips)
 
-    def list_messages(self, roundtrip_id, *, include_internal=True, exclude_subagents=False):
-        self.message_queries.append((roundtrip_id, exclude_subagents))
+    def get_messages(self, roundtrip_id=None, *, conversation_id=None, include_internal=True, exclude_subagents=False):
+        self.message_queries.append((roundtrip_id or conversation_id, exclude_subagents))
+        roundtrip_ids = [roundtrip_id] if roundtrip_id is not None else [
+            roundtrip.id for roundtrip in self.roundtrips if roundtrip.conversation_id == conversation_id
+        ]
         return [
             message for message in self.messages
-            if message.roundtrip_id == roundtrip_id
+            if message.roundtrip_id in roundtrip_ids
             and (include_internal or message.visibility == "visible")
             and (not exclude_subagents or not message.is_subagent)
         ]

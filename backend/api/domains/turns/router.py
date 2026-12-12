@@ -22,7 +22,7 @@ from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.constants import NodeName
 from conversation.models.roundtrips import ConversationRoundtripStatus
 from common.config import ROLE_ASSISTANT, ROLE_USER
-from conversation.repository.repo_factory import get_conversation_repo
+from conversation.repository.repo_factory import get_conversation_repo, get_message_repo, get_roundtrip_feedback_repo
 from conversation.replay import execute_replay, prepare_replay
 from llm.repository.repo_factory import get_conversation_model_config_repo
 from capabilities.registry.repository.message_repository import MessageToolRepository
@@ -137,7 +137,7 @@ def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, 
     return PaginationParams(limit=limit, before=before, after=after)
 
 def _roundtrip_turn(roundtrip) -> Turn:
-    messages = get_conversation_repo().list_messages(roundtrip.id, include_internal=False, exclude_subagents=True)
+    messages = get_message_repo().get_messages(roundtrip.id, include_internal=False, exclude_subagents=True)
     user_message = next((message for message in messages if message.role == ROLE_USER), None)
     assistant_message = next((message for message in reversed(messages) if message.role == ROLE_ASSISTANT), None)
     status = _turn_status(roundtrip)
@@ -180,9 +180,8 @@ def create_turn(
     conversation = get_conversation_repo().get_conversation(conversation_id)
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
-    repo = get_conversation_repo()
     model_config = get_conversation_model_config_repo().resolve(conversation_id)
-    roundtrip = repo.create_pending_roundtrip(
+    roundtrip = get_conversation_repo().create_pending_roundtrip(
         conversation_id,
         request.query,
         model_provider=model_config.provider,
@@ -221,7 +220,7 @@ def list_turns(conversation_id: UUID, page: Annotated[PaginationParams, Depends(
 
 @router.get("/turns/{turn_id}", response_model=Turn, summary="Get turn status/result")
 def get_turn(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Turn:
-    turn = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
+    turn = get_conversation_repo().get_roundtrip(turn_id, user_id)
     if turn is None:
         raise not_found("Turn")
     return _roundtrip_turn(turn)
@@ -250,7 +249,7 @@ def turn_events(
     after: int | None = Query(default=None, ge=-1),
 ) -> StreamingResponse:
     repo = get_conversation_repo()
-    turn = repo.get_roundtrip_for_user(turn_id, user_id)
+    turn = repo.get_roundtrip(turn_id, user_id)
     if turn is None:
         raise not_found("Turn")
 
@@ -297,7 +296,7 @@ def turn_events(
                 )
                 return
 
-            current_turn = repo.get_roundtrip_for_user(turn_id, user_id)
+            current_turn = repo.get_roundtrip(turn_id, user_id)
             if current_turn is None:
                 return
             new_logs = repo.list_node_logs("roundtrip", turn_id, after_sequence=event_cursor)
@@ -345,10 +344,10 @@ def turn_events(
 
 @router.get("/turns/{turn_id}/sources", response_model=list[Source], summary="Get evidence/source cards")
 def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> list[Source]:
-    turn = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
+    turn = get_conversation_repo().get_roundtrip(turn_id, user_id)
     if turn is None:
         raise not_found("Turn")
-    messages = get_conversation_repo().list_messages(turn_id, include_internal=False, exclude_subagents=True)
+    messages = get_message_repo().get_messages(turn_id, include_internal=False, exclude_subagents=True)
     sources = []
     seen: set[str] = set()
     for message in messages:
@@ -386,7 +385,7 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
 
 @router.get("/turns/{turn_id}/questions", response_model=list[Question], summary="Get pending agent questions")
 def turn_questions(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> list[Question]:
-    if get_conversation_repo().get_roundtrip_for_user(turn_id, user_id) is None:
+    if get_conversation_repo().get_roundtrip(turn_id, user_id) is None:
         raise not_found("Turn")
     return _pending_questions(turn_id)
 
@@ -399,7 +398,7 @@ def _question_for_user(question_id: UUID, user_id: str):
     roundtrip_id = AgentStateRepository().get_roundtrip_by_state_id(question.agent_state_id)
     if roundtrip_id is None:
         raise not_found("Question")
-    roundtrip = get_conversation_repo().get_roundtrip_for_user(roundtrip_id, user_id)
+    roundtrip = get_conversation_repo().get_roundtrip(roundtrip_id, user_id)
     if roundtrip is None:
         raise not_found("Question")
     return question_repository, question, roundtrip_id
@@ -456,7 +455,7 @@ def answer_question(
     )
     continuation_started = False
     if not pending_questions:
-        roundtrip = get_conversation_repo().get_roundtrip_for_user(turn_id, user_id)
+        roundtrip = get_conversation_repo().get_roundtrip(turn_id, user_id)
         if roundtrip is not None:
             answered_questions = question_repository.search_questions(
                 agent_state_id=state_id,
@@ -472,7 +471,7 @@ def answer_question(
                 if item.answer is not None
             ]
             MessageToolRepository().complete_question_tool_response(roundtrip.id, question_answers)
-            messages = get_conversation_repo().list_messages(
+            messages = get_message_repo().get_messages(
                 turn_id,
                 include_internal=False,
                 exclude_subagents=True,
@@ -506,16 +505,16 @@ def cancel_question(question_id: UUID, user_id: Annotated[str, Depends(get_curre
 
 @router.get("/turns/{turn_id}/feedback", response_model=Feedback | None, summary="Get answer feedback")
 def get_feedback(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user_id)]) -> Feedback | None:
-    if get_conversation_repo().get_roundtrip_for_user(turn_id, user_id) is None:
+    if get_conversation_repo().get_roundtrip(turn_id, user_id) is None:
         raise not_found("Turn")
-    feedback = get_conversation_repo().get_roundtrip_feedback(turn_id)
+    feedback = get_roundtrip_feedback_repo().get(turn_id)
     return None if feedback is None else Feedback(turn_id=turn_id, rating=1 if feedback.met_expectation else -1, comment=feedback.reason)
 
 @router.put("/turns/{turn_id}/feedback", response_model=Feedback, summary="Create or update feedback")
 def put_feedback(turn_id: UUID, request: FeedbackCreate, user_id: Annotated[str, Depends(get_current_user_id)]) -> Feedback:
-    if get_conversation_repo().get_roundtrip_for_user(turn_id, user_id) is None:
+    if get_conversation_repo().get_roundtrip(turn_id, user_id) is None:
         raise not_found("Turn")
-    saved = get_conversation_repo().upsert_roundtrip_feedback(turn_id, request.rating == 1, reason=request.comment)
+    saved = get_roundtrip_feedback_repo().upsert(turn_id, request.rating == 1, reason=request.comment)
     return Feedback(turn_id=turn_id, rating=1 if saved.met_expectation else -1, comment=saved.reason)
 
 @router.post("/turns/{turn_id}/replay", response_model=ReplayState, summary="Prepare a replay")
@@ -535,8 +534,8 @@ def replay_turn(
         raise not_found("Conversation")
 
     messages = []
-    for message in repo.list_messages_for_conversation(
-        replay_conversation.id,
+    for message in get_message_repo().get_messages(
+        conversation_id=replay_conversation.id,
         include_internal=False,
         exclude_subagents=True,
     ):
@@ -572,7 +571,7 @@ def replay_turn(
 
 @router.get("/turns/{turn_id}/logs", response_model=Page[dict], summary="Get execution logs")
 def turn_logs(turn_id: UUID, page: Annotated[PaginationParams, Depends(pagination)], user_id: Annotated[str, Depends(get_current_user_id)]) -> Page[dict]:
-    if get_conversation_repo().get_roundtrip_for_user(turn_id, user_id) is None:
+    if get_conversation_repo().get_roundtrip(turn_id, user_id) is None:
         raise not_found("Turn")
     logs = [log.__dict__ for log in get_conversation_repo().list_node_logs("roundtrip", turn_id)]
     return Page[dict](items=logs[:page.limit], has_more=len(logs) > page.limit)

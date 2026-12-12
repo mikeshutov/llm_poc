@@ -131,7 +131,8 @@ def run_request_orchestrator_for_query(
         )
 
         execution_state = initialize_request_agent_state(main_state)
-        execution_state.execution.message_cursor = repo.get_triggering_message_index(roundtrip.id)
+        from conversation.repository.repo_factory import get_message_repo
+        execution_state.execution.message_cursor = get_message_repo().get_triggering_message_index(roundtrip.id)
         execution_state.save_state()
     orchestrator_result = run_agent(main_state)
     execution_progress = AgentStateRepository().get_main_state_progress(roundtrip.id) or {}

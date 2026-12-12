@@ -36,8 +36,10 @@ class MessageToolRepository:
 
     def __init__(self, repository=None):
         if repository is None:
-            from conversation.repository.repo_factory import get_conversation_repo
-            repository = get_conversation_repo()
+            from conversation.repository.repo_factory import get_message_repo
+            repository = get_message_repo()
+        elif hasattr(repository, "_message_repo"):
+            repository = repository._message_repo
         self._repo = repository
 
     @staticmethod
@@ -64,7 +66,7 @@ class MessageToolRepository:
             output.pop("evidence", None)
         request_hash = build_signature({"tool_name": step.tool, "input": sanitized_input})
         message_metadata = {"tool_name": step.tool}
-        request_message = self._repo.append_message(
+        request_message = self._repo.create_message(
             roundtrip_id, kind=ConversationMessageKind.TOOL_CALL, role=ROLE_ASSISTANT,
             visibility=ConversationMessageVisibility.INTERNAL,
             content=f"{step.tool}: {step.hypothesis or step.plan}".strip(),
@@ -81,7 +83,7 @@ class MessageToolRepository:
             is_subagent=is_subagent,
             subagent_name=subagent_name,
         )
-        result_message = self._repo.append_message(
+        result_message = self._repo.create_message(
             roundtrip_id, kind=ConversationMessageKind.TOOL_RESULT, role=ROLE_TOOL,
             visibility=ConversationMessageVisibility.INTERNAL,
             # The result is represented by the structured evidence payload;
@@ -130,7 +132,7 @@ class MessageToolRepository:
             "status": QUESTION_TOOL_ANSWERED_STATUS,
             "questions": [answer.model_dump(mode="json") for answer in answers],
         }
-        messages = self._repo.list_messages(roundtrip_id, include_internal=True)
+        messages = self._repo.get_messages(roundtrip_id, include_internal=True)
         for message in reversed(messages):
             if message.kind != ConversationMessageKind.TOOL_RESULT:
                 continue
@@ -150,7 +152,7 @@ class MessageToolRepository:
     def get_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
         return [
             message
-            for message in self._repo.list_messages(roundtrip_id, include_internal=True)
+            for message in self._repo.get_messages(roundtrip_id, include_internal=True)
             if message.kind == ConversationMessageKind.TOOL_RESULT
         ]
 

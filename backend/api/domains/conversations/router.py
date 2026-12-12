@@ -15,7 +15,7 @@ from api.domains.conversations.schemas import (
 )
 from api.services import not_found, iso
 from conversation.models.conversation import ConversationMetadata
-from conversation.repository.repo_factory import get_conversation_repo
+from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 from llm.repository.repo_factory import get_conversation_model_config_repo
 from common.logging import fetch_llm_trace_for_roundtrip
 from common.config import ROLE_ASSISTANT
@@ -136,7 +136,7 @@ def list_messages(
     recent_roundtrips = roundtrips[-page.limit:]
     items = []
     for roundtrip in recent_roundtrips:
-        messages = repo.list_messages(
+        messages = get_message_repo().get_messages(
             roundtrip.id,
             include_internal=False,
             exclude_subagents=True,

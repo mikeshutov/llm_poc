@@ -69,7 +69,7 @@ def test_context_keeps_pairs_and_filters_only_evidence(
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
     assert [message.kind for message in context.messages] == ["user", "assistant"]
-    assert repository.list_messages(repository.roundtrip.id)[-2:] == [call, result]
+    assert repository.get_messages(repository.roundtrip.id)[-2:] == [call, result]
     assert result.payload["evidence"] == [{"id": "ev-1"}]
 
 

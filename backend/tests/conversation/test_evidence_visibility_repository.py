@@ -7,19 +7,19 @@ from agent_runtime.compaction import tool_result_for_prompt
 
 
 @pytest.mark.parametrize("visible_ids", [None, [], ["selected"]])
-def test_message_visibility_roundtrip(conversation_message_factory, conversation_repository_factory, visible_ids):
-    repository, cursor = conversation_repository_factory()
+def test_message_visibility_roundtrip(conversation_message_factory, message_repository_factory, visible_ids):
+    repository, cursor = message_repository_factory()
     message = conversation_message_factory(kind="tool_result", role="tool", visibility="internal",
                                            visible_evidence_ids=visible_ids)
     cursor.fetchone.return_value = asdict(message)
-    saved = repository.append_message(message.roundtrip_id, kind="tool_result", role="tool",
+    saved = repository.create_message(message.roundtrip_id, kind="tool_result", role="tool",
                                       visible_evidence_ids=visible_ids)
     assert saved.visible_evidence_ids == visible_ids
     query, parameters = cursor.execute.call_args.args
     assert "visible_evidence_ids" in query
     assert parameters[-2] == visible_ids
     cursor.fetchall.return_value = [asdict(message)]
-    assert repository.list_messages(message.roundtrip_id) == [message]
+    assert repository.get_messages(message.roundtrip_id) == [message]
     assert "AND NOT compacted" not in cursor.execute.call_args.args[0]
 
 

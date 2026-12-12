@@ -69,12 +69,12 @@ def test_get_memory_detail_returns_typed_result(
                 ),
             ]
 
-        def get_roundtrip_for_user(self, roundtrip_id, user_id: str | None):
+        def get_roundtrip(self, roundtrip_id, user_id: str | None = None):
             assert str(roundtrip_id) == str(self.roundtrip.id)
             assert user_id == "user-123"
             return self.roundtrip
 
-        def list_messages(self, roundtrip_id, include_internal=True):
+        def get_messages(self, roundtrip_id, include_internal=True):
             return self.messages
 
     module = importlib.import_module(
