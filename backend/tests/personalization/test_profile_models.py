@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from personalization.profile.models import GeoLocation, GeoMetadata, UserAttributesSection, UserProfile, build_geometadata
 from personalization.profile.service import build_user_profile, hydrate_user_profile_core, load_user_profile_attributes
 from personalization.tone.models import TonePreferences
@@ -52,7 +52,7 @@ def test_load_user_profile_attributes_condenses_same_type_and_group_key(user_att
     captured_user_ids: list[str | None] = []
 
     class FakeRepo:
-        def list_attributes(self, *, limit=50, order_by='updated_at', descending=True, user_id=None, is_active=None, attribute_type=None, group_key=None, source=None):
+        def list_attributes(self, *, limit=50, order_by='updated_at', descending=True, user_id=None, is_active=None, attribute_type=None, group_key=None, source=None, query_embedding=None):
             captured_user_ids.append(user_id)
             return [
                 user_attribute_factory(

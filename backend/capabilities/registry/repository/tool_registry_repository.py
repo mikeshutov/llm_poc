@@ -26,17 +26,40 @@ class ToolRegistryRepository:
                 normalized[field_name] = value
         return normalized
 
-    def list_all(self) -> list[RegisteredTool]:
+    def list_tools(
+        self,
+        *,
+        query_embedding: list[float] | None = None,
+        is_active: bool | None = None,
+        limit: int | None = None,
+    ) -> list[RegisteredTool]:
+        filters: list[str] = []
+        params: list[object] = []
+        if is_active is not None:
+            filters.append("is_active = %s")
+            params.append(is_active)
+        if query_embedding is not None:
+            filters.append("tool_embedding IS NOT NULL")
+
+        sql = """
+            SELECT id, name, version, description, result_type,
+                   rate_limit_key, retry_policy, rate_limit_policy,
+                   is_active, metadata, created_at, updated_at
+            FROM tools
+        """
+        if filters:
+            sql += " WHERE " + " AND ".join(filters)
+        if query_embedding is not None:
+            sql += " ORDER BY tool_embedding <=> (%s)::vector ASC, name ASC, created_at ASC"
+            params.append(query_embedding)
+        else:
+            sql += " ORDER BY name ASC, created_at ASC"
+        if limit is not None:
+            sql += " LIMIT %s"
+            params.append(max(1, limit))
+
         with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT id, name, version, description, result_type,
-                       rate_limit_key, retry_policy, rate_limit_policy,
-                       is_active, metadata, created_at, updated_at
-                FROM tools
-                ORDER BY name ASC, created_at ASC
-                """
-            )
+            cur.execute(sql, params)
             rows = cur.fetchall()
         return [RegisteredTool(**self._normalize_row(row)) for row in rows]
 
@@ -84,33 +107,6 @@ class ToolRegistryRepository:
         assert row is not None
         return RegisteredTool(**self._normalize_row(row))
 
-    def list_relevant(
-        self,
-        *,
-        query_embedding: list[float],
-        is_active: bool = True,
-        limit: int = 20,
-    ) -> list[RegisteredTool]:
-        # Return a broad vector candidate set; capability discovery performs
-        # the final lexical/semantic reranking and top-k cutoff.
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT id, name, version, description, result_type,
-                       rate_limit_key, retry_policy, rate_limit_policy,
-                       is_active, metadata, created_at, updated_at
-                FROM tools
-                WHERE is_active = %s
-                  AND tool_embedding IS NOT NULL
-                ORDER BY tool_embedding <=> (%s)::vector ASC,
-                         name ASC, created_at ASC
-                LIMIT %s
-                """,
-                (is_active, query_embedding, max(1, limit)),
-            )
-            rows = cur.fetchall()
-        return [RegisteredTool(**self._normalize_row(row)) for row in rows]
-
     def delete_names(self, names: set[str]) -> int:
         if not names:
             return 0
@@ -129,6 +125,6 @@ class ToolRegistryRepository:
         definition_names = {definition.name for definition in definitions}
 
         with self._conn.transaction():
-            existing_names = {definition.name for definition in self.list_all()}
+            existing_names = {definition.name for definition in self.list_tools()}
             self.delete_names(existing_names - definition_names)
             return [self.upsert(definition) for definition in definitions]

@@ -28,103 +28,55 @@ class AgentRepository:
                 normalized[field_name] = field_value.isoformat()
         return normalized
 
-    def list_for_user(self, user_id: str, *, is_active: bool | None = True) -> list[Agent]:
-        # for now the list call only cares about the users agents post refactor we will load all via this
-        resolved_user_id = user_id.strip()
-        if not resolved_user_id:
+    def list_agents(
+        self,
+        *,
+        user_id: str | None = None,
+        agent_type: AgentType | None = None,
+        is_active: bool | None = None,
+        query_embedding: list[float] | None = None,
+    ) -> list[Agent]:
+        resolved_user_id = user_id.strip() if user_id is not None else None
+        if user_id is not None and not resolved_user_id:
             return []
+        if agent_type == AgentType.SYSTEM and resolved_user_id is not None:
+            raise ValueError("system agents cannot have a user_id")
+
+        filters: list[str] = []
+        params: list[Any] = []
+        if agent_type is not None:
+            filters.append("agent_type = %s")
+            params.append(agent_type.value)
+        if resolved_user_id is not None:
+            filters.append("user_id = %s")
+            params.append(resolved_user_id)
+        if is_active is not None:
+            filters.append("is_active = %s")
+            params.append(is_active)
+        if query_embedding is not None:
+            filters.extend([
+                "description_embedding IS NOT NULL",
+                "description_embedding <=> (%s)::vector <= 1 - %s",
+            ])
+            params.extend([query_embedding, MIN_AGENT_SIMILARITY])
 
         sql = """
-            SELECT
-                id,
-                agent_type,
-                user_id,
-                name,
-                version,
-                description,
-                execution_strategy,
-                allowed_categories,
-                planner_instruction,
-                planner_rules,
-                max_turns,
-                is_active,
-                metadata,
-                created_at,
-                updated_at
+            SELECT id, agent_type, user_id, name, version, description,
+                   execution_strategy, allowed_categories, planner_instruction,
+                   planner_rules, max_turns, is_active, metadata,
+                   created_at, updated_at
             FROM agents
-            WHERE agent_type = 'user' AND user_id = %s
         """
-        params: list[Any] = [resolved_user_id]
-        if is_active is not None:
-            sql += " AND is_active = %s"
-            params.append(is_active)
-        sql += " ORDER BY name ASC, created_at ASC"
+        if filters:
+            sql += " WHERE " + " AND ".join(filters)
+        if query_embedding is not None:
+            sql += " ORDER BY description_embedding <=> (%s)::vector ASC, name ASC, created_at ASC"
+            params.append(query_embedding)
+        else:
+            sql += " ORDER BY name ASC, created_at ASC"
 
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, params)
-            rows = cur.fetchall()
-        return [Agent(**self._normalize_row(row)) for row in rows]
-
-    def list_relevant_for_user(
-        self,
-        user_id: str,
-        *,
-        query_embedding: list[float],
-    ) -> list[Agent]:
-        resolved_user_id = user_id.strip()
-        if not resolved_user_id:
-            return []
-
-        sql = """
-            SELECT
-                id,
-                agent_type,
-                user_id,
-                name,
-                version,
-                description,
-                execution_strategy,
-                allowed_categories,
-                planner_instruction,
-                planner_rules,
-                max_turns,
-                is_active,
-                metadata,
-                created_at,
-                updated_at
-            FROM agents
-            WHERE agent_type = 'user' AND user_id = %s
-              AND is_active = TRUE
-              AND description_embedding IS NOT NULL
-              AND description_embedding <=> (%s)::vector <= 1 - %s
-            ORDER BY description_embedding <=> (%s)::vector ASC, name ASC, created_at ASC
-        """
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                sql,
-                (
-                    resolved_user_id,
-                    query_embedding,
-                    MIN_AGENT_SIMILARITY,
-                    query_embedding,
-                ),
-            )
-            rows = cur.fetchall()
-        return [Agent(**self._normalize_row(row)) for row in rows]
-
-    def list_system_agents(self) -> list[Agent]:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT id, agent_type, user_id, name, version, description,
-                       execution_strategy, allowed_categories, planner_instruction,
-                       planner_rules, max_turns, is_active, metadata,
-                       created_at, updated_at
-                FROM agents
-                WHERE agent_type = 'system'
-                ORDER BY name ASC, created_at ASC
-                """
-            )
             rows = cur.fetchall()
         return [Agent(**self._normalize_row(row)) for row in rows]
 

@@ -5,7 +5,7 @@ import pytest
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 
 

@@ -32,7 +32,8 @@ def run_agent_request(request: AgentRequestInput) -> AgentRequestReference:
     if request.allow_questions:
         request_options["allow_questions"] = True
     orchestrator_result, roundtrip = run_request_orchestrator_for_query(**request_options)
-    execution_id = AgentStateRepository().get_main_state_id(UUID(str(roundtrip.id)))
+    state = AgentStateRepository().get_state(roundtrip_id=UUID(str(roundtrip.id)))
+    execution_id = state["id"] if state else None
     if execution_id is None:
         raise RuntimeError(f"Agent state was not persisted for roundtrip {roundtrip.id}")
     return AgentRequestReference(

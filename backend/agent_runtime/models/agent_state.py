@@ -193,13 +193,19 @@ class AgentState:
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)
         if self.result.tool_call_ids:
-            gathered.extend(message_repository.MessageToolRepository().list_tool_results(self.result.tool_call_ids))
+            gathered.extend(message_repository.MessageToolRepository().list_tool_messages(
+                type=message_repository.MessageToolRepository.ListType.RESULTS,
+                message_ids=self.result.tool_call_ids,
+            ))
         return gathered
 
     def gather_tool_calls(self):
         gathered = []
         if self.result.tool_call_ids:
-            gathered.extend(message_repository.MessageToolRepository().list_tool_calls(self.result.tool_call_ids))
+            gathered.extend(message_repository.MessageToolRepository().list_tool_messages(
+                type=message_repository.MessageToolRepository.ListType.CALLS,
+                message_ids=self.result.tool_call_ids,
+            ))
         return gathered
 
     def gather_used_tools(self) -> list[str]:

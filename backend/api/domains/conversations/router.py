@@ -102,7 +102,7 @@ def update_conversation(conversation_id: UUID, request: ConversationUpdate, user
     _owned_conversation(conversation_id, user_id)
     repo = get_conversation_repo()
     if request.title is not None:
-        repo.set_conversation_title(str(conversation_id), request.title)
+        repo.update_conversation(conversation_id, title=request.title)
     refreshed = repo.get_conversation(conversation_id)
     if refreshed is None:
         raise not_found("Conversation")
@@ -126,7 +126,7 @@ def list_messages(
     except ValueError as error:
         raise HTTPException(status_code=400, detail="before must be a valid roundtrip cursor") from error
     roundtrips = repo.list_roundtrips(
-        conversation_id,
+        [conversation_id],
         limit=page.limit + 1,
         before_message_index=before_message_index,
         newest_first=True,

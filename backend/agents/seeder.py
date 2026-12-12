@@ -14,7 +14,7 @@ def seed_system_agents(
     repository = get_agent_repo()
     profiles = tuple(profiles)
     profile_names = {profile.name for profile in profiles}
-    existing_names = {agent.name for agent in repository.list_system_agents()}
+    existing_names = {agent.name for agent in repository.list_agents(agent_type=AgentType.SYSTEM)}
     stale_names = existing_names - profile_names
     if stale_names:
         repository.delete_system_agents(stale_names)

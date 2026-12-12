@@ -21,6 +21,7 @@ from capabilities.registry.tools import TOOL_CATEGORIES
 from capabilities.registry.discovery_metadata import DISCOVERY_METADATA
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
+from agents.models.agent import AgentType
 from agents.discovery.agent_selection_query import build_agent_selection_query
 from agents.repository.repo_factory import get_agent_repo
 
@@ -183,7 +184,7 @@ def _discover_persisted_tools(
 ) -> list[tuple[float, AvailableTool]]:
     if query_embedding is None:
         return []
-    registered_tools = get_tool_registry_repo().list_relevant(
+    registered_tools = get_tool_registry_repo().list_tools(
         query_embedding=query_embedding,
         limit=RETRIEVAL_K,
     )
@@ -243,14 +244,16 @@ def _discover_agent_profiles(
     }
     try:
         repository = get_agent_repo()
-        for agent in repository.list_system_agents():
+        for agent in repository.list_agents(agent_type=AgentType.SYSTEM):
             profile = profiles_by_name.get(agent.name) or agent.to_agent_profile()
             profiles_by_name[profile.name] = profile
 
         user_id = (state.execution_context.user_profile.user_id or "").strip()
         if user_id and query_embedding is not None:
-            for agent in repository.list_relevant_for_user(
-                user_id,
+            for agent in repository.list_agents(
+                user_id=user_id,
+                agent_type=AgentType.USER,
+                is_active=True,
                 query_embedding=query_embedding,
             ):
                 profiles_by_name[agent.name] = agent.to_agent_profile()

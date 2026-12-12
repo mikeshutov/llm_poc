@@ -14,12 +14,11 @@ from common.config import ROLE_ASSISTANT, ROLE_USER
 from conversation.models.conversation import Conversation, ConversationMetadata
 from conversation.models.llm import LlmCallRecord
 from conversation.models.logs import NodeLog
-from conversation.models.memory import ConversationMemory, RoundtripMemory
+from conversation.models.memory import RoundtripMemory
 from conversation.models.messages import ConversationMessageKind
 from conversation.models.roundtrips import (
     ConversationRoundtrip,
     ConversationRoundtripStatus,
-    ConversationSummary,
 )
 from common.data import bounded_json_value
 from db.connection import get_connection
@@ -27,6 +26,7 @@ from llm.conversation_model_config import DEFAULT_MODEL, DEFAULT_MODEL_PROVIDER
 from personalization.tone.models import TonePreferences
 from agent_runtime.constants import NodeName
 from conversation.repository.message_repository import MessageRepository
+from conversation.repository.node_log_repository import NodeLogRepository
 
 if TYPE_CHECKING:
     from agent_runtime.models.orchestrator_payload import OrchestratorPayload
@@ -37,6 +37,7 @@ class ConversationRepository:
         self._conn = conn or get_connection()
         register_vector(self._conn)
         self._message_repo = MessageRepository(self._conn)
+        self._node_log_repo = NodeLogRepository(self._conn)
 
     def append_node_log(
         self,
@@ -51,43 +52,19 @@ class ConversationRepository:
         payload: dict[str, Any] | None = None,
         duration_ms: int | None = None,
         correlation_id: UUID | None = None,
-    ) -> NodeLog:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                (f"{scope_type}:{scope_id}",),
-            )
-            cur.execute(
-                """
-                INSERT INTO node_log (
-                    scope_type, scope_id, sequence, node_name, stage, event_type, level,
-                    message, payload, duration_ms, correlation_id
-                )
-                SELECT %s, %s, COALESCE(MAX(sequence), -1) + 1, %s, %s, %s, %s,
-                       %s, %s, %s, %s
-                FROM node_log
-                WHERE scope_type = %s AND scope_id = %s
-                RETURNING id, scope_type, scope_id, sequence, node_name, stage, event_type,
-                          level, message, payload, duration_ms, correlation_id, created_at
-                """,
-                (
-                    scope_type,
-                    scope_id,
-                    node_name.value if hasattr(node_name, "value") else str(node_name),
-                    stage,
-                    event_type,
-                    level,
-                    message[:2_000],
-                    Jsonb(bounded_json_value(payload or {}, max_bytes=64_000)),
-                    duration_ms,
-                    correlation_id,
-                    scope_type,
-                    scope_id,
-                ),
-            )
-            row = cur.fetchone()
-            assert row is not None
-            return NodeLog(**row)
+    ):
+        return self._node_log_repo.append(
+            scope_type,
+            scope_id,
+            node_name=node_name,
+            stage=stage,
+            event_type=event_type,
+            level=level,
+            message=message,
+            payload=payload,
+            duration_ms=duration_ms,
+            correlation_id=correlation_id,
+        )
 
     def list_node_logs(
         self,
@@ -100,29 +77,15 @@ class ConversationRepository:
         level: str | None = None,
         after_sequence: int | None = None,
     ) -> list[NodeLog]:
-        filters = ["scope_type = %s", "scope_id = %s"]
-        if node_name is not None and hasattr(node_name, "value"):
-            node_name = node_name.value
-        params: list[Any] = [scope_type, scope_id]
-        if after_sequence is not None:
-            filters.append("sequence > %s")
-            params.append(after_sequence)
-        for column, value in (("node_name", node_name), ("stage", stage), ("event_type", event_type), ("level", level)):
-            if value:
-                filters.append(f"{column} = %s")
-                params.append(value)
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                f"""
-                SELECT id, scope_type, scope_id, sequence, node_name, stage, event_type,
-                       level, message, payload, duration_ms, correlation_id, created_at
-                FROM node_log
-                WHERE {' AND '.join(filters)}
-                ORDER BY sequence ASC
-                """,
-                params,
-            )
-            return [NodeLog(**row) for row in cur.fetchall()]
+        return self._node_log_repo.list(
+            scope_type,
+            scope_id,
+            node_name=node_name,
+            stage=stage,
+            event_type=event_type,
+            level=level,
+            after_sequence=after_sequence,
+        )
 
     def _hydrate_roundtrip(self, row: dict[str, Any]) -> ConversationRoundtrip:
         return ConversationRoundtrip(**row)
@@ -245,61 +208,6 @@ class ConversationRepository:
         )
         return roundtrip
 
-    def save_summary(
-        self,
-        conversation_id: UUID,
-        summary: str,
-        *,
-        message_index_cutoff: int | None = None,
-        summary_embedding: Optional[list[float]] = None,
-    ) -> ConversationSummary | None:
-        """Save either a historical summary snapshot or the current summary.
-
-        A message-index cutoff creates an immutable summary snapshot. Without
-        one, the conversation's current summary is updated instead.
-        """
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            if message_index_cutoff is not None:
-                cur.execute(
-                    """
-                    INSERT INTO conversation_summary (conversation_id, summary, message_index_cutoff)
-                    VALUES (%s, %s, %s)
-                    RETURNING id, conversation_id, summary, message_index_cutoff, created_at
-                    """,
-                    (conversation_id, summary, message_index_cutoff),
-                )
-                row = cur.fetchone()
-                assert row is not None
-                return ConversationSummary(**row)
-
-            cur.execute(
-                """
-                UPDATE conversation
-                SET summary = %s,
-                    summary_embedding = (%s)::vector,
-                    updated_at = now()
-                WHERE id = %s
-                """,
-                (summary, summary_embedding, conversation_id),
-            )
-            return None
-
-    def get_summary(
-        self,
-        conversation_id: UUID,
-    ) -> Optional[ConversationSummary]:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT id, conversation_id, summary, message_index_cutoff, created_at
-                FROM conversation_summary
-                WHERE conversation_id = %s
-                """,
-                (conversation_id,),
-            )
-            row = cur.fetchone()
-            return ConversationSummary(**row) if row else None
-
     def get_roundtrip(
         self,
         roundtrip_id: UUID,
@@ -361,7 +269,7 @@ class ConversationRepository:
 
     def list_roundtrips(
         self,
-        conversation_id: UUID,
+        conversation_ids: Sequence[UUID],
         limit: int | None = 50,
         after_message_index: Optional[int] = None,
         before_message_index: Optional[int] = None,
@@ -370,10 +278,12 @@ class ConversationRepository:
         include_active: bool = False,
         status: ConversationRoundtripStatus | str | None = None,
     ) -> list[ConversationRoundtrip]:
+        if not conversation_ids:
+            return []
         with self._conn.cursor(row_factory=dict_row) as cur:
             order_direction = "DESC" if newest_first else "ASC"
-            filters = ["rt.conversation_id = %s"]
-            params: list[Any] = [conversation_id]
+            filters = ["rt.conversation_id = ANY(%s)"]
+            params: list[Any] = [list(conversation_ids)]
             if after_message_index is not None:
                 filters.append("rt.message_index > %s")
                 params.append(after_message_index)
@@ -410,21 +320,6 @@ class ConversationRepository:
             if newest_first:
                 roundtrips.reverse()
             return roundtrips
-
-    def get_latest_summary(self, conversation_id: UUID) -> Optional[ConversationSummary]:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT id, conversation_id, summary, message_index_cutoff, created_at
-                FROM conversation_summary
-                WHERE conversation_id = %s
-                ORDER BY created_at DESC
-                LIMIT 1
-                """,
-                (conversation_id,),
-            )
-            row = cur.fetchone()
-            return ConversationSummary(**row) if row else None
 
     def list_conversations(
         self,
@@ -549,41 +444,23 @@ class ConversationRepository:
                 (roundtrip_id,),
             )
 
-    def search_conversation_memories(
+    def search_memories(
         self,
         query_embedding: Sequence[float],
+        conversation_ids: Sequence[UUID] | None = None,
         limit: int = 5,
         user_id: str | None = None,
-    ) -> list[ConversationMemory]:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                SELECT
-                    id AS conversation_id,
-                    summary,
-                    updated_at AS last_used_date,
-                    (summary_embedding <-> (%s)::vector) AS relevance_score
-                FROM conversation
-                WHERE summary_embedding IS NOT NULL
-                  AND BTRIM(summary) <> ''
-                  AND (CAST(%s AS text) IS NULL OR user_id = %s)
-                ORDER BY summary_embedding <-> (%s)::vector ASC
-                LIMIT %s
-                """,
-                (list(query_embedding), user_id, user_id, list(query_embedding), limit),
-            )
-            rows = cur.fetchall()
-            return [
-                ConversationMemory(
-                    conversation_id=row['conversation_id'],
-                    summary=row['summary'],
-                    last_used_date=str(row['last_used_date']),
-                    relevance_score=float(row['relevance_score']),
-                )
-                for row in rows
-            ]
+    ) -> list[RoundtripMemory]:
+        if conversation_ids is None:
+            return self._search_roundtrip_memories(query_embedding, limit=limit, user_id=user_id)
+        return self._search_message_memories(
+            query_embedding,
+            conversation_ids=conversation_ids,
+            limit=limit,
+            user_id=user_id,
+        )
 
-    def search_roundtrip_memories(
+    def _search_roundtrip_memories(
         self,
         query_embedding: Sequence[float],
         conversation_ids: Sequence[UUID] | None = None,
@@ -632,7 +509,7 @@ class ConversationRepository:
                 ))
             return memories
 
-    def search_message_memories(
+    def _search_message_memories(
         self,
         query_embedding: Sequence[float],
         conversation_ids: Sequence[UUID] | None = None,
@@ -714,26 +591,38 @@ class ConversationRepository:
             )
             return cur.rowcount > 0
 
-    def update_tone_state(self, conversation_id: UUID, tone_state: TonePreferences) -> None:
+    def update_conversation(
+        self,
+        conversation_id: UUID,
+        *,
+        title: str | None = None,
+        tone_state: TonePreferences | None = None,
+        summary: str | None = None,
+        summary_embedding: Optional[list[float]] = None,
+    ) -> bool:
+        """Update mutable conversation metadata in one operation."""
+        updates: list[str] = []
+        params: list[Any] = []
+        if title is not None:
+            updates.append("title = %s")
+            params.append(title)
+        if tone_state is not None:
+            updates.append("tone_state = %s")
+            params.append(Jsonb(tone_state.model_dump(mode="json", exclude_none=True)))
+        if summary is not None:
+            updates.extend(("summary = %s", "summary_embedding = (%s)::vector"))
+            params.extend((summary, summary_embedding))
+        if not updates:
+            return False
+        params.append(conversation_id)
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
-                """
+                f"""
                 UPDATE conversation
-                SET tone_state = %s, updated_at = now()
-                WHERE id = %s;
+                SET {', '.join(updates)}, updated_at = now()
+                WHERE id = %s
                 """,
-                (Jsonb(tone_state.model_dump(mode="json", exclude_none=True)), conversation_id),
-            )
-
-    def set_conversation_title(self, conversation_id: str, title: str) -> bool:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                UPDATE conversation
-                SET title = %s
-                WHERE id = %s;
-                """,
-                (title, conversation_id),
+                params,
             )
             return cur.rowcount > 0
 

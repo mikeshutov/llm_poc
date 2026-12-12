@@ -39,12 +39,3 @@ class RoundtripFeedback:
     expected_answer: Optional[str]
     created_at: str
     model: Optional[str] = None
-
-
-@dataclass(frozen=False)
-class ConversationSummary:
-    id: UUID
-    conversation_id: UUID
-    summary: str
-    message_index_cutoff: int
-    created_at: str

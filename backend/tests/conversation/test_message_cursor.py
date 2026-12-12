@@ -2,23 +2,24 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 from common.config import ROLE_USER, ROLE_TOOL
-from conversation.models.conversation_models import ConversationMessageKind, ConversationRoundtripStatus
+from conversation.models.messages import ConversationMessageKind
+from conversation.models.roundtrips import ConversationRoundtripStatus
 
 import pytest
 
 
 def test_query_newer_user_messages_is_read_only(message_repository_factory, conversation_message_factory):
-    conversation_id = uuid4()
-    messages = [conversation_message_factory(conversation_id=conversation_id, message_index=index)
+    conversation_ids = [uuid4(), uuid4()]
+    messages = [conversation_message_factory(conversation_id=conversation_ids[0], message_index=index)
                 for index in [8, 12]]
     repository, cursor = message_repository_factory(rows=[asdict(message) for message in messages])
     assert repository.list_messages(
-        conversation_id=conversation_id,
+        conversation_ids=conversation_ids,
         after_message_index=7,
         role=ROLE_USER,
     ) == messages
     sql, parameters = cursor.execute.call_args.args
-    assert parameters == (conversation_id, 7, ROLE_USER)
+    assert parameters == (conversation_ids, 7, ROLE_USER)
     assert "message_index > %s" in sql and "role = %s" in sql
     assert "ORDER BY message_index ASC" in sql and "UPDATE" not in sql
     assert messages[0].roundtrip_id != messages[1].roundtrip_id
@@ -63,7 +64,7 @@ def test_migration_backfill_ownership_and_cascades():
 @pytest.mark.parametrize("after_index", [None, 7])
 def test_completed_roundtrip_queries_use_status_enum(conversation_repository_factory, after_index):
     repository, cursor = conversation_repository_factory()
-    repository.list_roundtrips(uuid4(), after_message_index=after_index)
+    repository.list_roundtrips([uuid4()], after_message_index=after_index)
     query, parameters = cursor.execute.call_args.args
     assert "rt.status = %s" in query
     assert parameters[-2] == ConversationRoundtripStatus.COMPLETED.value

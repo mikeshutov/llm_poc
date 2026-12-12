@@ -211,9 +211,9 @@ def test_repository_connection_ownership(database_connection_factory, monkeypatc
     if query_fails:
         cursor.execute.side_effect = RuntimeError("query failed")
         with pytest.raises(AgentStatePersistenceError):
-            repository.get_main_state_id(uuid4())
+            repository.get_state(roundtrip_id=uuid4())
     else:
-        assert repository.get_main_state_id(uuid4()) is None
+        assert repository.get_state(roundtrip_id=uuid4()) is None
     if owned:
         connection.__exit__.assert_called_once()
     else:

@@ -79,7 +79,8 @@ def run_request_orchestrator_for_query(
     existing_state = None
     answered_questions = []
     if roundtrip_id:
-        main_state_id = state_repository.get_main_state_id(roundtrip.id)
+        main_state_row = state_repository.get_state(roundtrip_id=roundtrip.id)
+        main_state_id = main_state_row["id"] if main_state_row else None
         if main_state_id is not None:
             register_default_tools()
             existing_state = state_repository.load_main_state(
@@ -135,7 +136,7 @@ def run_request_orchestrator_for_query(
         execution_state.execution.message_cursor = get_message_repo().get_triggering_message_index(roundtrip.id)
         execution_state.save_state()
     orchestrator_result = run_agent(main_state)
-    execution_progress = AgentStateRepository().get_main_state_progress(roundtrip.id) or {}
+    execution_progress = AgentStateRepository().get_state(roundtrip_id=roundtrip.id) or {}
     waiting_for_input = execution_progress.get("status") == AgentLifecycleStatus.WAITING_FOR_INPUT.value
 
     roundtrip_latency_ms = int((perf_counter() - started_at) * 1000)
@@ -169,8 +170,6 @@ def run_request_orchestrator_for_query(
     try:
         update_conversation_summary(
             conversation_id,
-            summary_batch_size=1,
-            summary_trigger_size=1,
             model=roundtrip.model,
             provider=roundtrip.model_provider,
             roundtrip_id=str(roundtrip.id),
@@ -187,5 +186,5 @@ def run_request_orchestrator_for_query(
             title = generate_conversation_title(user_query) or fallback_title
         except Exception:
             title = fallback_title
-        repo.set_conversation_title(conversation_id, title)
+        repo.update_conversation(UUID(conversation_id), title=title)
     return orchestrator_result, roundtrip

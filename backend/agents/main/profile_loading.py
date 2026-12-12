@@ -7,7 +7,7 @@ from agent_runtime.models.agent_profile import AgentName
 from agent_runtime.models.main_state import MainState
 from common.logging import compact_trace_inputs, compact_trace_outputs, record_node_log
 from personalization.profile.service import hydrate_user_profile_core, load_user_profile_attributes
-from common.logging.diagnostics import PROFILE_LOAD_KIND
+from common.logging import LogEventType
 
 
 @traceable(name="Load User Profile Node", process_inputs=compact_trace_inputs, process_outputs=compact_trace_outputs)
@@ -28,13 +28,13 @@ def load_user_profile(
     record_node_log(
         conversation_id=main_state.execution_context.conversation_id,
         roundtrip_id=main_state.execution_context.roundtrip_id,
-        event_type=PROFILE_LOAD_KIND,
+        event_type=LogEventType.PROFILE_LOAD,
         source=AgentName.REQUEST_ORCHESTRATOR,
         agent_name=AgentName.REQUEST_ORCHESTRATOR,
         node_name=NodeName.ENRICH_STATE,
         payload={
             "agent_name": AgentName.REQUEST_ORCHESTRATOR,
-            "kind": PROFILE_LOAD_KIND,
+            "kind": LogEventType.PROFILE_LOAD,
             "data": {
                 "title": title,
                 "first_name": user_profile.first_name,

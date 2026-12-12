@@ -46,13 +46,16 @@ def prepare_replay(roundtrip_id: str | UUID, user_id: str) -> PreparedReplayConv
         ),
     )
 
-    if source_conversation.tone_state:
-        repo.update_tone_state(new_conversation.id, source_conversation.tone_state)
-
     source_title = (source_conversation.title or "").strip()
+    replay_title = None
     if source_title:
         replay_title = source_title if source_title.endswith("(Replay)") else f"{source_title} (Replay)"
-        repo.set_conversation_title(str(new_conversation.id), replay_title)
+    if source_conversation.tone_state or replay_title:
+        repo.update_conversation(
+            new_conversation.id,
+            title=replay_title,
+            tone_state=source_conversation.tone_state,
+        )
 
     return PreparedReplayConversation(
         conversation_id=str(new_conversation.id),
@@ -78,7 +81,7 @@ def execute_replay(
     history_cutoff = prepared_replay.source_message_index - 1
     source_roundtrips = (
         repo.list_roundtrips(
-            source_conversation_id,
+            [source_conversation_id],
             limit=None,
             through_message_index=history_cutoff,
             status=ConversationRoundtripStatus.COMPLETED,
@@ -96,7 +99,7 @@ def execute_replay(
         prepared_replay.source_message_index,
     }
     existing_roundtrips = repo.list_roundtrips(
-        parsed_conversation_id,
+        [parsed_conversation_id],
         limit=1000,
         newest_first=False,
     )
@@ -114,7 +117,7 @@ def execute_replay(
     # replay. The destination is replay-only, so a matching
     # message index means that historical roundtrip has already been copied.
     existing_roundtrips = repo.list_roundtrips(
-        parsed_conversation_id,
+        [parsed_conversation_id],
         limit=1000,
         newest_first=False,
     )
@@ -140,34 +143,3 @@ def execute_replay(
         conversation_id=str(parsed_conversation_id),
         user_prompt=prepared_replay.user_prompt,
     )
-
-
-def replay_target_completed(
-    prepared_replay: PreparedReplayConversation,
-) -> bool:
-    """Return whether the selected source turn already ran in the replay.
-
-    Replay execution is deliberately idempotent.  Checking the replay turn's
-    persisted boundary, rather than comparing rendered prompt text, prevents
-    retries from executing the same target turn twice while still
-    preserving legitimate repeated user prompts.
-    """
-    repo = get_conversation_repo()
-    message_repo = get_message_repo()
-    conversation_id = UUID(prepared_replay.conversation_id)
-    for roundtrip in repo.list_roundtrips(
-        conversation_id,
-        limit=1000,
-        newest_first=False,
-    ):
-        if (
-            roundtrip.message_index != prepared_replay.source_message_index
-            or roundtrip.status != ConversationRoundtripStatus.COMPLETED
-        ):
-            continue
-        if any(
-            message.kind == ConversationMessageKind.USER
-            for message in message_repo.list_messages(roundtrip.id, include_internal=False)
-        ):
-            return True
-    return False

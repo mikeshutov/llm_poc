@@ -5,7 +5,7 @@ from uuid import uuid4
 from unittest.mock import patch
 
 
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from llm.chat_models import build_llm_for_stage
 from llm.conversation_model_config import (
     ANTHROPIC_PROVIDER,

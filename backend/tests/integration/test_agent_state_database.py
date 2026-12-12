@@ -8,7 +8,7 @@ import pytest
 from agent_runtime.persistence.errors import AgentStatePersistenceError, AgentStateRevisionConflict
 from agent_runtime.persistence.repository import AgentStateRepository
 from conversation.repository.message_repository import MessageRepository
-from conversation.models.conversation_models import ConversationMessageKind
+from conversation.models.messages import ConversationMessageKind
 from common.config import ROLE_TOOL, ROLE_USER
 
 
@@ -55,6 +55,13 @@ def test_state_ownership_independent_saves_and_deletion_cascade(
     context = execution_context_factory(conversation_id=str(conversation_id), roundtrip_id=turns[0])
     root = execution_state_factory(execution_context=context)
     repository.save(root)
+    lifecycle_logs = connection.execute(
+        "SELECT event_type, payload FROM node_log WHERE scope_type = 'roundtrip' AND scope_id = %s",
+        (turns[0],),
+    ).fetchall()
+    assert len(lifecycle_logs) == 1
+    assert lifecycle_logs[0]["event_type"] == "lifecycle"
+    assert lifecycle_logs[0]["payload"]["status"] == root.execution.status.value
     child = execution_state_factory(parent=root)
     repository.save(child)
     grandchild = execution_state_factory(parent=child)
@@ -64,7 +71,7 @@ def test_state_ownership_independent_saves_and_deletion_cascade(
     stored = connection.execute("SELECT * FROM agent_state WHERE id = %s", (child.execution.id,)).fetchone()
     assert stored["revision"] == 1 and stored["roundtrip_id"] is None
     assert stored["snapshot"]["inputs"]["task"] != child.inputs.task
-    assert repository.get_main_state_id(turns[0]) == root.execution.id
+    assert repository.get_state(roundtrip_id=turns[0])["id"] == root.execution.id
     with pytest.raises(AgentStatePersistenceError):
         repository.save(execution_state_factory(execution_context=context))
     connection.execute("DELETE FROM conversation_roundtrip WHERE id = %s", (turns[0],))

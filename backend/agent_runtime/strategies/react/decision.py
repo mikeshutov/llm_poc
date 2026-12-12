@@ -15,7 +15,7 @@ from agent_runtime.constants import NodeName
 from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resolve_stage_provider_name
 from llm.conversation_model_config import OPENAI_PROVIDER, PLANNER_STAGE
 from llm.usage import record_llm_call
-from common.logging.diagnostics import PLAN_KIND
+from common.logging import LogEventType
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
@@ -206,14 +206,14 @@ def run_decision(
     record_node_log(
         conversation_id=state.execution_context.conversation_id,
         roundtrip_id=state.execution_context.roundtrip_id,
-        event_type=PLAN_KIND,
+        event_type=LogEventType.PLAN,
         source=state.agent_profile.name,
         agent_name=state.agent_profile.name,
         node_name=NodeName.REASONER,
         agent_version=state.agent_profile.version,
         payload={
             "agent_name": state.agent_profile.name,
-            "kind": PLAN_KIND,
+            "kind": LogEventType.PLAN,
             "status": decision_response.status.lower(),
             "message": decision_response.message,
             "data": sanitize_for_json_storage({

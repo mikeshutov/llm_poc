@@ -18,7 +18,7 @@ from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resol
 from llm.conversation_model_config import OPENAI_PROVIDER
 from llm.conversation_model_config import PLANNER_STAGE
 from llm.usage import record_llm_call
-from common.logging.diagnostics import PLAN_KIND
+from common.logging import LogEventType
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
 from agent_runtime.persistence.lifecycle import persisted_operation
@@ -142,7 +142,7 @@ def run_planner(agent_state: AgentState) -> AgentState:
     plan_steps = [step.model_dump(mode="json") for step in plan.steps]
     payload = {
         "agent_name": agent_state.agent_profile.name,
-        "kind": PLAN_KIND,
+        "kind": LogEventType.PLAN,
         "status": "ready" if plan.steps else "completed",
         "data": sanitize_for_json_storage({
             "steps": plan_steps,
@@ -151,7 +151,7 @@ def run_planner(agent_state: AgentState) -> AgentState:
     record_node_log(
         conversation_id=agent_state.execution_context.conversation_id,
         roundtrip_id=agent_state.execution_context.roundtrip_id,
-        event_type=PLAN_KIND,
+        event_type=LogEventType.PLAN,
         source=agent_state.agent_profile.name,
         agent_name=agent_state.agent_profile.name,
         node_name=NodeName.PLANNER,

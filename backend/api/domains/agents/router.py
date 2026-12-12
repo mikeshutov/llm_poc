@@ -28,11 +28,11 @@ def _to_agent(value) -> Agent:
 
 @router.get("", response_model=list[Agent], summary="List available agents")
 def list_agents(user_id: str = Depends(get_current_user_id)) -> list[Agent]:
-    return [_to_agent(agent) for agent in get_agent_repo().list_for_user(user_id, is_active=None)]
+    return [_to_agent(agent) for agent in get_agent_repo().list_agents(user_id=user_id, agent_type=AgentType.USER, is_active=None)]
 
 @router.get("/{agent_id}", response_model=Agent, summary="Get agent details")
 def get_agent(agent_id: UUID, user_id: str = Depends(get_current_user_id)) -> Agent:
-    agent = next((item for item in get_agent_repo().list_for_user(user_id, is_active=None) if item.id == agent_id), None)
+    agent = next((item for item in get_agent_repo().list_agents(user_id=user_id, agent_type=AgentType.USER, is_active=None) if item.id == agent_id), None)
     if agent is None:
         raise not_found("Agent")
     return _to_agent(agent)
@@ -57,7 +57,7 @@ def create_agent(request: AgentCreate, user_id: str = Depends(get_current_user_i
 
 @router.patch("/{agent_id}", response_model=Agent, summary="Update a user agent")
 def update_agent(agent_id: UUID, request: AgentUpdate, user_id: str = Depends(get_current_user_id)) -> Agent:
-    current = next((item for item in get_agent_repo().list_for_user(user_id, is_active=None) if item.id == agent_id), None)
+    current = next((item for item in get_agent_repo().list_agents(user_id=user_id, agent_type=AgentType.USER, is_active=None) if item.id == agent_id), None)
     if current is None:
         raise not_found("Agent")
     configuration = request.configuration
@@ -77,7 +77,7 @@ def update_agent(agent_id: UUID, request: AgentUpdate, user_id: str = Depends(ge
 
 @router.delete("/{agent_id}", status_code=HTTPStatus.NO_CONTENT, summary="Delete a user agent")
 def delete_agent(agent_id: UUID, user_id: str = Depends(get_current_user_id)) -> None:
-    current = next((item for item in get_agent_repo().list_for_user(user_id, is_active=None) if item.id == agent_id), None)
+    current = next((item for item in get_agent_repo().list_agents(user_id=user_id, agent_type=AgentType.USER, is_active=None) if item.id == agent_id), None)
     if current is None:
         raise not_found("Agent")
     if not get_agent_repo().set_active(user_id, current.name, is_active=False):

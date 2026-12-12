@@ -37,7 +37,9 @@ class RecordingToolRepository:
         self.records[call_id] = {"roundtrip_id": roundtrip_id, "plan": plan, "step": step, **kwargs}
         return call_id
 
-    def list_tool_results(self, ids):
+    def list_tool_messages(self, *, type, message_ids=None, roundtrip_id=None):
+        assert getattr(type, "value", type) == "results"
+        ids = message_ids or []
         return [
             self.records[call_id]["output_payload"].model_copy(update={"tool_call_id": call_id})
             for call_id in ids

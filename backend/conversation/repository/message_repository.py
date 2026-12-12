@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Sequence
 from uuid import UUID
 
 import psycopg
@@ -101,14 +101,16 @@ class MessageRepository:
         self,
         roundtrip_id: UUID | None = None,
         *,
-        conversation_id: UUID | None = None,
+        conversation_ids: Sequence[UUID] | None = None,
         include_internal: bool = True,
         exclude_subagents: bool = False,
         after_message_index: int | None = None,
         role: str | None = None,
     ) -> list[ConversationMessage]:
-        if (roundtrip_id is None) == (conversation_id is None):
-            raise ValueError("Specify exactly one of roundtrip_id or conversation_id")
+        if (roundtrip_id is None) == (conversation_ids is None):
+            raise ValueError("Specify exactly one of roundtrip_id or conversation_ids")
+        if conversation_ids is not None and not conversation_ids:
+            return []
         with self._conn.cursor(row_factory=dict_row) as cur:
             query = """
                 SELECT cm.id, cm.roundtrip_id, cm.conversation_id, cm.message_index, cm.sequence,
@@ -122,8 +124,8 @@ class MessageRepository:
                 query += " WHERE cm.roundtrip_id = %s"
                 params.append(roundtrip_id)
             else:
-                query += " JOIN conversation_roundtrip rt ON rt.id = cm.roundtrip_id WHERE rt.conversation_id = %s"
-                params.append(conversation_id)
+                query += " JOIN conversation_roundtrip rt ON rt.id = cm.roundtrip_id WHERE rt.conversation_id = ANY(%s)"
+                params.append(list(conversation_ids))
             if after_message_index is not None:
                 query += " AND cm.message_index > %s"
                 params.append(after_message_index)

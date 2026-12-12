@@ -11,7 +11,6 @@ def _build_synthesis_context(state: AgentState | MainState) -> ConversationConte
     conversation_context = state.execution_context.conversation_context
     return ConversationContext(
         conversation_summary=conversation_context.conversation_summary,
-        latest_conversation_summary=conversation_context.latest_conversation_summary,
         messages=list(conversation_context.messages),
     )
 

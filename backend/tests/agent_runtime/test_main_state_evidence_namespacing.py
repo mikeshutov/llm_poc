@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from conversation.models.conversation_models import ConversationContext
+from conversation.models.context import ConversationContext
 from personalization.profile.models import UserProfile
 from agents.main.request import TOP_LEVEL_PROFILE
 from agents.profile_management.profile import build_profile_management_profile

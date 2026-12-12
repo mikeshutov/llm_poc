@@ -25,7 +25,7 @@ def test_research_scope_keeps_web_search_when_market_tools_dominate_semantic_ran
         "products_search", "memory_search", "books_search", "calendar_world_time",
     ]
     monkeypatch.setattr(discover_module, "get_tool_registry_repo", lambda: SimpleNamespace(
-        list_relevant=lambda **kwargs: [SimpleNamespace(name=name, description="Returns evidence IDs.") for name in names],
+        list_tools=lambda **kwargs: [SimpleNamespace(name=name, description="Returns evidence IDs.") for name in names],
     ))
     query = (
         f"Research recent and historical {subject} market data: mine production, reserves/resources, "
@@ -71,10 +71,9 @@ def test_runtime_discovery_registers_database_system_and_user_agents(monkeypatch
     )
 
     class Repository:
-        def list_system_agents(self):
-            return [system_agent]
-
-        def list_relevant_for_user(self, user_id, *, query_embedding):
+        def list_agents(self, *, agent_type=None, user_id=None, query_embedding=None, **kwargs):
+            if agent_type == AgentType.SYSTEM:
+                return [system_agent]
             assert user_id == "alice"
             return [user_agent]
 
@@ -116,7 +115,7 @@ def test_capability_discovery_uses_persisted_tool_embeddings(monkeypatch, agent_
 
     monkeypatch.setattr(discover_module, "embed_text", fake_embed)
     class FakeToolRepository:
-        def list_relevant(self, *, query_embedding, limit):
+        def list_tools(self, *, query_embedding, limit, **kwargs):
             assert query_embedding == [1.0, 0.0]
             assert limit == discover_module.RETRIEVAL_K
             return [SimpleNamespace(name="search_meals", description="Search meal recipes.")]
@@ -172,7 +171,7 @@ def test_discovery_respects_profile_permissions_in_ranked_and_fallback_results(
         for name in ["file_delete", "math_calculate"]
     ]
     monkeypatch.setattr(discover_module, "get_tool_registry_repo", lambda: SimpleNamespace(
-        list_relevant=lambda **kwargs: rows if persisted_matches else [],
+        list_tools=lambda **kwargs: rows if persisted_matches else [],
     ))
 
     def rank(query, candidates, semantic_rank):
