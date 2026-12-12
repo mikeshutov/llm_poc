@@ -88,7 +88,7 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
             if isinstance(evidence_id, str) and evidence_id.strip() and evidence_id not in seen_related_evidence_ids:
                 seen_related_evidence_ids.add(evidence_id)
                 related_evidence_ids.append(evidence_id)
-        roundtrip_messages = get_message_repo().get_messages(
+        roundtrip_messages = get_message_repo().list_messages(
             roundtrip.id,
             include_internal=True,
             exclude_subagents=True,

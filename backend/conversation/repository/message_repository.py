@@ -97,7 +97,7 @@ class MessageRepository:
             assert row is not None
             return ConversationMessage(**row)
 
-    def get_messages(
+    def list_messages(
         self,
         roundtrip_id: UUID | None = None,
         *,

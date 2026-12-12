@@ -137,7 +137,7 @@ def pagination(limit: int = Query(10, ge=1, le=100), before: str | None = None, 
     return PaginationParams(limit=limit, before=before, after=after)
 
 def _roundtrip_turn(roundtrip) -> Turn:
-    messages = get_message_repo().get_messages(roundtrip.id, include_internal=False, exclude_subagents=True)
+    messages = get_message_repo().list_messages(roundtrip.id, include_internal=False, exclude_subagents=True)
     user_message = next((message for message in messages if message.role == ROLE_USER), None)
     assistant_message = next((message for message in reversed(messages) if message.role == ROLE_ASSISTANT), None)
     status = _turn_status(roundtrip)
@@ -347,7 +347,7 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
     turn = get_conversation_repo().get_roundtrip(turn_id, user_id)
     if turn is None:
         raise not_found("Turn")
-    messages = get_message_repo().get_messages(turn_id, include_internal=False, exclude_subagents=True)
+    messages = get_message_repo().list_messages(turn_id, include_internal=False, exclude_subagents=True)
     sources = []
     seen: set[str] = set()
     for message in messages:
@@ -471,7 +471,7 @@ def answer_question(
                 if item.answer is not None
             ]
             MessageToolRepository().complete_question_tool_response(roundtrip.id, question_answers)
-            messages = get_message_repo().get_messages(
+            messages = get_message_repo().list_messages(
                 turn_id,
                 include_internal=False,
                 exclude_subagents=True,
@@ -534,7 +534,7 @@ def replay_turn(
         raise not_found("Conversation")
 
     messages = []
-    for message in get_message_repo().get_messages(
+    for message in get_message_repo().list_messages(
         conversation_id=replay_conversation.id,
         include_internal=False,
         exclude_subagents=True,

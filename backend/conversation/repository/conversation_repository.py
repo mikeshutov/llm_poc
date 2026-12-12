@@ -516,7 +516,7 @@ class ConversationRepository:
             assert row is not None
             copied = ConversationRoundtrip(**row)
         message_id_map: dict[UUID, UUID] = {}
-        for message in self._message_repo.get_messages(source_roundtrip.id):
+        for message in self._message_repo.list_messages(source_roundtrip.id):
             copied_message = self._message_repo.create_message(
                 copied.id,
                 kind=message.kind,
@@ -628,7 +628,7 @@ class ConversationRepository:
                     roundtrip_summary=row['roundtrip_summary'],
                     created_at=str(row['created_at']),
                     relevance_score=float(row['relevance_score']),
-                    messages=self._message_repo.get_messages(row["roundtrip_id"], include_internal=True),
+                    messages=self._message_repo.list_messages(row["roundtrip_id"], include_internal=True),
                 ))
             return memories
 
@@ -696,7 +696,7 @@ class ConversationRepository:
                 roundtrip_summary=roundtrip.roundtrip_summary or "",
                 created_at=str(roundtrip.created_at),
                 relevance_score=float(row["relevance_score"]),
-                messages=self._message_repo.get_messages(roundtrip.id, include_internal=True),
+                messages=self._message_repo.list_messages(roundtrip.id, include_internal=True),
                 matched_message_id=row["matched_message_id"],
             ))
         return results

@@ -164,7 +164,7 @@ class ContextConversationRepository:
     def list_roundtrips(self, *args, **kwargs):
         return list(self.roundtrips)
 
-    def get_messages(self, roundtrip_id=None, *, conversation_id=None, include_internal=True, exclude_subagents=False):
+    def list_messages(self, roundtrip_id=None, *, conversation_id=None, include_internal=True, exclude_subagents=False):
         self.message_queries.append((roundtrip_id or conversation_id, exclude_subagents))
         roundtrip_ids = [roundtrip_id] if roundtrip_id is not None else [
             roundtrip.id for roundtrip in self.roundtrips if roundtrip.conversation_id == conversation_id

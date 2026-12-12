@@ -19,7 +19,7 @@ def test_message_visibility_roundtrip(conversation_message_factory, message_repo
     assert "visible_evidence_ids" in query
     assert parameters[-2] == visible_ids
     cursor.fetchall.return_value = [asdict(message)]
-    assert repository.get_messages(message.roundtrip_id) == [message]
+    assert repository.list_messages(message.roundtrip_id) == [message]
     assert "AND NOT compacted" not in cursor.execute.call_args.args[0]
 
 

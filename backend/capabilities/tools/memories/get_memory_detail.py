@@ -98,7 +98,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
         )
 
     roundtrip_summary = (roundtrip.roundtrip_summary or "").strip()
-    messages = get_message_repo().get_messages(roundtrip.id, include_internal=True)
+    messages = get_message_repo().list_messages(roundtrip.id, include_internal=True)
     user_message = next((message for message in messages if message.kind == ConversationMessageKind.USER), None)
     synthesis = next((message for message in reversed(messages)
                       if message.metadata.get("stage") == "synthesis"), None)
@@ -126,7 +126,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
                 "metadata": message.metadata,
                 "created_at": str(message.created_at),
             }
-            for message in get_message_repo().get_messages(roundtrip.id, include_internal=True)
+            for message in get_message_repo().list_messages(roundtrip.id, include_internal=True)
         ],
     )
     metadata = MemoryDetailEvidenceMetadata(

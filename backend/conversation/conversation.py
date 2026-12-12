@@ -34,7 +34,7 @@ def generate_conversation_summary(
     for roundtrip in roundtrips:
         entries.extend(
             {ROLE_KEY: message.role, CONTENT_KEY: message.content}
-            for message in get_message_repo().get_messages(roundtrip.id, include_internal=False)
+            for message in get_message_repo().list_messages(roundtrip.id, include_internal=False)
             if message.role in {ROLE_USER, ROLE_ASSISTANT} and message.content.strip()
         )
     result = get_llm_client().call_with_tools(

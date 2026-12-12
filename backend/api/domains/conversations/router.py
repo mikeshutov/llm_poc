@@ -136,7 +136,7 @@ def list_messages(
     recent_roundtrips = roundtrips[-page.limit:]
     items = []
     for roundtrip in recent_roundtrips:
-        messages = get_message_repo().get_messages(
+        messages = get_message_repo().list_messages(
             roundtrip.id,
             include_internal=False,
             exclude_subagents=True,

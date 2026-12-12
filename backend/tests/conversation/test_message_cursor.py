@@ -12,7 +12,7 @@ def test_query_newer_user_messages_is_read_only(message_repository_factory, conv
     messages = [conversation_message_factory(conversation_id=conversation_id, message_index=index)
                 for index in [8, 12]]
     repository, cursor = message_repository_factory(rows=[asdict(message) for message in messages])
-    assert repository.get_messages(
+    assert repository.list_messages(
         conversation_id=conversation_id,
         after_message_index=7,
         role=ROLE_USER,

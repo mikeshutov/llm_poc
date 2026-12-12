@@ -39,7 +39,7 @@ def test_concurrent_appends_and_newer_user_in_same_roundtrip(execution_test_data
     assert [message.sequence for message in batches[1]] == list(range(1, 11))
     repository = MessageRepository(connection)
     newer = repository.create_message(turns[0], kind=ConversationMessageKind.USER, role=ROLE_USER)
-    assert repository.get_messages(
+    assert repository.list_messages(
         conversation_id=conversation_id,
         after_message_index=2,
         role=ROLE_USER,

@@ -132,7 +132,7 @@ class MessageToolRepository:
             "status": QUESTION_TOOL_ANSWERED_STATUS,
             "questions": [answer.model_dump(mode="json") for answer in answers],
         }
-        messages = self._repo.get_messages(roundtrip_id, include_internal=True)
+        messages = self._repo.list_messages(roundtrip_id, include_internal=True)
         for message in reversed(messages):
             if message.kind != ConversationMessageKind.TOOL_RESULT:
                 continue
@@ -152,7 +152,7 @@ class MessageToolRepository:
     def get_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
         return [
             message
-            for message in self._repo.get_messages(roundtrip_id, include_internal=True)
+            for message in self._repo.list_messages(roundtrip_id, include_internal=True)
             if message.kind == ConversationMessageKind.TOOL_RESULT
         ]
 

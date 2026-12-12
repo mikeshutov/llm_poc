@@ -74,7 +74,7 @@ def test_get_memory_detail_returns_typed_result(
             assert user_id == "user-123"
             return self.roundtrip
 
-        def get_messages(self, roundtrip_id, include_internal=True):
+        def list_messages(self, roundtrip_id, include_internal=True):
             return self.messages
 
     module = importlib.import_module(

@@ -60,7 +60,7 @@ def prepare_replay(roundtrip_id: str | UUID, user_id: str) -> PreparedReplayConv
         source_conversation_id=str(source_roundtrip.conversation_id),
         source_message_index=source_roundtrip.message_index,
         user_prompt=next(
-            (message.content for message in message_repo.get_messages(source_roundtrip.id, include_internal=False)
+            (message.content for message in message_repo.list_messages(source_roundtrip.id, include_internal=False)
              if message.kind == ConversationMessageKind.USER),
             "",
         ),
@@ -167,7 +167,7 @@ def replay_target_completed(
             continue
         if any(
             message.kind == ConversationMessageKind.USER
-            for message in message_repo.get_messages(roundtrip.id, include_internal=False)
+            for message in message_repo.list_messages(roundtrip.id, include_internal=False)
         ):
             return True
     return False
