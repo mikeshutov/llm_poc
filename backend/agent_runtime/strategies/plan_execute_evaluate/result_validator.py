@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from common.logging import record_node_log
-from common.logging.diagnostics import EXECUTION_RESULT_KIND
+from common.logging import LogEventType
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
@@ -63,12 +63,12 @@ def execution_result_router(state: AgentState) -> str:
         record_node_log(
             conversation_id=state.execution_context.conversation_id,
             roundtrip_id=state.execution_context.roundtrip_id,
-            event_type=EXECUTION_RESULT_KIND,
+            event_type=LogEventType.EXECUTION_RESULT,
             source=state.agent_profile.name,
             agent_name=state.agent_profile.name,
             agent_version=state.agent_profile.version,
             node_name=NodeName.VALIDATE_EXECUTION_RESULT,
-            payload={"agent_name": state.agent_profile.name, "kind": EXECUTION_RESULT_KIND, "data": {
+            payload={"agent_name": state.agent_profile.name, "kind": LogEventType.EXECUTION_RESULT, "data": {
                 "title": "Execution Stopped Early",
                 "status": ExecutionStatus.NO_NEW_WORK,
                 "reason": "All planned tool requests were already completed in this roundtrip.",

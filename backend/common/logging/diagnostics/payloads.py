@@ -1,13 +1,6 @@
 from agent_runtime.constants import NodeName
 
-from common.logging.diagnostics.constants import (
-    EXECUTION_RESULT_KIND,
-    LLM_CALL_KIND,
-    PLAN_KIND,
-    PROFILE_LOAD_KIND,
-    RERANKER_CALL_KIND,
-    TOOL_CALL_KIND,
-)
+from common.logging.constants import LogEventType
 from common.logging.diagnostics.models import (
     EvaluatorLogPayload,
     ExecutionResultLogPayload,
@@ -122,21 +115,21 @@ def build_llm_call_payload(entry: dict) -> dict:
 
 def build_log_payload(entry: dict) -> tuple[str, dict]:
     kind = entry.get("kind") or "event"
-    if kind == PROFILE_LOAD_KIND:
+    if kind == LogEventType.PROFILE_LOAD:
         payload = _build_profile_load_payload(entry)
-    elif kind == PLAN_KIND:
+    elif kind == LogEventType.PLAN:
         payload = _build_plan_payload(entry)
     elif kind == NodeName.EVALUATOR.value:
         payload = _build_evaluator_payload(entry)
     elif kind == NodeName.SYNTHESIS.value:
         payload = _build_synthesis_payload(entry)
-    elif kind == EXECUTION_RESULT_KIND:
+    elif kind == LogEventType.EXECUTION_RESULT:
         payload = _build_execution_result_payload(entry)
-    elif kind == TOOL_CALL_KIND:
+    elif kind == LogEventType.TOOL_CALL:
         payload = _build_tool_call_payload(entry)
-    elif kind == LLM_CALL_KIND:
+    elif kind == LogEventType.LLM_CALL:
         payload = build_llm_call_payload(entry)
-    elif kind == RERANKER_CALL_KIND:
+    elif kind == LogEventType.RERANKER_CALL:
         payload = RerankerCallLogPayload.model_validate(entry).model_dump()
     else:
         payload = dict(entry)
