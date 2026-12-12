@@ -128,7 +128,7 @@ class AgentStateRepository:
                 )
                 # Temporary bridge until Temporal resumes the live AgentState directly.
                 if state.execution_context.roundtrip_id is not None:
-                    persisted_results = MessageToolRepository().get_tool_result_messages(
+                    persisted_results = MessageToolRepository().list_tool_result_messages(
                         state.execution_context.roundtrip_id,
                     )
                     persisted_by_call_id = {

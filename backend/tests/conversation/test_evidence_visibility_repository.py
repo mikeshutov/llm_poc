@@ -55,7 +55,7 @@ def test_restored_results_keep_source_records_but_prompt_reads_filter_them(
     })
     repository, _ = conversation_repository_factory(rows=[asdict(message)])
     tools = message_tool_repository_factory(repository=repository)
-    restored = tools.get_tool_results([message.id])
+    restored = tools.list_tool_results([message.id])
     assert [item.id for item in restored[0].evidence] == ["selected", "hidden"]
     projected = tool_result_for_prompt(restored[0])
     assert [item.id for item in projected.evidence] == ["selected"]

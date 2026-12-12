@@ -38,7 +38,7 @@ def test_checkpoint_metadata_survives_persistence_and_prompt_projection(
     stored_payload = json.loads(json.dumps(inserts[-1][1][6].obj))
     assert stored_payload["output_payload"]["result"]["relevant_evidence_count"] == 7
     cursor.fetchall.return_value = [{**asdict(message), "payload": stored_payload}]
-    restored = tools.get_tool_results([result_id])[0]
+    restored = tools.list_tool_results([result_id])[0]
 
     projected = _model_facing_tool_result(restored)["result"]
     assert projected["checkpoint"] == result.result["checkpoint"]
@@ -71,7 +71,7 @@ def test_full_checkpoints_survive_repository_and_prompt_roundtrip(
     assert stored_payload["output_payload"]["result"]["checkpoints"] == contents
     cursor.fetchall.return_value = [{**asdict(message), "payload": stored_payload}]
 
-    restored = tools.get_tool_results([result_id])[0]
+    restored = tools.list_tool_results([result_id])[0]
     model_payload = _model_facing_tool_result(restored)
 
     assert restored.result["checkpoints"] == contents

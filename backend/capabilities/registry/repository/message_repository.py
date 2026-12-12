@@ -149,7 +149,7 @@ class MessageToolRepository:
             return True
         return False
 
-    def get_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
+    def list_tool_result_messages(self, roundtrip_id: UUID) -> list[ConversationMessage]:
         return [
             message
             for message in self._repo.list_messages(roundtrip_id, include_internal=True)
@@ -182,10 +182,10 @@ class MessageToolRepository:
             summary=payload.get("summary"), created_at=message.created_at,
         )
 
-    def get_tool_calls(self, tool_call_ids: list[UUID]) -> list[ToolCall]:
+    def list_tool_calls(self, tool_call_ids: list[UUID]) -> list[ToolCall]:
         return [self._tool_call_from_message(message) for message in self._tool_messages_for_ids(tool_call_ids)]
 
-    def get_tool_results(self, tool_call_ids: list[UUID]) -> list[ToolResult]:
+    def list_tool_results(self, tool_call_ids: list[UUID]) -> list[ToolResult]:
         results: list[ToolResult] = []
         messages = self._tool_messages_for_ids(tool_call_ids)
         for message in messages:
