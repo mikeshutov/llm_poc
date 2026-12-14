@@ -36,7 +36,8 @@ class SkillDefinition(BaseModel):
 
     @property
     def embedding_text(self) -> str:
-        return "\n".join(part for part in (self.name, self.description, self.instructions) if part)
+        """Description is the curated semantic retrieval text for this skill."""
+        return self.description
 
 
 class Skill(SkillDefinition):
