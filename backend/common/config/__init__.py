@@ -4,6 +4,7 @@ from common.config.file_constants import (
     ARTIFACTS_DIR,
     FILES_DIR,
     IMAGE_MIME_PREFIX,
+    MARKDOWN_MIME_TYPE,
     WORKSPACE_DIR,
     WORKSPACES_DIR,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "UTF8_ENCODING",
     "FILES_DIR",
     "IMAGE_MIME_PREFIX",
+    "MARKDOWN_MIME_TYPE",
     "WORKSPACE_DIR",
     "WORKSPACES_DIR",
     "ROLE_ASSISTANT",

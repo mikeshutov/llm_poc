@@ -12,7 +12,7 @@ from agent_runtime.context import current_agent_state
 from assets.files.storage import scoped_file_path
 from assets.models import AssetOrigin
 from assets.repository.asset_repository import AssetRepository
-from common.config import UTF8_ENCODING
+from common.config import MARKDOWN_MIME_TYPE, UTF8_ENCODING
 from common.tokenization import count_tokens
 from integrations.web_fetch import WebFetchClient, WebFetchError
 from retrieval.evidence import EvidenceUrl, EvidenceUrlType, EvidenceView, ToolResult
@@ -24,13 +24,15 @@ class WebFetchArgs(BaseModel):
 
 
 _client = WebFetchClient()
+WEB_FETCH_FILE_NAME_TEMPLATE = "{slug}-{timestamp}.md"
+WEB_FETCH_TIMESTAMP_FORMAT = "%Y%m%dT%H%M%SZ"
 
 
 def _file_name(page_url: str, title: str) -> str:
     source = title.strip() or urlparse(page_url).netloc or "web-page"
     slug = re.sub(r"[^a-z0-9]+", "-", source.casefold()).strip("-") or "web-page"
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"{slug[:64]}-{timestamp}.md"
+    timestamp = datetime.now(timezone.utc).strftime(WEB_FETCH_TIMESTAMP_FORMAT)
+    return WEB_FETCH_FILE_NAME_TEMPLATE.format(slug=slug[:64], timestamp=timestamp)
 
 
 def _store_page(page) -> tuple[object, dict[str, object]]:
@@ -62,7 +64,7 @@ def _store_page(page) -> tuple[object, dict[str, object]]:
     file = AssetRepository().create_file(
         name=file_name,
         storage_path=str(path),
-        mime_type="text/markdown",
+        mime_type=MARKDOWN_MIME_TYPE,
         user_id=user_id,
         origin=AssetOrigin.DERIVED,
         metadata=metadata,
