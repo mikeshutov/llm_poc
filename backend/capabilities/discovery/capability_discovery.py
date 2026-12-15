@@ -15,8 +15,10 @@ from capabilities.discovery.models import (
     AvailableAgent,
     AvailableTool,
     CapabilityDiscoveryResult,
+    AvailableSkill,
 )
 from capabilities.registry.repository.repo_factory import get_tool_registry_repo
+from capabilities.registry.repository.repo_factory import get_skill_repo
 from capabilities.registry.tools import TOOL_CATEGORIES
 from capabilities.registry.discovery_metadata import DISCOVERY_METADATA
 from common.logging import record_node_log
@@ -41,6 +43,7 @@ TOP_K = min(
     MAX_DISCOVERED_CAPABILITIES,
     max(1, int(os.getenv("CAPABILITY_DISCOVERY_TOP_K", str(MAX_DISCOVERED_CAPABILITIES)))),
 )
+SKILL_TOP_K = max(0, int(os.getenv("CAPABILITY_DISCOVERY_SKILL_TOP_K", "2")))
 SEMANTIC_WEIGHT = float(os.getenv("CAPABILITY_DISCOVERY_SEMANTIC_WEIGHT", "1.0"))
 BM25_WEIGHT = float(os.getenv("CAPABILITY_DISCOVERY_BM25_WEIGHT", "0.7"))
 RRF_K = max(1, int(os.getenv("CAPABILITY_DISCOVERY_RRF_K", "60")))
@@ -328,8 +331,11 @@ def capability_discovery(
     tool_candidates = _build_tool_candidates()
     if allowed_tool_names is not None:
         tool_candidates = [candidate for candidate in tool_candidates if candidate[0] in allowed_tool_names]
-    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="capability-discovery") as executor:
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="capability-discovery") as executor:
         tool_future = executor.submit(_discover_persisted_tools, query, query_embedding, allowed_tool_names)
+        skill_future = executor.submit(
+            _discover_skills, query_embedding,
+        ) if SKILL_TOP_K else None
         agent_future = executor.submit(
             _discover_agent_profiles,
             state,
@@ -349,6 +355,19 @@ def capability_discovery(
             )
             tool_matches = []
         agent_profiles = agent_future.result() if agent_future is not None else []
+        try:
+            skill_matches = skill_future.result() if skill_future is not None else []
+        except Exception as exc:
+            record_node_log(
+                node_name=NodeName.CAPABILITY_DISCOVERY,
+                stage="skill_lookup",
+                event_type="capability_discovery",
+                level="warning",
+                message="Skill lookup failed; continuing without skill guidance",
+                roundtrip_id=state.execution_context.roundtrip_id,
+                payload={"query": query, "error": str(exc), "fallback": True},
+            )
+            skill_matches = []
         agent_candidates = _build_agent_candidates(agent_profiles)
         agent_matches = _rank_candidates(query, query_embedding, agent_candidates)
 
@@ -362,6 +381,7 @@ def capability_discovery(
     result = CapabilityDiscoveryResult(
         agents=[value for _, value in agent_matches],
         tools=[value for _, value in tool_matches],
+        skills=skill_matches,
     )
     if include_agents:
         selected_agent_names = {agent.agent for agent in result.agents}
@@ -381,7 +401,28 @@ def capability_discovery(
             "discovered_agents": [agent.agent for agent in result.agents],
             "tool_count": len(result.tools),
             "agent_count": len(result.agents),
+            "discovered_skills": [skill.name for skill in result.skills],
+            "skill_count": len(result.skills),
         },
         duration_ms=int((perf_counter() - embedding_started_at) * 1000),
     )
     return result
+
+
+def _discover_skills(
+    query_embedding: list[float] | None,
+) -> list[AvailableSkill]:
+    if query_embedding is None or not SKILL_TOP_K:
+        return []
+    return [
+        AvailableSkill(
+            name=skill.name,
+            description=skill.description,
+            instructions=skill.instructions,
+        )
+        for skill in get_skill_repo().list_skills(
+            query_embedding=query_embedding,
+            is_active=True,
+            limit=SKILL_TOP_K,
+        )
+    ]

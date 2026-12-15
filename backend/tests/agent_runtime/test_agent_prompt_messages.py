@@ -44,7 +44,7 @@ def test_agent_prompt_builds_native_chat_messages(conversation_message_factory) 
     assert messages[0].content == (
         "Answer helpfully.\n\n"
         "Use only the supplied evidence.\n\n"
-        "CONVERSATION SUMMARY\n"
+        "# CONVERSATION SUMMARY\n"
         '{\n  "conversation_summary": "The user is shopping for boots."\n}'
     )
     assert isinstance(messages[1], HumanMessage)

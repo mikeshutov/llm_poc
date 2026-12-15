@@ -544,7 +544,7 @@ def replay_turn(
 
     messages = []
     for message in get_message_repo().list_messages(
-        conversation_id=replay_conversation.id,
+        conversation_ids=[replay_conversation.id],
         include_internal=False,
         exclude_subagents=True,
     ):
@@ -573,6 +573,8 @@ def replay_turn(
             metadata=replay_conversation.metadata.model_dump(mode="json"),
             created_at=iso(replay_conversation.created_at),
             updated_at=iso(replay_conversation.updated_at),
+            model_provider=replay_conversation.model_provider,
+            model=replay_conversation.model,
         ),
         messages=messages,
         prompt=populated_replay.user_prompt,

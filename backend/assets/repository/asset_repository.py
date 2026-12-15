@@ -38,6 +38,7 @@ class AssetRepository:
         metadata: dict[str, Any] | None = None,
         size_bytes: int | None = None,
         checksum: str | None = None,
+        index_content: bool = True,
     ) -> FileAsset:
         resolved_user_id = self._normalize_user_id(user_id)
         with self._conn.cursor(row_factory=dict_row) as cur:
@@ -74,7 +75,8 @@ class AssetRepository:
             file_data = cur.fetchone()
             assert file_data is not None
             file_asset = self._file_from_row({**asset, **file_data})
-            AssetChunkRepository(self._conn).ensure_asset_chunk(file_asset)
+            if index_content:
+                AssetChunkRepository(self._conn).ensure_asset_chunk(file_asset)
             return file_asset
 
     def delete_file(

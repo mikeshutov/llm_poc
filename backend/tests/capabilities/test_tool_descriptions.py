@@ -23,10 +23,11 @@ def test_web_tools_distinguish_discovery_from_page_details():
     assert "Discovery tool" in search.description
     assert "not the full page content" in search.description
     assert "Use web_fetch" in search.description
-    assert "Fetch the detailed content" in fetch.description
+    assert "save it as a searchable managed Markdown file" in fetch.description
+    assert "Use file_search" in fetch.description
     assert "use web_search to discover available pages" in fetch.description
     assert "Discover available public web pages" in DISCOVERY_METADATA["web_search"].description
-    assert "Fetch detailed content" in DISCOVERY_METADATA["web_fetch"].description
+    assert "save it as a managed Markdown file" in DISCOVERY_METADATA["web_fetch"].description
 
 
 def test_evidence_arguments_describe_the_references_shown_in_context():
