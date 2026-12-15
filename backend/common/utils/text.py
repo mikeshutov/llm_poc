@@ -8,6 +8,22 @@ def normalize_text(value: str | None) -> str | None:
     return cleaned or None
 
 
+def normalize_text_preserving_paragraphs(value: str) -> str:
+    """Normalize line whitespace while preserving paragraph boundaries."""
+    normalized: list[str] = []
+    blank_pending = False
+    for raw_line in value.splitlines():
+        line = " ".join(raw_line.split()).strip()
+        if not line:
+            blank_pending = True
+            continue
+        if blank_pending and normalized and normalized[-1] != "":
+            normalized.append("")
+        normalized.append(line)
+        blank_pending = False
+    return "\n".join(normalized).strip()
+
+
 def normalize_values(values: object) -> list[str]:
     """Normalize an API value that may be a scalar or a list of values."""
     if values is None:
