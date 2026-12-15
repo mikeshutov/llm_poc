@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from io import BytesIO
-import re
 
 import requests
 import pdfplumber
 import trafilatura
+
+from common.utils import normalize_text_preserving_paragraphs
 
 
 class WebFetchError(RuntimeError):
@@ -48,7 +49,9 @@ class FetchedPage:
         except Exception as exc:
             raise WebFetchError(f"Unable to extract readable content from {url}.") from exc
 
-        text = _normalize_text(extracted[:max_text_chars] if extracted else "")
+        text = normalize_text_preserving_paragraphs(
+            extracted[:max_text_chars] if extracted else ""
+        )
         if not text:
             raise WebFetchError(f"Page has no extractable text: {url}.")
         return cls(
@@ -59,21 +62,6 @@ class FetchedPage:
             status_code=status_code,
             content_type=content_type,
         )
-
-
-def _normalize_text(value: str) -> str:
-    normalized: list[str] = []
-    blank_pending = False
-    for raw_line in value.splitlines():
-        line = re.sub(r"\s+", " ", raw_line).strip()
-        if not line:
-            blank_pending = True
-            continue
-        if blank_pending and normalized and normalized[-1] != "":
-            normalized.append("")
-        normalized.append(line)
-        blank_pending = False
-    return "\n".join(normalized).strip()
 
 
 @dataclass
@@ -109,7 +97,7 @@ class WebFetchClient:
                 remaining = self.max_text_chars
                 with pdfplumber.open(BytesIO(response.content)) as pdf:
                     for page in pdf.pages[:self.max_pdf_pages]:
-                        text = _normalize_text(page.extract_text() or "")[:remaining]
+                        text = normalize_text_preserving_paragraphs(page.extract_text() or "")[:remaining]
                         if text:
                             parts.append(text)
                             remaining -= len(text) + 2
@@ -124,7 +112,7 @@ class WebFetchClient:
         if content_type and content_type not in {"text/html", "application/xhtml+xml"}:
             if not content_type.startswith("text/"):
                 raise WebFetchError(f"Unsupported document content type: {content_type}.")
-            text = _normalize_text(response.text[: self.max_text_chars])
+            text = normalize_text_preserving_paragraphs(response.text[: self.max_text_chars])
             return FetchedPage(response.url or normalized_url, "", "", text, response.status_code, content_type)
 
         page_url = response.url or normalized_url
