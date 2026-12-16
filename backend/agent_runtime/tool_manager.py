@@ -89,10 +89,11 @@ class ToolManager:
 
         if not state.agent_profile.can_delegate_agents:
             return []
+        if state.delegation_depth >= state.agent_profile.max_delegation_depth:
+            return []
         register_default_tools()
         capabilities = state.inputs.discovered_capabilities
         discovered = None if capabilities is None else {agent.agent for agent in capabilities.agents}
-        defaults = state.agent_profile.default_available_agent_names
         tools: list[object] = []
         for tool in GLOBAL_TOOL_REGISTRY.list_tools(
             user_id=state.execution_context.user_profile.user_id,
@@ -102,7 +103,11 @@ class ToolManager:
             name = tool.name
             if name == state.agent_profile.name or not tool.agent_profile.delegatable:
                 continue
-            if discovered is not None and name not in discovered and name not in defaults:
+            if (
+                discovered is not None
+                and name not in discovered
+                and name not in state.agent_profile.default_available_agent_names
+            ):
                 continue
             tools.append(tool)
         return tools

@@ -79,6 +79,7 @@ class AgentProfile:
     tool_categories: dict[str, Any] = field(init=False, default_factory=dict)
     delegatable: bool = True
     can_delegate_agents: bool = True
+    max_delegation_depth: int = 2
     default_available_agent_names: set[str] = field(default_factory=set)
     max_turns: int = DEFAULT_MAX_TURNS
     can_run_concurrently: bool = True
@@ -90,6 +91,8 @@ class AgentProfile:
     delegation_args_schema: type[BaseModel] = AgentDelegationArgs
 
     def __post_init__(self) -> None:
+        if self.max_delegation_depth < 0:
+            raise ValueError("max_delegation_depth must be non-negative")
         resolved_categories = {
             name: TOOL_CATEGORIES[name]
             for name in self.allowed_category_names()

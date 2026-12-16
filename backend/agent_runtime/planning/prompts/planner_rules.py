@@ -18,6 +18,12 @@ REACT_DECISION_RULES = [
     "Do not repeat materially equivalent tool calls that have already been executed.",
 ]
 
+
+def maybe_delegation_tool_rule(delegation_tools: list[object], can_delegate_agents: bool) -> str:
+    if not delegation_tools or not can_delegate_agents:
+        return ""
+    return "You may break the problem down into smaller tasks and delegate them to available agents."
+
 def build_planner_rules(
     extra_rules: dict[str, list[str]] | None = None,
 ) -> str:

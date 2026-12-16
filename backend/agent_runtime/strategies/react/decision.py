@@ -27,7 +27,10 @@ from retrieval.evidence_store import (
     build_evidence_steps_from_tool_results,
 )
 from agent_runtime.planning.prompts.planner_prompt import _compile_tools_rules_from_state
-from agent_runtime.planning.prompts.planner_rules import build_planner_rules
+from agent_runtime.planning.prompts.planner_rules import (
+    build_planner_rules,
+    maybe_delegation_tool_rule,
+)
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
 from capabilities.discovery.models import AvailableTool
@@ -81,12 +84,16 @@ def build_decision_prompt(
             build_evidence_bundle_from_tool_results(tool_results).evidence_views_by_tool_call_id,
         )
     delegation_tools = ToolManager().get_eligible_agent_tools(state)
+    delegation_guidance = maybe_delegation_tool_rule(
+        delegation_tools,
+        state.agent_profile.can_delegate_agents,
+    )
     available_capabilities = [
         *(AvailableTool.from_tool(tool) for tool in context.tools),
         *(AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools),
     ]
     prompt = AgentPrompt(
-        instruction=instruction,
+        instruction="\n\n".join(part for part in (instruction, delegation_guidance) if part),
         schema=schema,
         user_profile=(state.execution_context.user_profile if state.agent_profile.include_user_profile else None),
         conversation_context=state.execution_context.conversation_context,

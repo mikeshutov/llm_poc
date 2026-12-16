@@ -27,7 +27,6 @@ from capabilities.tools.calendar import get_world_time, public_holidays_lookup
 from capabilities.tools.files import (
     get_file_by_id,
     search_asset_details,
-    search_assets,
 )
 from capabilities.tools.finance import (
     exchange_rates_lookup,
@@ -89,7 +88,6 @@ from capabilities.registry.constants import TOOL_RESULT_TYPE_DECKS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_DEFINITION
 from capabilities.registry.constants import TOOL_RESULT_TYPE_FILE
 from capabilities.registry.constants import TOOL_RESULT_TYPE_ASSET_DETAILS
-from capabilities.registry.constants import TOOL_RESULT_TYPE_ASSET_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_FINANCE
 from capabilities.registry.constants import TOOL_RESULT_TYPE_GENERIC
 from capabilities.registry.constants import TOOL_RESULT_TYPE_KNOWLEDGE
@@ -175,7 +173,7 @@ MEMORY_TOOLS = [
     Tool(lookup_evidence, can_run_concurrently=True, version=4, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
     Tool(search_memories, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_MEMORY_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)),
 ]
-ASSET_TOOLS = [Tool(search_assets, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_RESULTS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
+ASSET_TOOLS = [Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
 WRITING_TOOLS: list[Tool] = []
 FILE_READ_TOOLS = [
     Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
