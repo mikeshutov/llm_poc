@@ -61,6 +61,7 @@ def enrich_state(
             "attribute_count": len(main_state.discovered_attribute_types),
             "tool_count": len(main_state.discovered_capabilities.tools) if main_state.discovered_capabilities else 0,
             "agent_count": len(main_state.discovered_capabilities.agents) if main_state.discovered_capabilities else 0,
+            "skill_count": len(main_state.discovered_capabilities.skills) if main_state.discovered_capabilities else 0,
         },
         duration_ms=int((perf_counter() - started_at) * 1000),
     )

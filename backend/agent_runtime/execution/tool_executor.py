@@ -41,6 +41,7 @@ from capabilities.registry.global_registry import (
 from capabilities.registry.repository.message_repository import MessageToolRepository
 from capabilities.registry.constants import (
     TOOL_NAME_FILE_PROMOTE,
+    TOOL_NAME_UPDATE_AGENT_STATE,
 )
 from agent_runtime.execution.message_history import append_execution_messages
 from agent_runtime.evidence_refs import resolve_evidence_refs
@@ -247,6 +248,8 @@ def _record_step_result(
 ) -> None:
     execution_context = agent_state.execution_context
     step = execution_result.step
+    if execution_result.status == ToolOutcomeStatus.COMPLETED and step.tool != TOOL_NAME_UPDATE_AGENT_STATE:
+        agent_state.completed_tool_call_count += 1
     output = execution_result.output.model_copy(update={
         "tool_name": step.tool,
         "plan_step_id": step.db_id,

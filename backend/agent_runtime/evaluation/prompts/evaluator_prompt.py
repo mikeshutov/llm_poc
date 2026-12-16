@@ -27,10 +27,13 @@ def build_evaluator_prompt(state: AgentState, evidence: list[EvidenceStep]) -> A
         evidence=evidence,
         schema=EVALUATOR_SCHEMA,
         evidence_refs=state.evidence_refs,
+        agent_state=state.render_agent_state_prompt(),
     )
     if include_user_profile:
         prompt.include_section(PromptSectionKeys.USER_PROFILE)
     prompt.include_section(PromptSectionKeys.EVIDENCE)
     prompt.include_section(PromptSectionKeys.SCHEMA)
     prompt.include_section(PromptSectionKeys.TASK)
+    prompt.include_section(PromptSectionKeys.AGENT_STATE)
+    prompt.include_section(PromptSectionKeys.SKILLS)
     return prompt

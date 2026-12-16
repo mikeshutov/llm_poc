@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import fields, is_dataclass
+from dataclasses import MISSING, fields, is_dataclass
 from datetime import date, datetime
 from enum import Enum
 from functools import partial
@@ -92,6 +92,13 @@ def deserialize_state(
     data = deepcopy(data)
     agent_tools = data.pop("agent_tools")
     field_names = {item.name for item in fields(state_type)} - NON_JSON_STATE_FIELDS
+    for state_field in fields(state_type):
+        if state_field.name not in field_names or state_field.name in data:
+            continue
+        if state_field.default is not MISSING:
+            data[state_field.name] = deepcopy(state_field.default)
+        elif state_field.default_factory is not MISSING:
+            data[state_field.name] = state_field.default_factory()
     if data.keys() != field_names:
         raise ValueError(f"Invalid state fields: missing={field_names - data.keys()}, unknown={data.keys() - field_names}")
     annotations = get_type_hints(state_type)

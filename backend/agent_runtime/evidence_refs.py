@@ -4,7 +4,13 @@ import re
 from typing import Any
 
 
-EVIDENCE_ID_FIELDS = frozenset({"evidence_ids", "relevant_evidence_ids", "relevant_evidence", "used_evidence_ids"})
+EVIDENCE_ID_FIELDS = frozenset({
+    "evidence_ids",
+    "relevant_evidence_ids",
+    "relevant_evidence",
+    "used_evidence_ids",
+    "retain_evidence_ids",
+})
 LOCAL_REFERENCE = re.compile(r"\bev_\d+\b")
 UUID_REFERENCE = re.compile(r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
 

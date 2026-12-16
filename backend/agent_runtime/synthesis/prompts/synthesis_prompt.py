@@ -43,6 +43,11 @@ def build_synthesis_prompt(evidence: list[EvidenceStep], state: AgentState | Mai
         evidence=evidence,
         schema=SYNTHESIS_SCHEMA,
         task=state.task if isinstance(state, MainState) else state.inputs.task,
+        agent_state=(
+            state.main_agent_state.render_agent_state_prompt()
+            if isinstance(state, MainState) and state.main_agent_state is not None
+            else state.render_agent_state_prompt()
+        ),
     )
     prompt.include_section(
         PromptSectionKeys.USER_PROFILE,
@@ -53,4 +58,6 @@ def build_synthesis_prompt(evidence: list[EvidenceStep], state: AgentState | Mai
     prompt.include_section(PromptSectionKeys.EVIDENCE)
     prompt.include_section(PromptSectionKeys.TASK)
     prompt.include_section(PromptSectionKeys.SCHEMA)
+    prompt.include_section(PromptSectionKeys.AGENT_STATE)
+    prompt.include_section(PromptSectionKeys.SKILLS)
     return prompt

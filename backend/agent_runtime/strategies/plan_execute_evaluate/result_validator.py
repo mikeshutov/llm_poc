@@ -5,7 +5,7 @@ from common.logging import LogEventType
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
-from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
+from capabilities.registry.constants import TOOL_NAME_UPDATE_AGENT_STATE
 
 
 def run_execution_result_validator(state: AgentState) -> AgentState:
@@ -32,7 +32,7 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
     else:
         has_evidence = any(tool_result.evidence for tool_result in tool_results)
         checkpoint_saved = any(
-            result.tool_name == TOOL_NAME_ADD_CHECKPOINT and result.status == "completed"
+            result.tool_name == TOOL_NAME_UPDATE_AGENT_STATE and result.status == "completed"
             for result in tool_results
         )
         answer_status = AnswerStatus.PARTIAL_SUCCESS if has_evidence or checkpoint_saved else AnswerStatus.FAILED
