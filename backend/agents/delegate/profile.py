@@ -36,10 +36,11 @@ def build_delegate_profile() -> AgentProfile:
     return AgentProfile(
         name=AgentName.DELEGATE,
         scope=MAIN_AGENT_MODEL_SCOPE,
-        version=10,
+        version=11,
         description=(
             "Solve one task delegated by a parent agent using the available capabilities. "
-            "Gather supporting evidence and create requested workspace artifacts for the parent. This agent cannot delegate further."
+            "Gather supporting evidence and create requested workspace artifacts for the parent. "
+            "You may delegate one focused subtask when useful; delegated children cannot delegate further."
         ),
         # The profile grants domain permissions; discovery selects which of
         # those tools are exposed for the assigned task.
@@ -69,7 +70,7 @@ def build_delegate_profile() -> AgentProfile:
             }),
         ],
         execution_strategy=AgentExecutionStrategy.REACT,
-        can_delegate_agents=False,
+        can_delegate_agents=True,
         delegatable=True,
         planner_instruction=(
             "Complete the assigned task using available tools. Stay within its scope and "

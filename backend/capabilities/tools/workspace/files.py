@@ -18,6 +18,7 @@ from assets.files.writer import normalize_file_format, write_file
 from assets.models import AssetOrigin
 from assets.repository.asset_repository import AssetRepository
 from common.config import ANONYMOUS_OWNER, UTF8_ENCODING
+from common.tokenization import count_tokens
 from capabilities.registry.constants import (
     TOOL_NAME_FILE_DELETE,
     TOOL_NAME_FILE_EDIT,
@@ -43,6 +44,11 @@ class WorkspaceWriteArgs(WorkspaceFileNameArgs):
 
 
 class WorkspaceReadOptions(BaseModel):
+    regex: str = Field(
+        ...,
+        min_length=1,
+        description="Case-insensitive regular expression for targeted reading. File content is never returned without a regex.",
+    )
     start_line: int | None = Field(
         default=None,
         ge=1,
@@ -63,8 +69,8 @@ class WorkspaceReadOptions(BaseModel):
 
 class WorkspaceReadArgs(WorkspaceFileNameArgs):
     options: WorkspaceReadOptions = Field(
-        default_factory=WorkspaceReadOptions,
-        description="Optional read range and output-size settings.",
+        ...,
+        description="Targeted read options. A regex is required and matching paragraphs are returned.",
     )
 
 
@@ -87,8 +93,8 @@ class FileSearchArgs(BaseModel):
         description="Search only conversation workspace files, only managed artifacts, or both.",
     )
     search_file_contents: bool = Field(
-        default=False,
-        description="When true, also apply the regular expression to searchable text-file contents.",
+        default=True,
+        description="Apply the regular expression to searchable text-file contents when true; matching files return metadata only.",
     )
 
 
@@ -160,25 +166,74 @@ def _read_searchable_text(path: Path) -> str | None:
         return None
 
 
+def _matching_paragraphs(text: str, pattern: re.Pattern[str]) -> list[dict[str, object]]:
+    """Return complete blank-line-delimited paragraphs containing a match."""
+    matches: list[dict[str, object]] = []
+    lines = text.splitlines()
+    paragraph_lines: list[str] = []
+    paragraph_start = 1
+
+    def flush(end_line: int) -> None:
+        if not paragraph_lines:
+            return
+        paragraph = "\n".join(paragraph_lines).strip()
+        if paragraph and pattern.search(paragraph):
+            matches.append({
+                "text": paragraph,
+                "start_line": paragraph_start,
+                "end_line": end_line,
+            })
+
+    for line_number, line in enumerate(lines, start=1):
+        if line.strip():
+            if not paragraph_lines:
+                paragraph_start = line_number
+            paragraph_lines.append(line)
+            continue
+        flush(line_number - 1)
+        paragraph_lines = []
+    flush(len(lines))
+    return matches
+
+
 def _result(
     path: Path,
     operation: str,
     *,
     content: str | None = None,
     items: list[str] | None = None,
+    matches: list[dict[str, object]] | None = None,
 ) -> ToolResult:
-    relative = _relative(path) if path != _workspace_root() else ""
-    summary = f"Workspace file {operation}: {relative}" if relative else f"Workspace files {operation}."
-    payload = {"path": relative, "workspace": str(path.parent if path != _workspace_root() else path), "operation": operation}
+    workspace_root = _workspace_root()
+    try:
+        relative = _relative(path) if path != workspace_root else ""
+        is_workspace_file = True
+    except ValueError:
+        relative = path.name
+        is_workspace_file = False
+    summary = (
+        f"Workspace file {operation}: {relative}"
+        if is_workspace_file and relative
+        else f"Workspace files {operation}."
+        if is_workspace_file
+        else f"Managed file {operation}: {relative}"
+    )
+    payload = {
+        "path": relative,
+        "workspace": str(path.parent if path != workspace_root else path),
+        "operation": operation,
+    }
     if content is not None:
         payload["content"] = content
     if items is not None:
         payload["files"] = items
+    if matches is not None:
+        payload["matches"] = matches
     evidence = EvidenceView(
         summary=summary,
         source=operation,
         type=TOOL_RESULT_TYPE_WORKSPACE_FILE,
-        metadata={"path": relative, "workspace": str(_workspace_root()), "operation": operation},
+        metadata={"path": relative, "workspace": str(workspace_root), "operation": operation},
         data={
             "title": relative or "Workspace files",
         })
@@ -212,15 +267,32 @@ def file_write(
     )
 
 
-@tool(TOOL_NAME_FILE_READ, args_schema=WorkspaceReadArgs, description="Read UTF-8 text from a file in the current conversation workspace.")
+@tool(
+    TOOL_NAME_FILE_READ,
+    args_schema=WorkspaceReadArgs,
+    description="Read matching paragraphs from a known workspace or managed file. options.regex is required; this tool never returns the complete file.",
+)
 def file_read(
     file_name: str,
-    options: WorkspaceReadOptions | None = None,
+    options: WorkspaceReadOptions,
 ) -> ToolResult:
     target = _safe_file_name(file_name)
     if not target.is_file():
-        raise ValueError(f"Workspace file does not exist: '{file_name}'.")
-    read_options = options or WorkspaceReadOptions()
+        active_state = current_agent_state.get()
+        user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
+        managed_files = [
+            *AssetRepository().list_files(user_id=user_id, origin=AssetOrigin.GENERATED),
+            *AssetRepository().list_files(user_id=user_id, origin=AssetOrigin.DERIVED),
+        ]
+        managed_file = next((file for file in managed_files if file.name == file_name), None)
+        if managed_file is None:
+            raise ValueError(f"Workspace or managed file does not exist: '{file_name}'.")
+        target = Path(managed_file.storage_path)
+    read_options = options
+    try:
+        pattern = re.compile(read_options.regex, re.IGNORECASE)
+    except re.error as exc:
+        raise ValueError(f"Invalid file read regular expression: {exc}") from exc
     if (
         read_options.start_line is not None
         and read_options.end_line is not None
@@ -228,10 +300,16 @@ def file_read(
     ):
         raise ValueError("end_line must be greater than or equal to start_line.")
     lines = target.read_text(encoding=UTF8_ENCODING).splitlines(keepends=True)
-    start = (read_options.start_line or 1) - 1
-    end = read_options.end_line
-    content = "".join(lines[start:end])[: read_options.max_chars]
-    return _result(target, "read", content=content)
+    matches = _matching_paragraphs("".join(lines), pattern)
+    if read_options.start_line is not None:
+        matches = [match for match in matches if match["end_line"] >= read_options.start_line]
+    if read_options.end_line is not None:
+        matches = [match for match in matches if match["start_line"] <= read_options.end_line]
+    for match in matches:
+        match["text"] = str(match["text"])[: read_options.max_chars]
+    result = _result(target, "searched", matches=matches)
+    result.result["regex"] = read_options.regex
+    return result
 
 
 @tool(TOOL_NAME_FILE_EDIT, args_schema=WorkspaceEditArgs, description="Apply an exact text replacement to a named file in the root of the current conversation workspace.")
@@ -257,11 +335,15 @@ def file_edit(
     )
 
 
-@tool(TOOL_NAME_FILE_SEARCH, args_schema=FileSearchArgs, description="Search conversation workspace files and managed artifacts with a regular expression, optionally including searchable text-file contents.")
+@tool(
+    TOOL_NAME_FILE_SEARCH,
+    args_schema=FileSearchArgs,
+    description="Search workspace and managed files with a regular expression and return compact metadata describing matching files. Use file_read with options.regex to read matching paragraphs from a selected file.",
+)
 def file_search(
     regex: str,
     scope: FileScope = FileScope.ALL,
-    search_file_contents: bool = False,
+    search_file_contents: bool = True,
 ) -> ToolResult:
     try:
         pattern = re.compile(regex, re.IGNORECASE)
@@ -280,25 +362,45 @@ def file_search(
                 (text := _read_searchable_text(item)) is not None and pattern.search(text)
             )
             if name_matches or content_matches:
-                matches.append({"name": relative, "type": "workspace"})
+                text = _read_searchable_text(item)
+                matches.append({
+                    "name": relative,
+                    "type": "workspace",
+                    "description": None,
+                    "source_url": None,
+                    "line_count": len(text.splitlines()) if text is not None else None,
+                    "token_count": count_tokens(text) if text is not None else None,
+                    "headings": [line.removeprefix("# ").strip() for line in (text or "").splitlines() if line.startswith("# ")],
+                })
 
     if scope in {FileScope.ARTIFACT, FileScope.ALL}:
         active_state = current_agent_state.get()
         user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
-        for file in AssetRepository().list_files(user_id=user_id, origin=AssetOrigin.GENERATED):
+        managed_files = [
+            *AssetRepository().list_files(user_id=user_id, origin=AssetOrigin.GENERATED),
+            *AssetRepository().list_files(user_id=user_id, origin=AssetOrigin.DERIVED),
+        ]
+        for file in managed_files:
             name_matches = bool(pattern.search(file.name))
             content_matches = False
-            if search_file_contents and not name_matches:
-                content_matches = bool(
-                    (text := _read_searchable_text(Path(file.storage_path))) is not None and pattern.search(text)
-                )
+            if search_file_contents:
+                text = _read_searchable_text(Path(file.storage_path))
+                if text is not None:
+                    content_matches = bool(pattern.search(text))
             if name_matches or content_matches:
-                matches.append({
+                file_metadata = dict(file.metadata or {})
+                match = {
                     "name": file.name,
                     "type": "artifact",
                     "file_id": str(file.id),
                     "mime_type": file.mime_type,
-                })
+                    "description": file_metadata.get("description"),
+                    "source_url": file_metadata.get("source_url"),
+                    "line_count": file_metadata.get("line_count"),
+                    "token_count": file_metadata.get("token_count"),
+                    "headings": file_metadata.get("headings", []),
+                }
+                matches.append(match)
 
     matches.sort(key=lambda item: (str(item["type"]), str(item["name"]).casefold()))
     evidence = [

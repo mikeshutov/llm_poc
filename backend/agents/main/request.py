@@ -75,7 +75,7 @@ def _normalize_generated_file_links(
 TOP_LEVEL_PROFILE = AgentProfile(
     name=AgentName.REQUEST_ORCHESTRATOR,
     scope=MAIN_AGENT_MODEL_SCOPE,
-    version=2,
+    version=3,
     description="Top-level request reasoner, coordinator, and executor.",
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
     static_tools=[
@@ -84,6 +84,7 @@ TOP_LEVEL_PROFILE = AgentProfile(
         ASK_QUESTIONS_TOOL,
     ],
     include_user_profile=True,
+    default_available_agent_names={AgentName.DELEGATE},
     planner_instruction="Use the available tools to complete the user's request.",
 )
 TOP_LEVEL_STRATEGY = MainReasonerStrategy()
