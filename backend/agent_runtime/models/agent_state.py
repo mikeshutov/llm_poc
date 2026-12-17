@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 from copy import deepcopy
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -271,11 +270,7 @@ class AgentState:
                 type=message_repository.MessageToolRepository.ListType.RESULTS,
                 message_ids=self.result.tool_call_ids,
             ))
-        released = set(self.released_tool_call_ids)
-        return [
-            result for result in gathered
-            if str(result.tool_call_id or result.plan_step_id) not in released
-        ]
+        return self.tool_state.filter_released(gathered)
 
     def model_snapshot(self) -> dict[str, Any]:
         return {
@@ -287,13 +282,11 @@ class AgentState:
         self.__dict__.clear()
         self.__dict__.update(snapshot)
 
-    def apply_state_update(self, update) -> None:
+    def apply_state_update(self, update) -> list[str]:
         errors = self.memory.apply_scratchpad_update(
             update.scratchpad_replacements,
             update.scratchpad_append,
         )
-        if errors:
-            raise ValueError(errors[0])
 
         retain_ids = set(update.retain_evidence_ids)
         release_ids = set(update.release_tool_call_ids)
@@ -305,10 +298,11 @@ class AgentState:
         }
         invalid_release_ids = release_ids - completed_ids
         if invalid_release_ids:
-            raise ValueError(
+            errors.append(
                 "Only completed tool calls may be released: "
                 + ", ".join(sorted(invalid_release_ids))
             )
+            release_ids.intersection_update(completed_ids)
         if update.compact:
             release_ids.update(
                 str(result.tool_call_id or result.plan_step_id)
@@ -327,9 +321,11 @@ class AgentState:
                     ))
             unknown_retained = retain_ids - set(known)
             if unknown_retained:
-                raise ValueError(
-                    "Unknown evidence IDs to retain: " + ", ".join(sorted(unknown_retained))
+                errors.append(
+                    "Unknown evidence IDs to retain: "
+                    + ", ".join(sorted(unknown_retained))
                 )
+                retain_ids.intersection_update(known)
             evidence = [known[item] for item in retain_ids if item in known]
             self.memory.add_checkpoint(Checkpoint(
                 relevant_evidence=evidence,
@@ -337,6 +333,7 @@ class AgentState:
                 task_completed=update.task_completed,
             ))
         self.tool_state.mark_state_update()
+        return errors
 
     def release_tool_results(self, tool_call_ids: list[str], retain_evidence_ids: list[str]) -> None:
         self.tool_state.release_call_ids(tool_call_ids)

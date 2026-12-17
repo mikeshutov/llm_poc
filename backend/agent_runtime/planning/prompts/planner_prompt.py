@@ -111,12 +111,16 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
 
     delegation_tools = ToolManager().get_eligible_agent_tools(state)
     delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
-    delegation_rule = maybe_delegation_tool_rule(
-        delegation_tools,
-        state.agent_profile.can_delegate_agents,
+    compiled_rules = "\n\n".join(
+        part for part in (
+            compiled_rules,
+            maybe_delegation_tool_rule(
+                delegation_tools,
+                state.agent_profile.can_delegate_agents,
+            ),
+        )
+        if part
     )
-    if delegation_rule:
-        compiled_rules = f"{compiled_rules}\n\n{delegation_rule}"
     prompt = AgentPrompt(
         instruction=state.agent_profile.planner_instruction_for(state.prompt_state),
         user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,

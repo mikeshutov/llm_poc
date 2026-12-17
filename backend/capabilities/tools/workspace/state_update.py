@@ -36,15 +36,19 @@ def update_agent_state(
         "task_completed": task_completed,
         "compact": compact,
     })
-    if state.completed_tool_call_count - state.state_update_tool_call_cursor <= 1:
+    if not state.tool_state.state_update_is_eligible():
         raise ValueError("update_agent_state is available only after two new completed tool calls")
 
     original = state.model_snapshot()
     try:
-        state.apply_state_update(update)
+        errors = state.apply_state_update(update)
         if state.execution.revision:
             state.save_state()
     except Exception:
         state.restore_model_snapshot(original)
         raise
-    return {"status": "updated", "state_update_tool_call_cursor": state.state_update_tool_call_cursor}
+    return {
+        "status": "updated",
+        "state_update_tool_call_cursor": state.state_update_tool_call_cursor,
+        "errors": errors,
+    }

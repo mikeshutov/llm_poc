@@ -249,7 +249,7 @@ def _record_step_result(
     execution_context = agent_state.execution_context
     step = execution_result.step
     if execution_result.status == ToolOutcomeStatus.COMPLETED and step.tool != TOOL_NAME_UPDATE_AGENT_STATE:
-        agent_state.completed_tool_call_count += 1
+        agent_state.tool_state.record_completed_call()
     output = execution_result.output.model_copy(update={
         "tool_name": step.tool,
         "plan_step_id": step.db_id,
@@ -258,7 +258,7 @@ def _record_step_result(
         "call_metadata": step.metadata,
     })
     if tool_repo is None:
-        agent_state.direct_tool_results.append(output)
+        agent_state.tool_state.add_direct_result(output)
     evidence_count = len(output.evidence)
     status = execution_result.status
     record_node_log(
@@ -338,7 +338,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
         elif not rejection:
             signature = build_signature({"tool_name": step.tool, "input": args})
             # Sibling and nested agents share a roundtrip, but not a run.
-            count = agent_state.executed_request_signatures.count(signature)
+            count = agent_state.tool_state.request_count(signature)
             # Reserve in-flight calls as well as previously completed calls.
             in_batch = batch_counts.get(signature, 0)
             if count + in_batch >= MAX_IDENTICAL_TOOL_CALLS:
@@ -384,7 +384,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
         for index, (step, args, rejection) in enumerate(pending):
             result = results[index]
             if not rejection:
-                agent_state.executed_request_signatures.append(
+                agent_state.tool_state.record_request(
                     build_signature({"tool_name": step.tool, "input": args})
                 )
             _record_step_result(
