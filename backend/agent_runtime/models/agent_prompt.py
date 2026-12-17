@@ -31,7 +31,7 @@ def _render_matched_skills(
     )
     skill_sections = [
         heading,
-        "Use these skills as guidance for solving the task at hand.",
+        "Use the provided skills as guidance for solving the task at hand.",
     ]
     for skill in skills:
         skill_sections.append(skill_template.format(
