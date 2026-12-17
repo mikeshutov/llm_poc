@@ -16,7 +16,7 @@ from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resol
 from llm.conversation_model_config import OPENAI_PROVIDER, PLANNER_STAGE
 from llm.usage import record_llm_call
 from common.logging import LogEventType
-from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
+from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys, build_agent_state_prompt
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
@@ -101,7 +101,7 @@ def build_decision_prompt(
         evidence=evidence,
         missing_information=state.node_states.evaluator.missing_information,
         evidence_refs=state.evidence_refs,
-        agent_state=state.render_agent_state_prompt(),
+        agent_state=build_agent_state_prompt(state),
     )
     sections = (
         *((PromptSectionKeys.USER_PROFILE,) if state.agent_profile.include_user_profile else ()),

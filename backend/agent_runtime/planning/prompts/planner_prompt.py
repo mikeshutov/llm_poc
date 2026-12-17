@@ -2,7 +2,7 @@ from langchain_core.tools import BaseTool
 
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName
-from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
+from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys, build_agent_state_prompt
 from agent_runtime.models.agent_state import AgentState
 from retrieval.evidence_store import (
     build_evidence_bundle_from_tool_results,
@@ -129,7 +129,7 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         evidence=evidence_steps,
         missing_information=state.node_states.evaluator.missing_information,
         evidence_refs=state.evidence_refs,
-        agent_state=state.render_agent_state_prompt(),
+        agent_state=build_agent_state_prompt(state),
     )
     if state.agent_profile.include_user_profile:
         prompt.include_section(

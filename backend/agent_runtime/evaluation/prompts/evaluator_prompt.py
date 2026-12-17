@@ -5,6 +5,7 @@ from agent_runtime.models.agent_prompt import (
     AgentPrompt,
     EvidenceStep,
     PromptSectionKeys,
+    build_agent_state_prompt,
 )
 from agent_runtime.evaluation.prompts.evaluator_schema_prompt import EVALUATOR_SCHEMA
 
@@ -27,7 +28,7 @@ def build_evaluator_prompt(state: AgentState, evidence: list[EvidenceStep]) -> A
         evidence=evidence,
         schema=EVALUATOR_SCHEMA,
         evidence_refs=state.evidence_refs,
-        agent_state=state.render_agent_state_prompt(),
+        agent_state=build_agent_state_prompt(state),
     )
     if include_user_profile:
         prompt.include_section(PromptSectionKeys.USER_PROFILE)

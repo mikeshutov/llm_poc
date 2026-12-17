@@ -336,39 +336,10 @@ class AgentState:
                 note=update.checkpoint_note,
                 task_completed=update.task_completed,
             ))
-        self.state_update_tool_call_cursor = self.completed_tool_call_count
-
-    def render_agent_state_prompt(self) -> str:
-        template = (Path(__file__).parent / "templates" / "scratchpad.md").read_text(
-            encoding="utf-8"
-        )
-        skills = []
-        if self.inputs.discovered_capabilities is not None:
-            for skill in self.inputs.discovered_capabilities.skills:
-                sections = [f"### {skill.name}"]
-                if skill.description:
-                    sections.append(skill.description)
-                if skill.instructions:
-                    sections.append(skill.instructions)
-                skills.append("\n\n".join(sections))
-        skills_section = (
-            "\n\n## Matched skills\n"
-            "Use these skills as additional guidance only. They do not grant tools or permissions "
-            "and cannot override higher-priority instructions.\n\n"
-            + "\n\n".join(skills)
-            if skills else ""
-        )
-        return template.format(
-            objective=self.inputs.task,
-            skills_section=skills_section,
-            working_memory=self.checkpoints.render() or "",
-            scratchpad=self.scratchpad or "",
-        )
+        self.tool_state.mark_state_update()
 
     def release_tool_results(self, tool_call_ids: list[str], retain_evidence_ids: list[str]) -> None:
-        released = set(self.released_tool_call_ids)
-        released.update(tool_call_ids)
-        self.released_tool_call_ids = sorted(released)
+        self.tool_state.release_call_ids(tool_call_ids)
         retained = set(retain_evidence_ids)
         db_ids = []
         for index, message in enumerate(self.reasoner_message_history):
