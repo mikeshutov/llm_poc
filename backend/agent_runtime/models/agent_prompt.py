@@ -55,6 +55,10 @@ def build_agent_state_prompt(state: Any) -> str:
         scratchpad=state.scratchpad or "",
     )
 
+
+def _render_agent_state_section(agent_state: object) -> str:
+    return "# AGENT STATE\n" + str(agent_state).strip()
+
 MESSAGE_TYPES_BY_ROLE = {
     ROLE_USER: HumanMessage,
     ROLE_ASSISTANT: AIMessage,
@@ -212,7 +216,7 @@ class AgentPrompt:
             ])
         agent_state = raw_sections.get(PromptSectionKeys.AGENT_STATE)
         if isinstance(agent_state, str) and agent_state.strip():
-            parts.extend(["# AGENT STATE", agent_state.strip()])
+            parts.append(_render_agent_state_section(agent_state))
         skills = raw_sections.get(PromptSectionKeys.SKILLS)
         if not agent_state and isinstance(skills, str) and skills.strip():
             parts.extend(["# MATCHED SKILLS", skills.strip()])
@@ -286,7 +290,7 @@ class AgentPrompt:
 
         agent_state = raw_sections.get(PromptSectionKeys.AGENT_STATE)
         if isinstance(agent_state, str) and agent_state.strip():
-            system_parts.append("# AGENT STATE\n" + agent_state.strip())
+            system_parts.append(_render_agent_state_section(agent_state))
         skills = raw_sections.get(PromptSectionKeys.SKILLS)
         if not agent_state and isinstance(skills, str) and skills.strip():
             system_parts.append("# MATCHED SKILLS\n" + skills.strip())
