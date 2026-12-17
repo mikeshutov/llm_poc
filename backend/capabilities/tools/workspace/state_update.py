@@ -41,10 +41,14 @@ def update_agent_state(
 
     original = state.model_snapshot()
     try:
-        state.apply_state_update(update)
+        errors = state.apply_state_update(update)
         if state.execution.revision:
             state.save_state()
     except Exception:
         state.restore_model_snapshot(original)
         raise
-    return {"status": "updated", "state_update_tool_call_cursor": state.state_update_tool_call_cursor}
+    return {
+        "status": "updated",
+        "state_update_tool_call_cursor": state.state_update_tool_call_cursor,
+        "errors": errors,
+    }
