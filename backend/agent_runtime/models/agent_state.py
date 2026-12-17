@@ -262,7 +262,7 @@ class AgentState:
             if str(result.tool_call_id or result.plan_step_id) in reviewed_ids else result
             for result in self.direct_tool_results
         ]
-        self.checkpoint_history_index = len(self.reasoner_message_history)
+        self.memory.mark_checkpoint_history_processed(len(self.reasoner_message_history))
 
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)
@@ -288,12 +288,12 @@ class AgentState:
         self.__dict__.update(snapshot)
 
     def apply_state_update(self, update) -> None:
-        for replacement in update.scratchpad_replacements:
-            if replacement.old_text not in self.scratchpad:
-                raise ValueError("scratchpad replacement target was not found")
-            self.scratchpad = self.scratchpad.replace(replacement.old_text, replacement.new_text, 1)
-        if update.scratchpad_append:
-            self.scratchpad += update.scratchpad_append
+        errors = self.memory.apply_scratchpad_update(
+            update.scratchpad_replacements,
+            update.scratchpad_append,
+        )
+        if errors:
+            raise ValueError(errors[0])
 
         retain_ids = set(update.retain_evidence_ids)
         release_ids = set(update.release_tool_call_ids)
@@ -318,7 +318,7 @@ class AgentState:
         if release_ids:
             self.release_tool_results(sorted(release_ids), sorted(retain_ids))
         if update.checkpoint_note or retain_ids or update.task_completed:
-            known = {item.id: item for item in self.checkpoints.relevant_evidence}
+            known = self.memory.known_evidence()
             for result in available_results:
                 for item in result.evidence:
                     known.setdefault(item.id, RelevantEvidence(
@@ -331,7 +331,7 @@ class AgentState:
                     "Unknown evidence IDs to retain: " + ", ".join(sorted(unknown_retained))
                 )
             evidence = [known[item] for item in retain_ids if item in known]
-            self.checkpoints.entries.append(Checkpoint(
+            self.memory.add_checkpoint(Checkpoint(
                 relevant_evidence=evidence,
                 note=update.checkpoint_note,
                 task_completed=update.task_completed,
