@@ -199,13 +199,16 @@ class AgentPrompt:
     def build(self) -> str:
         raw_sections = self.sections_raw
         parts: list[str] = []
-        parts.append("# ROLE / RULES")
+        role_rules_parts: list[str] = []
         if is_meaningful_prompt_value(self.instruction):
-            parts.append(self.instruction.rstrip())
+            role_rules_parts.append(self.instruction.rstrip())
         for key in ROLE_RULES_SECTION_KEYS:
             value = raw_sections.get(key)
             if isinstance(value, str) and is_meaningful_prompt_value(value):
-                parts.append(value)
+                role_rules_parts.append(value)
+        if role_rules_parts:
+            parts.append("# ROLE / RULES")
+            parts.extend(role_rules_parts)
 
         input_payload = {
             key: raw_sections[key]
