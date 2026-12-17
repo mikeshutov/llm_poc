@@ -270,11 +270,7 @@ class AgentState:
                 type=message_repository.MessageToolRepository.ListType.RESULTS,
                 message_ids=self.result.tool_call_ids,
             ))
-        released = set(self.released_tool_call_ids)
-        return [
-            result for result in gathered
-            if str(result.tool_call_id or result.plan_step_id) not in released
-        ]
+        return self.tool_state.filter_released(gathered)
 
     def model_snapshot(self) -> dict[str, Any]:
         return {

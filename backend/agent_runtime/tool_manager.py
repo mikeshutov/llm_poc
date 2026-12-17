@@ -16,7 +16,7 @@ class ToolManager:
     def get_state_update_tools(state: AgentState, *, for_prompt: bool) -> list[object]:
         if state.agent_profile.execution_strategy == AgentExecutionStrategy.DIRECT_RETURN:
             return []
-        if state.completed_tool_call_count - state.state_update_tool_call_cursor <= 1:
+        if not state.tool_state.state_update_is_eligible():
             return []
         return list(STATE_UPDATE_TOOLS)
 
