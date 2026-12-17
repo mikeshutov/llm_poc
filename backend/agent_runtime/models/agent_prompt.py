@@ -39,6 +39,22 @@ def _render_matched_skills(skills: list[AvailableSkill]) -> str:
         ).strip())
     return "\n\n".join(skill_sections)
 
+
+def build_agent_state_prompt(state: Any) -> str:
+    templates_dir = Path(__file__).parent / "templates"
+    template = (templates_dir / "scratchpad.md").read_text(encoding=UTF8_ENCODING)
+    skills = (
+        state.inputs.discovered_capabilities.skills
+        if state.inputs.discovered_capabilities is not None
+        else []
+    )
+    return template.format(
+        objective=state.inputs.task,
+        skills_section=_render_matched_skills(skills),
+        working_memory=state.checkpoints.render() or "",
+        scratchpad=state.scratchpad or "",
+    )
+
 MESSAGE_TYPES_BY_ROLE = {
     ROLE_USER: HumanMessage,
     ROLE_ASSISTANT: AIMessage,
