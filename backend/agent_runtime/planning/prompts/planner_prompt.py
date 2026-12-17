@@ -2,14 +2,14 @@ from langchain_core.tools import BaseTool
 
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName
-from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
+from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys, build_agent_state_prompt
 from agent_runtime.models.agent_state import AgentState
 from retrieval.evidence_store import (
     build_evidence_bundle_from_tool_results,
     build_evidence_steps_from_tool_results,
 )
 from agent_runtime.planning.models.compiled_planner_context import CompiledPlannerContext
-from agent_runtime.planning.prompts.planner_rules import build_planner_rules
+from agent_runtime.planning.prompts.planner_rules import build_planner_rules, maybe_delegation_tool_rule
 from capabilities.discovery.models import AvailableTool
 from agent_runtime.tool_manager import ToolManager
 
@@ -111,6 +111,12 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
 
     delegation_tools = ToolManager().get_eligible_agent_tools(state)
     delegated_capabilities = [AvailableTool.from_tool(tool, category="agents") for tool in delegation_tools]
+    delegation_rule = maybe_delegation_tool_rule(
+        delegation_tools,
+        state.agent_profile.can_delegate_agents,
+    )
+    if delegation_rule:
+        compiled_rules = f"{compiled_rules}\n\n{delegation_rule}"
     prompt = AgentPrompt(
         instruction=state.agent_profile.planner_instruction_for(state.prompt_state),
         user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
@@ -123,6 +129,7 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         evidence=evidence_steps,
         missing_information=state.node_states.evaluator.missing_information,
         evidence_refs=state.evidence_refs,
+        agent_state=build_agent_state_prompt(state),
     )
     if state.agent_profile.include_user_profile:
         prompt.include_section(
@@ -140,4 +147,6 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
     prompt.include_section(PromptSectionKeys.TASK)
     prompt.include_section(PromptSectionKeys.EVIDENCE_IDS)
     prompt.include_section(PromptSectionKeys.QUESTION_ANSWERS)
+    prompt.include_section(PromptSectionKeys.AGENT_STATE)
+    prompt.include_section(PromptSectionKeys.SKILLS)
     return prompt, [*context.tools, *delegation_tools]

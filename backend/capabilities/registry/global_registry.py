@@ -15,7 +15,7 @@ from common.logging import record_node_log
 from agent_runtime.constants import NodeName
 from capabilities.registry.tools import (
     tools,
-    CHECKPOINT_TOOLS,
+    STATE_UPDATE_TOOLS,
     FILE_MUTATION_TOOLS,
     FILE_PROMOTION_TOOLS,
 )
@@ -293,7 +293,7 @@ PROFILE_RUNTIME_TOOLS = (
     update_user_tone,
     upsert_user_attribute,
 )
-AGENT_ONLY_TOOLS = (ASK_QUESTIONS_TOOL, *CHECKPOINT_TOOLS, *FILE_MUTATION_TOOLS, *FILE_PROMOTION_TOOLS)
+AGENT_ONLY_TOOLS = (ASK_QUESTIONS_TOOL, *STATE_UPDATE_TOOLS, *FILE_MUTATION_TOOLS, *FILE_PROMOTION_TOOLS)
 AGENT_ONLY_TOOL_NAMES = {tool.name for tool in AGENT_ONLY_TOOLS}
 
 

@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+from copy import deepcopy
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 from langchain_core.messages import ToolMessage
 
 from agent_runtime.compaction import filter_evidence
-from agent_runtime.models.agent_checkpoint import CheckpointState
+from agent_runtime.models.agent_checkpoint import Checkpoint, RelevantEvidence
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
@@ -22,6 +24,8 @@ from .agent_execution_context import AgentExecutionContext
 from .agent_result import AgentResult, AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
+from agent_runtime.models.agent_memory_state import AgentMemoryState
+from agent_runtime.models.agent_tool_state import AgentToolState
 from capabilities.registry.repository import message_repository
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
@@ -40,11 +44,9 @@ class AgentState:
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
-    checkpoints: CheckpointState = field(default_factory=CheckpointState)
-    checkpoint_history_index: int = 0
-    direct_tool_results: list[ToolResult] = field(default_factory=list)
-    executed_request_signatures: list[str] = field(default_factory=list)
-    evidence_refs: dict[str, str] = field(default_factory=dict)
+    memory: AgentMemoryState = field(default_factory=AgentMemoryState)
+    tool_state: AgentToolState = field(default_factory=AgentToolState)
+    delegation_depth: int = 0
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().provider,
@@ -151,6 +153,78 @@ class AgentState:
         return self.agent_profile.scope
 
     @property
+    def checkpoints(self):
+        return self.memory.checkpoints
+
+    @checkpoints.setter
+    def checkpoints(self, value) -> None:
+        self.memory.checkpoints = value
+
+    @property
+    def checkpoint_history_index(self) -> int:
+        return self.memory.checkpoint_history_index
+
+    @checkpoint_history_index.setter
+    def checkpoint_history_index(self, value: int) -> None:
+        self.memory.checkpoint_history_index = value
+
+    @property
+    def scratchpad(self) -> str:
+        return self.memory.scratchpad
+
+    @scratchpad.setter
+    def scratchpad(self, value: str) -> None:
+        self.memory.scratchpad = value
+
+    @property
+    def released_tool_call_ids(self) -> list[str]:
+        return self.tool_state.released_call_ids
+
+    @released_tool_call_ids.setter
+    def released_tool_call_ids(self, value: list[str]) -> None:
+        self.tool_state.released_call_ids = value
+
+    @property
+    def evidence_refs(self) -> dict[str, str]:
+        return self.memory.evidence_refs
+
+    @evidence_refs.setter
+    def evidence_refs(self, value: dict[str, str]) -> None:
+        self.memory.evidence_refs = value
+
+    @property
+    def completed_tool_call_count(self) -> int:
+        return self.tool_state.completed_call_count
+
+    @completed_tool_call_count.setter
+    def completed_tool_call_count(self, value: int) -> None:
+        self.tool_state.completed_call_count = value
+
+    @property
+    def state_update_tool_call_cursor(self) -> int:
+        return self.tool_state.state_update_cursor
+
+    @state_update_tool_call_cursor.setter
+    def state_update_tool_call_cursor(self, value: int) -> None:
+        self.tool_state.state_update_cursor = value
+
+    @property
+    def direct_tool_results(self) -> list[ToolResult]:
+        return self.tool_state.direct_results
+
+    @direct_tool_results.setter
+    def direct_tool_results(self, value: list[ToolResult]) -> None:
+        self.tool_state.direct_results = value
+
+    @property
+    def executed_request_signatures(self) -> list[str]:
+        return self.tool_state.executed_request_signatures
+
+    @executed_request_signatures.setter
+    def executed_request_signatures(self, value: list[str]) -> None:
+        self.tool_state.executed_request_signatures = value
+
+    @property
     def can_complete(self) -> bool:
         return not self.agent_profile.uses_checkpoints or self.checkpoints.task_completed
 
@@ -188,7 +262,7 @@ class AgentState:
             if str(result.tool_call_id or result.plan_step_id) in reviewed_ids else result
             for result in self.direct_tool_results
         ]
-        self.checkpoint_history_index = len(self.reasoner_message_history)
+        self.memory.mark_checkpoint_history_processed(len(self.reasoner_message_history))
 
     def gather_tool_results(self) -> list[ToolResult]:
         gathered = list(self.direct_tool_results)
@@ -197,7 +271,93 @@ class AgentState:
                 type=message_repository.MessageToolRepository.ListType.RESULTS,
                 message_ids=self.result.tool_call_ids,
             ))
-        return gathered
+        released = set(self.released_tool_call_ids)
+        return [
+            result for result in gathered
+            if str(result.tool_call_id or result.plan_step_id) not in released
+        ]
+
+    def model_snapshot(self) -> dict[str, Any]:
+        return {
+            name: (value if name == "llm" else deepcopy(value))
+            for name, value in self.__dict__.items()
+        }
+
+    def restore_model_snapshot(self, snapshot: dict[str, Any]) -> None:
+        self.__dict__.clear()
+        self.__dict__.update(snapshot)
+
+    def apply_state_update(self, update) -> None:
+        errors = self.memory.apply_scratchpad_update(
+            update.scratchpad_replacements,
+            update.scratchpad_append,
+        )
+        if errors:
+            raise ValueError(errors[0])
+
+        retain_ids = set(update.retain_evidence_ids)
+        release_ids = set(update.release_tool_call_ids)
+        available_results = self.gather_tool_results()
+        completed_ids = {
+            str(result.tool_call_id or result.plan_step_id)
+            for result in available_results
+            if result.status == "completed" and (result.tool_call_id or result.plan_step_id)
+        }
+        invalid_release_ids = release_ids - completed_ids
+        if invalid_release_ids:
+            raise ValueError(
+                "Only completed tool calls may be released: "
+                + ", ".join(sorted(invalid_release_ids))
+            )
+        if update.compact:
+            release_ids.update(
+                str(result.tool_call_id or result.plan_step_id)
+                for result in available_results
+                if result.status == "completed" and (result.tool_call_id or result.plan_step_id)
+            )
+        if release_ids:
+            self.release_tool_results(sorted(release_ids), sorted(retain_ids))
+        if update.checkpoint_note or retain_ids or update.task_completed:
+            known = self.memory.known_evidence()
+            for result in available_results:
+                for item in result.evidence:
+                    known.setdefault(item.id, RelevantEvidence(
+                        id=item.id,
+                        relevance=item.summary or item.data.get("title") or "Retained source evidence.",
+                    ))
+            unknown_retained = retain_ids - set(known)
+            if unknown_retained:
+                raise ValueError(
+                    "Unknown evidence IDs to retain: " + ", ".join(sorted(unknown_retained))
+                )
+            evidence = [known[item] for item in retain_ids if item in known]
+            self.memory.add_checkpoint(Checkpoint(
+                relevant_evidence=evidence,
+                note=update.checkpoint_note,
+                task_completed=update.task_completed,
+            ))
+        self.tool_state.mark_state_update()
+
+    def release_tool_results(self, tool_call_ids: list[str], retain_evidence_ids: list[str]) -> None:
+        self.tool_state.release_call_ids(tool_call_ids)
+        retained = set(retain_evidence_ids)
+        db_ids = []
+        for index, message in enumerate(self.reasoner_message_history):
+            call_id = getattr(message, "tool_call_id", None)
+            if call_id is None or str(call_id) not in tool_call_ids:
+                continue
+            from langchain_core.messages import ToolMessage
+            if isinstance(message, ToolMessage):
+                if message.id:
+                    try:
+                        db_ids.append(UUID(str(message.id)))
+                    except ValueError:
+                        pass
+                self.reasoner_message_history[index] = message.model_copy(update={
+                    "content": json.dumps({"status": "released", "retained_evidence_ids": sorted(retained)}),
+                })
+        if db_ids:
+            message_repository.MessageToolRepository().set_visible_evidence(db_ids, sorted(retained))
 
     def gather_tool_calls(self):
         gathered = []

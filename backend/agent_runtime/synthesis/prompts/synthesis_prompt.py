@@ -1,6 +1,11 @@
 from conversation.models.context import ConversationContext
 from agent_runtime.models.agent_profile import DEFAULT_SYNTHESIS_INSTRUCTION
-from agent_runtime.models.agent_prompt import AgentPrompt, EvidenceStep, PromptSectionKeys
+from agent_runtime.models.agent_prompt import (
+    AgentPrompt,
+    EvidenceStep,
+    PromptSectionKeys,
+    build_agent_state_prompt,
+)
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.main_state import MainState
 from agent_runtime.synthesis.prompts.synthesis_rules import build_synthesis_rules
@@ -43,6 +48,11 @@ def build_synthesis_prompt(evidence: list[EvidenceStep], state: AgentState | Mai
         evidence=evidence,
         schema=SYNTHESIS_SCHEMA,
         task=state.task if isinstance(state, MainState) else state.inputs.task,
+        agent_state=(
+            build_agent_state_prompt(state.main_agent_state)
+            if isinstance(state, MainState) and state.main_agent_state is not None
+            else build_agent_state_prompt(state)
+        ),
     )
     prompt.include_section(
         PromptSectionKeys.USER_PROFILE,
@@ -53,4 +63,6 @@ def build_synthesis_prompt(evidence: list[EvidenceStep], state: AgentState | Mai
     prompt.include_section(PromptSectionKeys.EVIDENCE)
     prompt.include_section(PromptSectionKeys.TASK)
     prompt.include_section(PromptSectionKeys.SCHEMA)
+    prompt.include_section(PromptSectionKeys.AGENT_STATE)
+    prompt.include_section(PromptSectionKeys.SKILLS)
     return prompt

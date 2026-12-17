@@ -1,47 +1,24 @@
 from __future__ import annotations
 
-import json
-import os
 from itertools import chain
 from typing import TYPE_CHECKING
 
-from langchain_core.messages import AIMessage, ToolMessage
-
-from common.tokenization import count_tokens
-from capabilities.registry.constants import TOOL_NAME_ADD_CHECKPOINT
 from capabilities.registry.models import Tool
-from capabilities.registry.tools import CHECKPOINT_TOOLS
-from agent_runtime.models.agent_profile import AgentExecutionStrategy
+from capabilities.registry.tools import STATE_UPDATE_TOOLS
+from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentName
 
 if TYPE_CHECKING:
     from agent_runtime.models.agent_state import AgentState
 
 
-CHECKPOINT_TOOL_TOKEN_THRESHOLD = int(os.getenv("CHECKPOINT_TOOL_TOKEN_THRESHOLD", "8000"))
-
-
 class ToolManager:
     @staticmethod
-    def _tool_context_tokens(state: "AgentState") -> int:
-        messages = []
-        for message in state.reasoner_message_history:
-            if isinstance(message, AIMessage) and message.tool_calls:
-                messages.append({"tool_calls": message.tool_calls})
-            elif isinstance(message, ToolMessage):
-                messages.append({
-                    "name": message.name,
-                    "tool_call_id": message.tool_call_id,
-                    "content": message.content,
-                })
-        return count_tokens(json.dumps(messages, default=str, ensure_ascii=False))
-
-    @staticmethod
-    def get_checkpoint_tools(state: "AgentState", *, for_prompt: bool) -> list[object]:
+    def get_state_update_tools(state: "AgentState", *, for_prompt: bool) -> list[object]:
         if state.agent_profile.execution_strategy == AgentExecutionStrategy.DIRECT_RETURN:
             return []
-        if for_prompt and ToolManager._tool_context_tokens(state) < CHECKPOINT_TOOL_TOKEN_THRESHOLD:
+        if state.completed_tool_call_count - state.state_update_tool_call_cursor <= 1:
             return []
-        return list(CHECKPOINT_TOOLS)
+        return list(STATE_UPDATE_TOOLS)
 
     def get_static_tools(
         self,
@@ -49,11 +26,8 @@ class ToolManager:
         *,
         for_prompt: bool = False,
     ) -> list[object]:
-        tools = [
-            tool for tool in state.agent_profile.static_tools
-            if tool.name != TOOL_NAME_ADD_CHECKPOINT
-        ]
-        tools.extend(self.get_checkpoint_tools(state, for_prompt=for_prompt))
+        tools = list(state.agent_profile.static_tools)
+        tools.extend(self.get_state_update_tools(state, for_prompt=for_prompt))
         return tools
 
     def get_available_tools(
@@ -87,9 +61,10 @@ class ToolManager:
             register_default_tools,
         )
 
-        if not state.agent_profile.can_delegate_agents:
-            return []
-        if state.delegation_depth >= state.agent_profile.max_delegation_depth:
+        if (
+            not state.agent_profile.can_delegate_agents
+            or state.delegation_depth >= state.agent_profile.max_delegation_depth
+        ):
             return []
         register_default_tools()
         capabilities = state.inputs.discovered_capabilities

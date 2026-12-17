@@ -16,7 +16,7 @@ from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resol
 from llm.conversation_model_config import OPENAI_PROVIDER, PLANNER_STAGE
 from llm.usage import record_llm_call
 from common.logging import LogEventType
-from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
+from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys, build_agent_state_prompt
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
@@ -27,10 +27,7 @@ from retrieval.evidence_store import (
     build_evidence_steps_from_tool_results,
 )
 from agent_runtime.planning.prompts.planner_prompt import _compile_tools_rules_from_state
-from agent_runtime.planning.prompts.planner_rules import (
-    build_planner_rules,
-    maybe_delegation_tool_rule,
-)
+from agent_runtime.planning.prompts.planner_rules import build_planner_rules, maybe_delegation_tool_rule
 from agent_runtime.planning.tool_call_parser import parse_tool_calls_to_plan_steps
 from agent_runtime.planning.tool_wrapper import build_tools
 from capabilities.discovery.models import AvailableTool
@@ -104,6 +101,7 @@ def build_decision_prompt(
         evidence=evidence,
         missing_information=state.node_states.evaluator.missing_information,
         evidence_refs=state.evidence_refs,
+        agent_state=build_agent_state_prompt(state),
     )
     sections = (
         *((PromptSectionKeys.USER_PROFILE,) if state.agent_profile.include_user_profile else ()),
@@ -114,6 +112,8 @@ def build_decision_prompt(
         PromptSectionKeys.MISSING_INFORMATION,
         PromptSectionKeys.TASK,
         PromptSectionKeys.EVIDENCE_IDS,
+        PromptSectionKeys.AGENT_STATE,
+        PromptSectionKeys.SKILLS,
     )
     if include_evidence:
         sections = (*sections[:4], PromptSectionKeys.EVIDENCE, *sections[4:])

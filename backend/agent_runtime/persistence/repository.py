@@ -118,6 +118,8 @@ class AgentStateRepository:
                     }
                     for index, history_message in enumerate(state.reasoner_message_history):
                         call_id = getattr(history_message, "tool_call_id", None)
+                        if call_id is not None and str(call_id) in state.released_tool_call_ids:
+                            continue
                         persisted = persisted_by_call_id.get(str(call_id))
                         if persisted is None:
                             continue

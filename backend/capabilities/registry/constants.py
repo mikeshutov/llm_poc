@@ -78,7 +78,7 @@ TOOL_NAME_FILE_PROMOTE = "file_promote"
 TOOL_NAME_FILE_MOVE = "file_move"  # Legacy adapter compatibility; not exposed in the unified registry.
 TOOL_NAME_UPDATE_USER_NAMES = "user_update_names"
 TOOL_NAME_UPDATE_USER_TONE = "user_update_tone"
-TOOL_NAME_ADD_CHECKPOINT = "add_checkpoint"
+TOOL_NAME_UPDATE_AGENT_STATE = "update_agent_state"
 
 
 # These tools may run during a turn but must not copy their evidence into its payload.

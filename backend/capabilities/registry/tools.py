@@ -75,7 +75,7 @@ from capabilities.tools.workspace import (
     file_read,
     file_write,
 )
-from capabilities.tools.workspace.checkpoint import add_checkpoint
+from capabilities.tools.workspace.state_update import update_agent_state
 from capabilities.registry.constants import TOOL_RESULT_TYPE_BOOK_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CALCULATION
 from capabilities.registry.constants import TOOL_RESULT_TYPE_CODE_EXECUTION
@@ -141,7 +141,7 @@ WEB_SEARCH_TOOLS = [
     Tool(generic_web_search, progress_message="Searching the web", can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(news_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300), rate_limit_key="brave", retry_policy=BRAVE_RETRY_POLICY, rate_limit_policy=BRAVE_RATE_LIMIT_POLICY),
     Tool(hn_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_NEWS_RESULTS, cache_policy=ToolCachePolicy(300)),
-    Tool(web_fetch, progress_message="Reading web pages", can_run_concurrently=True, version=5, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
+    Tool(web_fetch, progress_message="Reading web pages", can_run_concurrently=True, version=6, result_type=TOOL_RESULT_TYPE_WEB_PAGE, cache_policy=ToolCachePolicy(900)),
 ]
 KNOWLEDGE_TOOLS = [
     Tool(wikipedia_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_KNOWLEDGE, cache_policy=ToolCachePolicy(3600)),
@@ -176,8 +176,8 @@ MEMORY_TOOLS = [
 ASSET_TOOLS = [Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
 WRITING_TOOLS: list[Tool] = []
 FILE_READ_TOOLS = [
-    Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=3),
-    Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=2),
+    Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=5),
+    Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=3),
 ]
 FILE_COMMON_TOOLS = [
     Tool(file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
@@ -185,7 +185,7 @@ FILE_COMMON_TOOLS = [
     Tool(file_edit, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
     Tool(file_delete, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
 ]
-CHECKPOINT_TOOLS = [Tool(add_checkpoint, progress_message="Saving progress", version=3)]
+STATE_UPDATE_TOOLS = [Tool(update_agent_state, progress_message="Updating agent state", version=1)]
 # Promotion publishes managed artifacts; keep it separate from workspace edits.
 FILE_PROMOTION_TOOLS = [
     Tool(file_promote, result_type=TOOL_RESULT_TYPE_FILE, version=3),
@@ -279,7 +279,7 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     ),
     TOOL_CATEGORY_FILES: ToolCategory(
         tools=ASSET_TOOLS,
-        description="To be utilized for any searches involving files. Search and retrieve content from uploaded files. To be used when files are in the context either with a name or ID.",
+        description="Retrieve content from uploaded files when a known asset ID is available. Use file_search for file-name or file-content searches.",
         result_rules=[
             "If a file_id is already known in the evidence or context, treat it as the authoritative file reference rather than implying a new file discovery step.",
             "When an asset_id is known, prefer conclusions grounded in file_get or asset_search_details results over vague name inference.",
