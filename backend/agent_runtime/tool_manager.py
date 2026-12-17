@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 class ToolManager:
     @staticmethod
-    def get_state_update_tools(state: "AgentState", *, for_prompt: bool) -> list[object]:
+    def get_state_update_tools(state: AgentState, *, for_prompt: bool) -> list[object]:
         if state.agent_profile.execution_strategy == AgentExecutionStrategy.DIRECT_RETURN:
             return []
         if state.completed_tool_call_count - state.state_update_tool_call_cursor <= 1:
@@ -22,7 +22,7 @@ class ToolManager:
 
     def get_static_tools(
         self,
-        state: "AgentState",
+        state: AgentState,
         *,
         for_prompt: bool = False,
     ) -> list[object]:
@@ -32,7 +32,7 @@ class ToolManager:
 
     def get_available_tools(
         self,
-        state: "AgentState",
+        state: AgentState,
         *,
         for_prompt: bool = False,
     ) -> list[object]:
@@ -54,7 +54,7 @@ class ToolManager:
     def get_tool_names(tools: list[Tool]) -> list[str]:
         return [tool.name for tool in tools]
 
-    def get_eligible_agent_tools(self, state: "AgentState") -> list[object]:
+    def get_eligible_agent_tools(self, state: AgentState) -> list[object]:
         from capabilities.registry.global_registry import (
             AgentTool,
             GLOBAL_TOOL_REGISTRY,
@@ -87,7 +87,7 @@ class ToolManager:
             tools.append(tool)
         return tools
 
-    def get_agent_tools_for_state(self, state: "AgentState") -> dict[str, object]:
+    def get_agent_tools_for_state(self, state: AgentState) -> dict[str, object]:
         from capabilities.registry.global_registry import (
             AgentTool,
             GLOBAL_TOOL_REGISTRY,
@@ -107,7 +107,7 @@ class ToolManager:
             tools_by_name[target] = registered
         return tools_by_name
 
-    def get_eligible_tool_names(self, state: "AgentState") -> set[str]:
+    def get_eligible_tool_names(self, state: AgentState) -> set[str]:
         return set(self.get_tool_names([
             *self.get_eligible_tools(state),
             *self.get_eligible_agent_tools(state),
@@ -115,7 +115,7 @@ class ToolManager:
 
     def get_eligible_tools(
         self,
-        state: "AgentState",
+        state: AgentState,
         *,
         for_prompt: bool = False,
     ) -> list[object]:
@@ -158,7 +158,7 @@ class ToolManager:
 
     def get_eligible_tools_with_rules(
         self,
-        state: "AgentState",
+        state: AgentState,
     ) -> tuple[list[object], dict[str, list[str]]]:
         eligible_tools = self.get_eligible_tools(state, for_prompt=True)
         eligible_tool_names = set(self.get_tool_names(eligible_tools))
