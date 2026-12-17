@@ -10,7 +10,7 @@ from uuid import UUID
 from langchain_core.messages import ToolMessage
 
 from agent_runtime.compaction import filter_evidence
-from agent_runtime.models.agent_checkpoint import Checkpoint, CheckpointState, RelevantEvidence
+from agent_runtime.models.agent_checkpoint import Checkpoint, RelevantEvidence
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_execution import ExecutionState, ExecutionProgress
 
@@ -24,6 +24,7 @@ from .agent_execution_context import AgentExecutionContext
 from .agent_result import AgentResult, AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
+from agent_runtime.models.agent_memory_state import AgentMemoryState
 from capabilities.registry.repository import message_repository
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
@@ -42,16 +43,12 @@ class AgentState:
     result: AgentResult = field(default_factory=AgentResult)
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
-    checkpoints: CheckpointState = field(default_factory=CheckpointState)
-    checkpoint_history_index: int = 0
-    scratchpad: str = ""
-    released_tool_call_ids: list[str] = field(default_factory=list)
+    memory: AgentMemoryState = field(default_factory=AgentMemoryState)
     completed_tool_call_count: int = 0
     state_update_tool_call_cursor: int = 0
     delegation_depth: int = 0
     direct_tool_results: list[ToolResult] = field(default_factory=list)
     executed_request_signatures: list[str] = field(default_factory=list)
-    evidence_refs: dict[str, str] = field(default_factory=dict)
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().provider,
@@ -156,6 +153,46 @@ class AgentState:
 
     def resolve_agent_scope(self) -> str:
         return self.agent_profile.scope
+
+    @property
+    def checkpoints(self):
+        return self.memory.checkpoints
+
+    @checkpoints.setter
+    def checkpoints(self, value) -> None:
+        self.memory.checkpoints = value
+
+    @property
+    def checkpoint_history_index(self) -> int:
+        return self.memory.checkpoint_history_index
+
+    @checkpoint_history_index.setter
+    def checkpoint_history_index(self, value: int) -> None:
+        self.memory.checkpoint_history_index = value
+
+    @property
+    def scratchpad(self) -> str:
+        return self.memory.scratchpad
+
+    @scratchpad.setter
+    def scratchpad(self, value: str) -> None:
+        self.memory.scratchpad = value
+
+    @property
+    def released_tool_call_ids(self) -> list[str]:
+        return self.memory.released_tool_call_ids
+
+    @released_tool_call_ids.setter
+    def released_tool_call_ids(self, value: list[str]) -> None:
+        self.memory.released_tool_call_ids = value
+
+    @property
+    def evidence_refs(self) -> dict[str, str]:
+        return self.memory.evidence_refs
+
+    @evidence_refs.setter
+    def evidence_refs(self, value: dict[str, str]) -> None:
+        self.memory.evidence_refs = value
 
     @property
     def can_complete(self) -> bool:

@@ -14,6 +14,7 @@ from langchain_core.messages import messages_from_dict, messages_to_dict
 from pydantic import BaseModel, TypeAdapter
 
 from agent_runtime.models.agent_profile import AgentDelegationArgs, AgentProfile
+from agent_runtime.models.agent_memory_state import AgentMemoryState
 from agent_runtime.tool_manager import ToolManager
 from retrieval.evidence import ToolResult
 
@@ -22,7 +23,14 @@ if TYPE_CHECKING:
 
 # Execution/progress have dedicated columns; children have independent rows.
 # Model clients are recreated, never stored.
-NON_JSON_STATE_FIELDS = frozenset({"execution", "progress", "substates", "llm"})
+NON_JSON_STATE_FIELDS = frozenset({"execution", "progress", "substates", "llm", "memory"})
+MEMORY_STATE_FIELDS = frozenset({
+    "checkpoints",
+    "checkpoint_history_index",
+    "scratchpad",
+    "released_tool_call_ids",
+    "evidence_refs",
+})
 
 
 def _profile_data(profile: AgentProfile) -> dict[str, Any]:
@@ -62,6 +70,7 @@ def _json_value(value: Any) -> Any:
 
 def serialize_state(state: AgentState) -> dict[str, Any]:
     data = {item.name: getattr(state, item.name) for item in fields(state) if item.name not in NON_JSON_STATE_FIELDS}
+    data.update({name: getattr(state.memory, name) for name in MEMORY_STATE_FIELDS})
     data["reasoner_message_history"] = messages_to_dict(state.reasoner_message_history)
     agent_tools = ToolManager().get_agent_tools_for_state(state)
     data["agent_tools"] = {name: tool.agent_profile for name, tool in agent_tools.items()}
@@ -91,6 +100,10 @@ def deserialize_state(
 ) -> AgentState:
     data = deepcopy(data)
     agent_tools = data.pop("agent_tools")
+    memory_data = data.pop("memory", {})
+    for name in MEMORY_STATE_FIELDS:
+        if name in data:
+            memory_data[name] = data.pop(name)
     field_names = {item.name for item in fields(state_type)} - NON_JSON_STATE_FIELDS
     for state_field in fields(state_type):
         if state_field.name not in field_names or state_field.name in data:
@@ -115,6 +128,7 @@ def deserialize_state(
     values["reasoner_message_history"] = messages_from_dict(data["reasoner_message_history"])
     state = state_type.new(agent_profile=values["agent_profile"], inputs=values["inputs"],
                            execution_context=values["execution_context"], llm=llm)
+    state.memory = TypeAdapter(AgentMemoryState).validate_python(memory_data)
     for name, value in values.items():
         setattr(state, name, value)
     for name in state.inputs.tool_names:
