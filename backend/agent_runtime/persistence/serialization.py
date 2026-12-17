@@ -15,6 +15,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from agent_runtime.models.agent_profile import AgentDelegationArgs, AgentProfile
 from agent_runtime.models.agent_memory_state import AgentMemoryState
+from agent_runtime.models.agent_tool_state import AgentToolState
 from agent_runtime.tool_manager import ToolManager
 from retrieval.evidence import ToolResult
 
@@ -23,13 +24,19 @@ if TYPE_CHECKING:
 
 # Execution/progress have dedicated columns; children have independent rows.
 # Model clients are recreated, never stored.
-NON_JSON_STATE_FIELDS = frozenset({"execution", "progress", "substates", "llm", "memory"})
+NON_JSON_STATE_FIELDS = frozenset({"execution", "progress", "substates", "llm", "memory", "tool_state"})
 MEMORY_STATE_FIELDS = frozenset({
     "checkpoints",
     "checkpoint_history_index",
     "scratchpad",
-    "released_tool_call_ids",
     "evidence_refs",
+})
+TOOL_STATE_FIELDS = frozenset({
+    "completed_tool_call_count",
+    "state_update_tool_call_cursor",
+    "released_tool_call_ids",
+    "direct_tool_results",
+    "executed_request_signatures",
 })
 
 
@@ -71,6 +78,13 @@ def _json_value(value: Any) -> Any:
 def serialize_state(state: AgentState) -> dict[str, Any]:
     data = {item.name: getattr(state, item.name) for item in fields(state) if item.name not in NON_JSON_STATE_FIELDS}
     data.update({name: getattr(state.memory, name) for name in MEMORY_STATE_FIELDS})
+    data.update({
+        "completed_tool_call_count": state.tool_state.completed_call_count,
+        "state_update_tool_call_cursor": state.tool_state.state_update_cursor,
+        "released_tool_call_ids": state.tool_state.released_call_ids,
+        "direct_tool_results": state.tool_state.direct_results,
+        "executed_request_signatures": state.tool_state.executed_request_signatures,
+    })
     data["reasoner_message_history"] = messages_to_dict(state.reasoner_message_history)
     agent_tools = ToolManager().get_agent_tools_for_state(state)
     data["agent_tools"] = {name: tool.agent_profile for name, tool in agent_tools.items()}
@@ -104,6 +118,10 @@ def deserialize_state(
     for name in MEMORY_STATE_FIELDS:
         if name in data:
             memory_data[name] = data.pop(name)
+    tool_state_data = data.pop("tool_state", {})
+    for name in TOOL_STATE_FIELDS:
+        if name in data:
+            tool_state_data[name] = data.pop(name)
     field_names = {item.name for item in fields(state_type)} - NON_JSON_STATE_FIELDS
     for state_field in fields(state_type):
         if state_field.name not in field_names or state_field.name in data:
@@ -129,6 +147,12 @@ def deserialize_state(
     state = state_type.new(agent_profile=values["agent_profile"], inputs=values["inputs"],
                            execution_context=values["execution_context"], llm=llm)
     state.memory = TypeAdapter(AgentMemoryState).validate_python(memory_data)
+    state.tool_state = TypeAdapter(AgentToolState).validate_python({
+        "completed_call_count": tool_state_data.get("completed_tool_call_count", 0),
+        "state_update_cursor": tool_state_data.get("state_update_tool_call_cursor", 0),
+        "direct_results": tool_state_data.get("direct_tool_results", []),
+        "executed_request_signatures": tool_state_data.get("executed_request_signatures", []),
+    })
     for name, value in values.items():
         setattr(state, name, value)
     for name in state.inputs.tool_names:

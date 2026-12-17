@@ -12,5 +12,4 @@ class AgentMemoryState:
     checkpoints: CheckpointState = field(default_factory=CheckpointState)
     checkpoint_history_index: int = 0
     scratchpad: str = ""
-    released_tool_call_ids: list[str] = field(default_factory=list)
     evidence_refs: dict[str, str] = field(default_factory=dict)

@@ -25,6 +25,7 @@ from .agent_result import AgentResult, AnswerStatus, ExecutionStatus
 from retrieval.evidence import ToolResult
 from agent_runtime.models.node_state import AgentNodeStates
 from agent_runtime.models.agent_memory_state import AgentMemoryState
+from agent_runtime.models.agent_tool_state import AgentToolState
 from capabilities.registry.repository import message_repository
 from agent_runtime.persistence.repository import AgentStateRepository
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
@@ -44,11 +45,8 @@ class AgentState:
     reasoner_result: SynthesisResult | None = None
     reasoner_message_history: list[Any] = field(default_factory=list)
     memory: AgentMemoryState = field(default_factory=AgentMemoryState)
-    completed_tool_call_count: int = 0
-    state_update_tool_call_cursor: int = 0
+    tool_state: AgentToolState = field(default_factory=AgentToolState)
     delegation_depth: int = 0
-    direct_tool_results: list[ToolResult] = field(default_factory=list)
-    executed_request_signatures: list[str] = field(default_factory=list)
     llm: Any = field(
         default_factory=lambda: build_chat_model(
             provider=ConversationModelConfig.build_default().provider,
@@ -180,11 +178,11 @@ class AgentState:
 
     @property
     def released_tool_call_ids(self) -> list[str]:
-        return self.memory.released_tool_call_ids
+        return self.tool_state.released_call_ids
 
     @released_tool_call_ids.setter
     def released_tool_call_ids(self, value: list[str]) -> None:
-        self.memory.released_tool_call_ids = value
+        self.tool_state.released_call_ids = value
 
     @property
     def evidence_refs(self) -> dict[str, str]:
@@ -193,6 +191,38 @@ class AgentState:
     @evidence_refs.setter
     def evidence_refs(self, value: dict[str, str]) -> None:
         self.memory.evidence_refs = value
+
+    @property
+    def completed_tool_call_count(self) -> int:
+        return self.tool_state.completed_call_count
+
+    @completed_tool_call_count.setter
+    def completed_tool_call_count(self, value: int) -> None:
+        self.tool_state.completed_call_count = value
+
+    @property
+    def state_update_tool_call_cursor(self) -> int:
+        return self.tool_state.state_update_cursor
+
+    @state_update_tool_call_cursor.setter
+    def state_update_tool_call_cursor(self, value: int) -> None:
+        self.tool_state.state_update_cursor = value
+
+    @property
+    def direct_tool_results(self) -> list[ToolResult]:
+        return self.tool_state.direct_results
+
+    @direct_tool_results.setter
+    def direct_tool_results(self, value: list[ToolResult]) -> None:
+        self.tool_state.direct_results = value
+
+    @property
+    def executed_request_signatures(self) -> list[str]:
+        return self.tool_state.executed_request_signatures
+
+    @executed_request_signatures.setter
+    def executed_request_signatures(self, value: list[str]) -> None:
+        self.tool_state.executed_request_signatures = value
 
     @property
     def can_complete(self) -> bool:
