@@ -256,10 +256,18 @@ class ConversationRepository:
                 SELECT c.id, c.user_id, c.title, c.created_at, c.updated_at, c.metadata, c.tone_state,
                        c.summary, c.summary_embedding,
                        COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
-                       COALESCE(cmd.model, up.default_model, %s) AS model
+                       COALESCE(cmd.model, up.default_model, %s) AS model,
+                       COALESCE(latest_rt.status, 'completed') AS status
                 FROM conversation c
                 LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
                 LEFT JOIN user_profile up ON up.user_id = c.user_id
+                LEFT JOIN LATERAL (
+                    SELECT rt.status
+                    FROM conversation_roundtrip rt
+                    WHERE rt.conversation_id = c.id
+                    ORDER BY rt.message_index DESC
+                    LIMIT 1
+                ) latest_rt ON TRUE
                 WHERE {where_clause}{order_clause}
                 """,
                 (DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, lookup_id),
@@ -339,10 +347,18 @@ class ConversationRepository:
                 SELECT c.id, c.user_id, c.created_at, c.updated_at, c.metadata, c.title, c.tone_state,
                        c.summary, c.summary_embedding,
                        COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
-                       COALESCE(cmd.model, up.default_model, %s) AS model
+                       COALESCE(cmd.model, up.default_model, %s) AS model,
+                       COALESCE(latest_rt.status, 'completed') AS status
                 FROM conversation c
                 LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
                 LEFT JOIN user_profile up ON up.user_id = c.user_id
+                LEFT JOIN LATERAL (
+                    SELECT rt.status
+                    FROM conversation_roundtrip rt
+                    WHERE rt.conversation_id = c.id
+                    ORDER BY rt.message_index DESC
+                    LIMIT 1
+                ) latest_rt ON TRUE
                 WHERE c.user_id = %s
                   {cursor_filter}
                 ORDER BY c.updated_at DESC

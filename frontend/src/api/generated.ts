@@ -677,6 +677,8 @@ export interface components {
             model_provider?: string | null;
             /** Model */
             model?: string | null;
+            /** Status */
+            status?: "running" | "waiting_for_input" | "completed";
         };
         /** ConversationCreate */
         ConversationCreate: {

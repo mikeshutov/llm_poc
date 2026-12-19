@@ -29,6 +29,7 @@ type StreamTurnEventsOptions = {
   after?: number
   onEvent?: (event: TurnEvent) => void
   maxReconnects?: number
+  signal?: AbortSignal
 }
 
 const reconnectDelay = (attempt: number) => Math.min(250 * 2 ** attempt, 2_000)
@@ -42,6 +43,7 @@ async function streamTurnEvents(turnId: string, options: StreamTurnEventsOptions
       const query = cursor === undefined ? "" : `?after=${encodeURIComponent(cursor)}`
       const response = await apiStream(`/api/v1/turns/${turnId}/events${query}`, {
         headers: cursor === undefined ? undefined : { "Last-Event-ID": String(cursor) },
+        signal: options.signal,
       })
       if (!response.body) return undefined
 
@@ -52,6 +54,7 @@ async function streamTurnEvents(turnId: string, options: StreamTurnEventsOptions
       reconnects += 1
       await new Promise((resolve) => setTimeout(resolve, reconnectDelay(reconnects)))
     } catch (error) {
+      if (options.signal?.aborted) throw error
       reconnects += 1
       if (reconnects > (options.maxReconnects ?? 3)) throw error
       await new Promise((resolve) => setTimeout(resolve, reconnectDelay(reconnects)))

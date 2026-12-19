@@ -44,6 +44,15 @@ export function useConversationsQuery(userId: string | null) {
     getNextPageParam: (lastPage) => (lastPage.has_more ? (lastPage.previous_cursor ?? undefined) : undefined),
     enabled: Boolean(userId),
     staleTime: 30_000,
+    refetchInterval: (query) => {
+      const pages = query.state.data?.pages ?? []
+      const hasActiveConversation = pages.some((page) =>
+        page.items.some(
+          (conversation) => conversation.status === "running" || conversation.status === "waiting_for_input",
+        ),
+      )
+      return hasActiveConversation ? 2_000 : false
+    },
   })
 }
 

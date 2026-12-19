@@ -94,7 +94,18 @@ export function Sidebar({
                   onClick={() => onSelectConversation(conversation.id)}
                 >
                   <div className="truncate text-xs font-medium">{conversation.title}</div>
-                  <div className="mt-0.5 text-[10px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-marble-faint">
+                    {conversation.status !== "completed" && (
+                      <span
+                        aria-label={conversation.status === "waiting_for_input" ? "Question pending" : "Running"}
+                        className={classNames(
+                          "h-1.5 w-1.5 rounded-full",
+                          conversation.status === "waiting_for_input" ? "bg-amber-400" : "bg-emerald-400",
+                        )}
+                      />
+                    )}
+                    {formatDateTime(conversation.updatedAt)}
+                  </div>
                 </button>
                 <div className="hidden pr-1 group-hover:flex">
                   <Button

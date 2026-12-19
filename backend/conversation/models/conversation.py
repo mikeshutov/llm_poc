@@ -31,6 +31,7 @@ class Conversation:
     updated_at: str = ""
     model_provider: str | None = None
     model: str | None = None
+    status: str = "completed"
 
     def __post_init__(self) -> None:
         self.metadata = ConversationMetadata.model_validate(self.metadata)

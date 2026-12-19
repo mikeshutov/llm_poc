@@ -38,6 +38,7 @@ def _to_conversation(value) -> Conversation:
         updated_at=iso(value.updated_at),
         model_provider=value.model_provider,
         model=value.model,
+        status="running" if value.status == "pending" else value.status,
     )
 
 

@@ -16,6 +16,7 @@ class Conversation(BaseModel):
     updated_at: datetime | None = None
     model_provider: str | None = None
     model: str | None = None
+    status: Literal["running", "waiting_for_input", "completed"] = "completed"
 
 
 class ConversationCreate(BaseModel):

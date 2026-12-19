@@ -97,7 +97,10 @@ export type Conversation = {
   modelProvider?: string
   model?: string
   modelInherited?: boolean
+  status?: ConversationStatus
 }
+
+export type ConversationStatus = "running" | "waiting_for_input" | "completed"
 
 export type Agent = {
   id: string
