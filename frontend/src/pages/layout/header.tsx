@@ -38,6 +38,12 @@ export function Header({
   const conversationTitle = conversation.title || DEFAULT_CONVERSATION_TITLE
   const conversationSummary = conversation.summary
   const hasConversationSummary = Boolean(conversationSummary?.trim())
+  const conversationStatusLabel =
+    conversation.status === "waiting_for_input"
+      ? "Waiting for input"
+      : conversation.status === "running"
+        ? "Running"
+        : null
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
       <div className="flex min-w-0 items-center gap-3">
@@ -80,9 +86,17 @@ export function Header({
               </Popover>
             )}
           </div>
-          {conversation.createdAt && (
-            <div className="mt-0.5 text-[10px] text-marble-faint">Started {formatDateTime(conversation.createdAt)}</div>
-          )}
+          <div className="mt-0.5 flex items-center gap-2 text-[10px] text-marble-faint">
+            {conversation.createdAt && <span>Started {formatDateTime(conversation.createdAt)}</span>}
+            {conversationStatusLabel && (
+              <span
+                aria-label={`Conversation status: ${conversationStatusLabel}`}
+                className={conversation.status === "waiting_for_input" ? "text-amber-300" : "text-emerald-300"}
+              >
+                {conversationStatusLabel}
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <div className="relative ml-auto">
