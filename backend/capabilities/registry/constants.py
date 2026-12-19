@@ -78,6 +78,7 @@ TOOL_NAME_FILE_PROMOTE = "file_promote"
 TOOL_NAME_FILE_MOVE = "file_move"  # Legacy adapter compatibility; not exposed in the unified registry.
 TOOL_NAME_UPDATE_USER_NAMES = "user_update_names"
 TOOL_NAME_UPDATE_USER_TONE = "user_update_tone"
+TOOL_NAME_USER_MANAGEMENT = "user_management"
 TOOL_NAME_UPDATE_AGENT_STATE = "update_agent_state"
 
 

@@ -40,7 +40,7 @@ def test_evidence_arguments_describe_the_references_shown_in_context():
 def test_product_filter_guidance_is_on_search_tool_not_category_rules():
     assert "previous conversation context" in search_products.description
     assert "unless the user explicitly overrides" in search_products.description
-    assert not TOOL_CATEGORIES[TOOL_CATEGORY_PRODUCTS].rules
+    assert not hasattr(TOOL_CATEGORIES[TOOL_CATEGORY_PRODUCTS], "rules")
 
 
 def test_coding_tool_describes_artifacts_and_evidence_handoff():

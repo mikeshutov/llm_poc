@@ -44,6 +44,10 @@ TOP_K = min(
     max(1, int(os.getenv("CAPABILITY_DISCOVERY_TOP_K", str(MAX_DISCOVERED_CAPABILITIES)))),
 )
 SKILL_TOP_K = max(0, int(os.getenv("CAPABILITY_DISCOVERY_SKILL_TOP_K", "2")))
+SKILL_MAX_DISTANCE = max(
+    0.0,
+    float(os.getenv("CAPABILITY_DISCOVERY_SKILL_MAX_DISTANCE", "0.5")),
+)
 SEMANTIC_WEIGHT = float(os.getenv("CAPABILITY_DISCOVERY_SEMANTIC_WEIGHT", "1.0"))
 BM25_WEIGHT = float(os.getenv("CAPABILITY_DISCOVERY_BM25_WEIGHT", "0.7"))
 RRF_K = max(1, int(os.getenv("CAPABILITY_DISCOVERY_RRF_K", "60")))
@@ -424,5 +428,6 @@ def _discover_skills(
             query_embedding=query_embedding,
             is_active=True,
             limit=SKILL_TOP_K,
+            max_distance=SKILL_MAX_DISTANCE,
         )
     ]

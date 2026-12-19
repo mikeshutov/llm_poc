@@ -34,7 +34,6 @@ class CalculateArgs(BaseModel):
     TOOL_NAME_CALCULATE,
     args_schema=CalculateArgs,
     description="""
-Evaluate a mathematical expression and return the result.
 Use directly for arithmetic and percentages without delegating to an agent or running code.
 Supports arithmetic operators (+, -, *, /, **, %) and math functions (sqrt, sin, cos, tan, log, log10, pi, e, abs, ceil, floor, round).
 

@@ -60,9 +60,7 @@ def build_document_writing_profile() -> AgentProfile:
             "TXT, Markdown (.md), DOCX, and PDF. Use it for explicit requests to write, "
             "create, edit, rename, or otherwise maintain those document files. Do not use it "
             "for CSV, HTML pages, CSS, JavaScript, or other data/source-code artifacts; route those to "
-            "the coding agent. Make sure to provide this agent with an array of Evidence ID's "
-            "whenever those are available as well as the goal. The delegation parameters "
-            "are task and evidence_ids."
+            "the coding agent."
         ),
         allowed_categories=set(),
         excluded_categories=set(TOOL_CATEGORIES),

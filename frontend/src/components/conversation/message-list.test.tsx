@@ -7,7 +7,14 @@ const messages = [
   {
     ...testAssistantMessage,
     content: "Here is an answer.",
-    sources: [{ sourceId: "source-1", title: "Reference", excerpt: "Supporting context." }],
+    sources: [
+      {
+        sourceId: "source-1",
+        title: "Reference",
+        excerpt: "Supporting context.",
+        imageUrl: "https://example.com/reference.jpg",
+      },
+    ],
   },
 ]
 
@@ -18,6 +25,7 @@ describe("MessageList", () => {
     render(<MessageList messages={messages} onFeedback={onFeedback} onReplay={vi.fn()} />)
     await user.click(screen.getByRole("button", { name: /sources/i }))
     expect(screen.getByRole("dialog", { name: "Sources" })).toBeInTheDocument()
+    expect(screen.getByRole("img")).toHaveAttribute("src", "https://example.com/reference.jpg")
     await user.click(screen.getByRole("button", { name: "Close dialog" }))
     await user.click(screen.getByRole("button", { name: "Thumbs up" }))
     await user.click(screen.getByRole("button", { name: /save feedback/i }))

@@ -28,6 +28,7 @@ class SkillRepository:
         query_embedding: list[float] | None = None,
         is_active: bool | None = None,
         limit: int | None = None,
+        max_distance: float | None = None,
     ) -> list[Skill]:
         filters: list[str] = []
         params: list[Any] = []
@@ -36,6 +37,9 @@ class SkillRepository:
             params.append(is_active)
         if query_embedding is not None:
             filters.append("skill_embedding IS NOT NULL")
+            if max_distance is not None:
+                filters.append("skill_embedding <=> (%s)::vector <= %s")
+                params.extend([query_embedding, max(0.0, max_distance)])
 
         sql = """
             SELECT id, name, version, description, instructions,

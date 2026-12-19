@@ -51,7 +51,7 @@ def test_native_tool_names_are_provider_safe() -> None:
 def test_native_tool_description_exposes_declared_result_fields() -> None:
     native = wrap_tool(Tool(lookup, result_type=TOOL_RESULT_TYPE_MEAL_RESULTS))
 
-    assert "Returns entities with fields: category, area, tags, ingredients, instructions, url" in native.description
+    assert "Returns entities with fields:" not in native.description
 
 
 def test_planner_tool_descriptions_do_not_include_schema_boilerplate() -> None:

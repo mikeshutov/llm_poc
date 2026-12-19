@@ -17,8 +17,29 @@ def _envelope_schema(name: str, parameter_schema: type[BaseModel] | None) -> typ
                 description="Executable arguments for the underlying tool.",
             ),
         ),
-        hypothesis=(str, Field(..., min_length=1, description="A factual, testable statement about what the returned data is expected to establish.")),
-        evaluation_fields=(list[str], Field(default_factory=list, description="Result fields relevant to evaluating the user's request.")),
+        hypothesis=(
+            str,
+            Field(
+                ...,
+                min_length=1,
+                description=(
+                    "An affirmative, factual, testable statement about what the returned "
+                    "data is expected to establish. Describe the expected finding, not an "
+                    "action or justification."
+                ),
+            ),
+        ),
+        evaluation_fields=(
+            list[str],
+            Field(
+                default_factory=list,
+                description=(
+                    "Result fields relevant to evaluating the hypothesis. Include only the "
+                    "minimum fields needed; omit the record name and full result schema "
+                    "unless they are necessary."
+                ),
+            ),
+        ),
     )
 
 

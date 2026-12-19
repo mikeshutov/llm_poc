@@ -248,20 +248,20 @@ def test_execution_result_router_replans_before_evaluation_when_results_exist(
     assert execution_result_router(state) == NodeName.PLANNER.value
 
 
-def test_evaluator_router_requires_state_save_when_status_is_satisfied(agent_state_factory) -> None:
+def test_evaluator_router_synthesizes_when_status_is_satisfied(agent_state_factory) -> None:
     state = agent_state_factory(task="Find something", llm=object(), profile=TOP_LEVEL_PROFILE)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_SATISFIED
 
-    assert evaluator_router(state) == NodeName.PLANNER.value
+    assert evaluator_router(state) == NodeName.SYNTHESIZE.value
 
 
-def test_evaluator_router_requires_state_save_when_status_is_partial_but_sufficient(
+def test_evaluator_router_synthesizes_when_status_is_partial_but_sufficient(
     agent_state_factory,
 ) -> None:
     state = agent_state_factory(task="Find something", llm=object(), profile=TOP_LEVEL_PROFILE)
     state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_PARTIAL_BUT_SUFFICIENT
 
-    assert evaluator_router(state) == NodeName.PLANNER.value
+    assert evaluator_router(state) == NodeName.SYNTHESIZE.value
 
 
 def test_evaluator_router_returns_synthesis_when_status_is_terminal(agent_state_factory) -> None:

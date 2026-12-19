@@ -25,7 +25,7 @@ class EvidenceLookupResult(BaseModel):
     TOOL_NAME_LOOKUP_EVIDENCE,
     args_schema=LookupEvidenceArgs,
     description="""
-Retrieve full evidence records for provided evidence_ids.
+Retrieve full evidence records.
 
 
 """,

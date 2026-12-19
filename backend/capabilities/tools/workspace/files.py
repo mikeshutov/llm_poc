@@ -270,7 +270,7 @@ def file_write(
 @tool(
     TOOL_NAME_FILE_READ,
     args_schema=WorkspaceReadArgs,
-    description="Read matching paragraphs from a known workspace or managed file. options.regex is required; this tool never returns the complete file.",
+    description="Read matching paragraphs from a known workspace or managed file.",
 )
 def file_read(
     file_name: str,
@@ -312,7 +312,7 @@ def file_read(
     return result
 
 
-@tool(TOOL_NAME_FILE_EDIT, args_schema=WorkspaceEditArgs, description="Apply an exact text replacement to a named file in the root of the current conversation workspace.")
+@tool(TOOL_NAME_FILE_EDIT, args_schema=WorkspaceEditArgs, description="Apply an exact text replacement to a named file in the current conversation workspace.")
 def file_edit(
     file_name: str,
     find: str,
@@ -321,13 +321,21 @@ def file_edit(
 ) -> ToolResult:
     target = _safe_file_name(file_name)
     if not target.is_file():
-        raise ValueError(f"Workspace file does not exist: '{file_name}'.")
+        result = _result(target, "not_found")
+        result.result.update({
+            "matched": False,
+            "message": f"Workspace file does not exist; file was unchanged: '{file_name}'.",
+        })
+        return result
     original = target.read_text(encoding=UTF8_ENCODING)
     occurrences = original.count(find)
     if occurrences == 0:
-        raise ValueError("The requested text was not found in the workspace file.")
-    if occurrences > 1 and not replace_all:
-        raise ValueError("The requested text occurs multiple times; set replace_all=true to edit all matches.")
+        result = _result(target, "not_found")
+        result.result.update({
+            "matched": False,
+            "message": "The requested text was not found; the file was unchanged.",
+        })
+        return result
     target.write_text(original.replace(find, replace, -1 if replace_all else 1), encoding=UTF8_ENCODING)
     return _result(
         target,
@@ -338,7 +346,7 @@ def file_edit(
 @tool(
     TOOL_NAME_FILE_SEARCH,
     args_schema=FileSearchArgs,
-    description="Search workspace and managed files with a regular expression and return compact metadata describing matching files. Use file_read with options.regex to read matching paragraphs from a selected file.",
+    description="Search workspace and managed files and return compact metadata describing matching files. Use file_read to read matching paragraphs from a selected file.",
 )
 def file_search(
     regex: str,
@@ -428,7 +436,7 @@ def file_delete(file_name: str) -> ToolResult:
 @tool(
     TOOL_NAME_FILE_PROMOTE,
     args_schema=WorkspacePromoteArgs,
-    description="Copy one or more completed workspace files into the user's managed files area, overwriting managed files with the same names, and return downloadable evidence for each.",
+    description="Promote completed workspace files into the user's managed files area and return downloadable evidence.",
 )
 def file_promote(file_names: list[str]) -> ToolResult:
     sources = [_safe_file_name(file_name) for file_name in file_names]

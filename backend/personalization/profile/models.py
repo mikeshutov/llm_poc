@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from common.config import UTF8_ENCODING
 from pydantic import BaseModel, Field, field_validator
 
 from common.data import prune_empty_prompt_values
@@ -169,4 +171,81 @@ class UserProfile(BaseModel):
                 ),
             }
         )
+
+    def to_prompt_markdown(
+        self,
+        *,
+        include_management_fields: bool = False,
+        include_tone: bool = False,
+    ) -> str:
+        """Render the profile using the canonical prompt template."""
+        profile = self.to_prompt_dict(
+            include_management_fields=include_management_fields,
+            include_tone=include_tone,
+        )
+        labels = {
+            "first_name": "First name",
+            "last_name": "Last name",
+            "display_name": "Display name",
+            "email": "Email",
+        }
+        profile_fields = "\n".join(
+            f"- {label}: {profile[name]}"
+            for name, label in labels.items()
+            if profile.get(name)
+        )
+
+        geometadata = profile.get("geometadata")
+        geometadata_section = ""
+        if isinstance(geometadata, dict):
+            fields = "\n".join(
+                f"- {label}: {geometadata[name]}"
+                for name, label in (
+                    ("current_datetime", "Current datetime"),
+                    ("current_weekday", "Current weekday"),
+                    ("timezone", "Timezone"),
+                )
+                if geometadata.get(name)
+            )
+            location = geometadata.get("location")
+            location_fields = ""
+            if isinstance(location, dict):
+                location_fields = "\n".join(
+                    f"- {label}: {location[name]}"
+                    for name, label in (
+                        ("city", "City"),
+                        ("region", "Region"),
+                        ("country", "Country"),
+                    )
+                    if location.get(name)
+                )
+            geometadata_section = "### Geometadata\n" + fields
+            if location_fields:
+                geometadata_section += "\n\n#### Location\n" + location_fields
+
+        attributes = profile.get("user_attributes", {}).get("attributes", [])
+        attributes_section = ""
+        if isinstance(attributes, list) and attributes:
+            attribute_lines = []
+            for attribute in attributes:
+                if not isinstance(attribute, dict):
+                    continue
+                fields = "; ".join(
+                    f"{str(name).replace('_', ' ').title()}: {value}"
+                    for name, value in attribute.items()
+                    if value
+                )
+                if fields:
+                    attribute_lines.append(f"- {fields}")
+            if attribute_lines:
+                attributes_section = "### User attributes\n" + "\n".join(attribute_lines)
+
+        template = (Path(__file__).parent / "templates" / "user_profile.md").read_text(
+            encoding=UTF8_ENCODING
+        )
+        return template.format(
+            profile_fields=profile_fields,
+            geometadata_section=geometadata_section,
+            attributes_section=attributes_section,
+        ).strip()
 

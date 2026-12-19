@@ -254,9 +254,9 @@ def test_main_reasoner_represents_agents_as_tool_shaped_capabilities(
     assert "delegate" in {tool.name for tool in tools}
 
 
-def test_top_level_reasoner_exposes_math_guidance_on_the_tool_only() -> None:
-    assert "math_calculate" in TOP_LEVEL_PROFILE.tool_names
-    assert "arithmetic and percentages" in TOP_LEVEL_PROFILE.tools_by_name["math_calculate"].description
+def test_top_level_reasoner_does_not_make_math_static() -> None:
+    assert "math_calculate" not in TOP_LEVEL_PROFILE.static_tools
+    assert "math_calculate" not in TOP_LEVEL_PROFILE.tool_names
     assert "math_calculate" not in TOP_LEVEL_PROFILE.planner_instruction
     assert "coding agent" not in TOP_LEVEL_PROFILE.planner_instruction
 

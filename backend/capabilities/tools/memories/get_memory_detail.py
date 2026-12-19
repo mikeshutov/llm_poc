@@ -54,11 +54,8 @@ class MemoryDetailEvidenceMetadata(BaseModel):
     TOOL_NAME_GET_MEMORY_DETAIL,
     args_schema=GetMemoryDetailArgs,
     description="""
-Retrieve the full detail for a previously found roundtrip memory using its exact UUID.
-Use only the roundtrip_id returned by memory_search evidence metadata. Do not pass a topic,
-title, conversation name, or natural-language query as roundtrip_id. Call memory_search first
-when you need to find the relevant memory. Use this tool when you need the exact prior exchange,
-including the original user prompt and generated response.
+Retrieve the full detail for a previously found roundtrip memory.
+Call memory_search first when you need to find the relevant memory.
 
 
 """,

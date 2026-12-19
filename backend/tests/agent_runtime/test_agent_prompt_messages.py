@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from conversation.models.context import ConversationContext
 from agent_runtime.models.agent_prompt import AgentPrompt, PromptSectionKeys
+from personalization.profile.models import GeoLocation, GeoMetadata, UserProfile
 
 
 def test_checkpoint_file_is_not_duplicated_in_system_context():
@@ -53,6 +54,31 @@ def test_agent_prompt_builds_native_chat_messages(conversation_message_factory) 
     assert messages[2].content == "What size do you need?"
     assert isinstance(messages[3], HumanMessage)
     assert messages[3].content == "Find suitable options."
+
+
+def test_agent_prompt_renders_context_as_markdown() -> None:
+    prompt = AgentPrompt(
+        instruction="Answer helpfully.",
+        user_profile=UserProfile(
+            display_name="Anonymous",
+            geometadata=GeoMetadata(
+                current_datetime="2026-12-19T12:10:51.273550-05:00",
+                current_weekday="Saturday",
+                timezone="America/Toronto",
+                location=GeoLocation(city="Toronto", region="Ontario", country="Canada"),
+            ),
+        ),
+    )
+    prompt.include_section(PromptSectionKeys.USER_PROFILE)
+
+    system_message = prompt.build_messages()[0]
+
+    assert "# CONTEXT" in system_message.content
+    assert "## User Profile" in system_message.content
+    assert "- Display Name: Anonymous" in system_message.content
+    assert "### Geometadata" in system_message.content
+    assert "- Current Weekday: Saturday" in system_message.content
+    assert '"user_profile"' not in system_message.content
 
 
 def test_agent_prompt_sends_tool_result_as_native_tool_messages(conversation_tool_exchange_factory) -> None:

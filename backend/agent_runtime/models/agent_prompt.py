@@ -290,7 +290,14 @@ class AgentPrompt:
             }
         })
         if context_sections:
-            system_parts.append("# CONTEXT\n" + self._serialize_json(context_sections))
+            if self.user_profile is not None and PromptSectionKeys.USER_PROFILE in self._enabled_sections:
+                profile_metadata = self._enabled_sections[PromptSectionKeys.USER_PROFILE]
+                system_parts.append(
+                    "# CONTEXT\n" + self.user_profile.to_prompt_markdown(
+                        include_management_fields=bool(profile_metadata.get("include_management_fields", False)),
+                        include_tone=bool(profile_metadata.get("include_tone", False)),
+                    )
+                )
 
         agent_state = raw_sections.get(PromptSectionKeys.AGENT_STATE)
         if isinstance(agent_state, str) and agent_state.strip():

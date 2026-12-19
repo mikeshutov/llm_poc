@@ -133,6 +133,13 @@ export function toAssistantMessage(
       title: source.title ?? source.source_id,
       url: source.url ?? undefined,
       excerpt: source.excerpt ?? undefined,
+      imageUrl:
+        typeof source.metadata?.image_url === "string"
+          ? source.metadata.image_url
+          : typeof source.metadata?.imageUrl === "string"
+            ? source.metadata.imageUrl
+            : undefined,
+      metadata: source.metadata ?? undefined,
     })),
   }
 }
@@ -208,6 +215,9 @@ function toSources(payload: Record<string, unknown>) {
         title: typeof data.title === "string" ? data.title : typeof item.summary === "string" ? item.summary : id,
         url,
         excerpt: typeof item.summary === "string" ? item.summary : undefined,
+        imageUrl: typeof data.image_url === "string" ? data.image_url : undefined,
+        metadata:
+          item.metadata && typeof item.metadata === "object" ? (item.metadata as Record<string, unknown>) : undefined,
       },
     ]
   })

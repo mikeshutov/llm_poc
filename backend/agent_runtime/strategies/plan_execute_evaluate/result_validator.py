@@ -3,9 +3,19 @@ from __future__ import annotations
 from common.logging import record_node_log
 from common.logging import LogEventType
 from agent_runtime.constants import NodeName
+from agent_runtime.models.agent_checkpoint import AgentToolResult
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.agent_state import AgentState
 from capabilities.registry.constants import TOOL_NAME_UPDATE_AGENT_STATE
+
+
+def _is_successful_agent_handoff(result) -> bool:
+    """Return whether a delegated agent completed its own execution successfully."""
+    if result.status != "completed" or not isinstance(result.result, dict):
+        return False
+    if not AgentToolResult.model_fields.keys() <= result.result.keys():
+        return False
+    return result.state is not None and result.state.status == "completed"
 
 
 def run_execution_result_validator(state: AgentState) -> AgentState:
@@ -35,7 +45,14 @@ def run_execution_result_validator(state: AgentState) -> AgentState:
             result.tool_name == TOOL_NAME_UPDATE_AGENT_STATE and result.status == "completed"
             for result in tool_results
         )
-        answer_status = AnswerStatus.PARTIAL_SUCCESS if has_evidence or checkpoint_saved else AnswerStatus.FAILED
+        successful_agent_handoff = any(_is_successful_agent_handoff(result) for result in tool_results)
+        answer_status = (
+            AnswerStatus.SUCCESS
+            if successful_agent_handoff
+            else AnswerStatus.PARTIAL_SUCCESS
+            if has_evidence or checkpoint_saved
+            else AnswerStatus.FAILED
+        )
         completed_count = sum(call_status == "completed" for call_status in statuses)
         if completed_count == len(statuses) and statuses:
             execution_status = ExecutionStatus.SUCCESS

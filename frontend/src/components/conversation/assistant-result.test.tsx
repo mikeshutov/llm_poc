@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { AssistantResult } from "./assistant-result"
 
 describe("AssistantResult", () => {
-  it("renders markdown and structured evidence cards", () => {
+  it("renders markdown without the temporary structured card grid", () => {
     render(
       <AssistantResult
         content="Fallback"
@@ -18,8 +18,8 @@ describe("AssistantResult", () => {
       />,
     )
     expect(screen.getByText("Answer")).toBeInTheDocument()
-    expect(screen.getByText("Reference")).toBeInTheDocument()
-    expect(screen.getByText("A useful source.")).toBeInTheDocument()
+    expect(screen.queryByText("Reference")).not.toBeInTheDocument()
+    expect(screen.queryByText("A useful source.")).not.toBeInTheDocument()
   })
 
   it("renders common markdown structures", () => {
