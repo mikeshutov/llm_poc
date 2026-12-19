@@ -93,6 +93,34 @@ def test_normalize_generated_file_links_removes_unverified_sandbox_urls() -> Non
     assert blocks[0].content == "[Download]"
 
 
+def test_normalize_generated_file_links_falls_back_to_artifact_search(monkeypatch) -> None:
+    class SearchResult:
+        evidence = [
+            type(
+                "Evidence",
+                (),
+                {
+                    "data": {
+                        "title": "report.html",
+                        "urls": [{"url": "/api/files/anonymous/report.html"}],
+                    }
+                },
+            )()
+        ]
+
+    monkeypatch.setattr(
+        "agents.main.request.file_search",
+        type("FileSearch", (), {"invoke": staticmethod(lambda _payload: SearchResult())})(),
+    )
+
+    blocks = _normalize_generated_file_links(
+        [SynthesisResultBlock(content="[Download](sandbox:/mnt/data/report.html)")],
+        [],
+    )
+
+    assert blocks[0].content == "[Download](/api/files/anonymous/report.html)"
+
+
 def test_main_reasoner_loops_until_final_structured_answer(
     plan_factory,
     plan_step_factory,

@@ -407,6 +407,7 @@ def file_search(
                     "line_count": file_metadata.get("line_count"),
                     "token_count": file_metadata.get("token_count"),
                     "headings": file_metadata.get("headings", []),
+                    "download_url": static_file_url(file.storage_path),
                 }
                 matches.append(match)
 
@@ -417,7 +418,10 @@ def file_search(
             source=TOOL_NAME_FILE_SEARCH,
             type="file",
             metadata=item,
-            data={"title": item["name"]},
+            data={
+                "title": item["name"],
+                "urls": [{"url": item["download_url"]}] if item.get("download_url") else [],
+            },
         )
         for item in matches
     ]
