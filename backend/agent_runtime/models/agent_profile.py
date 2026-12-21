@@ -78,7 +78,7 @@ class AgentProfile:
     tool_categories: dict[str, Any] = field(init=False, default_factory=dict)
     delegatable: bool = True
     can_delegate_agents: bool = True
-    max_delegation_depth: int = 2
+    max_delegation_depth: int = 3
     default_available_agent_names: set[str] = field(default_factory=set)
     max_turns: int = DEFAULT_MAX_TURNS
     can_run_concurrently: bool = True
