@@ -161,7 +161,7 @@ def run_request_orchestrator_for_query(
     ):
         AgentQuestionRepository().update_questions([
             AgentQuestionUpdate(
-                question_id=item.question_id,
+                question_id=item.id,
                 status=AgentQuestionStatus.PROCESSED,
             )
             for item in answered_questions
