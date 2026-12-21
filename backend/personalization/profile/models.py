@@ -172,6 +172,7 @@ class UserProfile(BaseModel):
             }
         )
 
+    # not ideal but something to get started.
     def to_prompt_markdown(
         self,
         *,
