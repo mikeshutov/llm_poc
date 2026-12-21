@@ -3,6 +3,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from conversation.models.roundtrips import ConversationRoundtripStatus
 
 
@@ -16,7 +17,11 @@ class Conversation(BaseModel):
     updated_at: datetime | None = None
     model_provider: str | None = None
     model: str | None = None
-    status: Literal["running", "waiting_for_input", "completed"] = "completed"
+    status: Literal[
+        AgentLifecycleStatus.RUNNING,
+        AgentLifecycleStatus.WAITING_FOR_INPUT,
+        AgentLifecycleStatus.COMPLETED,
+    ] = AgentLifecycleStatus.COMPLETED
 
 
 class ConversationCreate(BaseModel):
