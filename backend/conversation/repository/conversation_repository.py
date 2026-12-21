@@ -257,7 +257,7 @@ class ConversationRepository:
                        c.summary, c.summary_embedding,
                        COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
                        COALESCE(cmd.model, up.default_model, %s) AS model,
-                       COALESCE(latest_rt.status, 'completed') AS status
+                       COALESCE(latest_rt.status, %s) AS status
                 FROM conversation c
                 LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
                 LEFT JOIN user_profile up ON up.user_id = c.user_id
@@ -270,7 +270,12 @@ class ConversationRepository:
                 ) latest_rt ON TRUE
                 WHERE {where_clause}{order_clause}
                 """,
-                (DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, lookup_id),
+                (
+                    DEFAULT_MODEL_PROVIDER,
+                    DEFAULT_MODEL,
+                    ConversationRoundtripStatus.COMPLETED.value,
+                    lookup_id,
+                ),
             )
             row = cur.fetchone()
             return Conversation(**row) if row else None
@@ -348,7 +353,7 @@ class ConversationRepository:
                        c.summary, c.summary_embedding,
                        COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
                        COALESCE(cmd.model, up.default_model, %s) AS model,
-                       COALESCE(latest_rt.status, 'completed') AS status
+                       COALESCE(latest_rt.status, %s) AS status
                 FROM conversation c
                 LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
                 LEFT JOIN user_profile up ON up.user_id = c.user_id
@@ -364,7 +369,12 @@ class ConversationRepository:
                 ORDER BY c.updated_at DESC
                 LIMIT %s
                 """,
-                [DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, *params],
+                [
+                    DEFAULT_MODEL_PROVIDER,
+                    DEFAULT_MODEL,
+                    ConversationRoundtripStatus.COMPLETED.value,
+                    *params,
+                ],
             )
             rows = cur.fetchall()
             return [Conversation(**r) for r in rows]
