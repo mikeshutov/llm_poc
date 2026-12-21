@@ -80,7 +80,7 @@ class AgentToolResult(BaseModel):
     relevant_evidence: list[RelevantEvidence]
     scratchpad: str
     final_answer: str | None = None
-    artifacts: list["AgentArtifact"] = Field(default_factory=list)
+    artifacts: list[AgentArtifact] = Field(default_factory=list)
 
 
 class AgentArtifact(BaseModel):
