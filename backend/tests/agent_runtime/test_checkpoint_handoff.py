@@ -15,7 +15,7 @@ def test_handoff_tracks_file_ids_and_child_ids_without_copying_sources(checkpoin
         add_checkpoint.invoke({"relevant_evidence": selected_evidence("source-1", "source-2")})
         add_checkpoint.invoke({"relevant_evidence": selected_evidence("source-1")})
     state.direct_tool_results = [ToolResult(tool_name="delegate", result=AgentToolResult(
-        checkpoints="", relevant_evidence=selected_evidence("child-source", "source-1", "discarded-child-source"),
+        checkpoints="", relevant_evidence=selected_evidence("child-source", "source-1", "discarded-child-source"), scratchpad="",
     ).model_dump())]
     with bind_agent_context(state):
         add_checkpoint.invoke({"relevant_evidence": selected_evidence("child-source")})
@@ -28,9 +28,9 @@ def test_handoff_tracks_file_ids_and_child_ids_without_copying_sources(checkpoin
 
 
 def test_agent_tool_result_has_only_checkpoint_handoff_fields():
-    result = AgentToolResult(checkpoints="", relevant_evidence=selected_evidence())
+    result = AgentToolResult(checkpoints="", relevant_evidence=selected_evidence(), scratchpad="")
     assert result.model_dump() == {
-        "checkpoints": "", "relevant_evidence": selected_evidence(), "artifact_paths": [],
+        "checkpoints": "", "relevant_evidence": selected_evidence(), "scratchpad": "", "final_answer": None, "artifacts": [],
     }
 
 

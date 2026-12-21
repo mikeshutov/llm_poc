@@ -130,5 +130,5 @@ def test_research_can_write_validate_and_handoff_a_distilled_brief(
     assert state.checkpoints.task_completed
     handoff = _agent_completion_result(agent_name="research", state=state)
     assert handoff.result["relevant_evidence"] == selected_evidence(selected_id)
-    assert handoff.result["artifact_paths"] == [(runtime_workspace / "managed" / "research-brief.md").as_posix()]
+    assert [artifact["name"] for artifact in handoff.result["artifacts"]] == ["research-brief.md"]
     assert handoff.evidence[0].data["title"] == "research-brief.md"

@@ -28,7 +28,7 @@ def test_delegated_outcomes_follow_final_status_for_every_strategy(
 
     assert result.state.status == outcome
     assert result.state.missing_inputs == ([] if outcome == ToolOutcomeStatus.COMPLETED else ["Missing source"])
-    assert set(result.result) == {"checkpoints", "relevant_evidence", "artifact_paths"}
+    assert set(result.result) == {"checkpoints", "relevant_evidence", "scratchpad", "final_answer", "artifacts"}
 
 
 def test_delegated_outcome_preserves_failure_reason(agent_state_factory):
