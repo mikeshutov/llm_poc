@@ -59,28 +59,28 @@ def _normalize_generated_file_links(
 
     fallback_url = next(iter(file_urls.values())) if len(file_urls) == 1 else ""
 
-    def search_artifact_url(filename: str) -> str:
-        """Search for an artifact by filename."""
-        try:
-            result = file_search.invoke({
-                "regex": rf"^{re.escape(filename)}$",
-                "scope": "artifact",
-                "search_file_contents": False,
-            })
-        except Exception:
-            return ""
-        for evidence in getattr(result, "evidence", []):
-            if _file_name_key(str(evidence.data.get("title", ""))) != _file_name_key(filename):
-                continue
-            for entry in evidence.data.get("urls", []):
-                url = entry.get("url", "") if isinstance(entry, dict) else ""
-                if isinstance(url, str) and url.strip():
-                    return url.strip()
-        return ""
-
     def replace_link(match: re.Match[str]) -> str:
         filename = PurePosixPath(unquote(match.group("path"))).name
-        canonical_url = file_urls.get(_file_name_key(filename), fallback_url) or search_artifact_url(filename)
+        canonical_url = file_urls.get(_file_name_key(filename), fallback_url)
+        if not canonical_url:
+            try:
+                result = file_search.invoke({
+                    "regex": rf"^{re.escape(filename)}$",
+                    "scope": "artifact",
+                    "search_file_contents": False,
+                })
+            except Exception:
+                result = None
+            for evidence in getattr(result, "evidence", []):
+                if _file_name_key(str(evidence.data.get("title", ""))) != _file_name_key(filename):
+                    continue
+                for entry in evidence.data.get("urls", []):
+                    url = entry.get("url", "") if isinstance(entry, dict) else ""
+                    if isinstance(url, str) and url.strip():
+                        canonical_url = url.strip()
+                        break
+                if canonical_url:
+                    break
         # Never expose model- or sandbox-generated filesystem links. A
         # downloadable link is valid only when it came from file evidence.
         return f"]({canonical_url})" if canonical_url else "]"
