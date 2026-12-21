@@ -51,6 +51,17 @@ def test_resolution_only_changes_evidence_fields_and_handoff_notes():
         resolve_evidence_refs({"evidence_ids": ["ev_999"]}, {"ev_1": canonical_id})
 
 
+def test_resolution_converts_state_update_retained_evidence_ids():
+    canonical_id = str(uuid4())
+
+    resolved = resolve_evidence_refs(
+        {"retain_evidence_ids": ["ev_1"]},
+        {"ev_1": canonical_id},
+    )
+
+    assert resolved == {"retain_evidence_ids": [canonical_id]}
+
+
 def test_persisted_tool_inputs_and_checkpoint_outputs_use_canonical_ids(
     checkpoint_state_factory, recording_tool_repository, plan_factory, plan_step_factory, evidence_factory,
 ):

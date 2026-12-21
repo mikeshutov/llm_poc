@@ -6,6 +6,7 @@ import {
   APP_DIALOG,
   DEFAULT_CONVERSATION_TITLE,
   FEEDBACK_VALUE,
+  TERMINAL_TURN_STATUSES,
   TURN_STATUS,
   QUESTION_STATUS,
   type FeedbackValue,
@@ -212,7 +213,16 @@ export function useAppState() {
         queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
       },
     })
-    if (!streamedTurn) throw new Error("The turn event stream ended before a terminal result was received")
+    if (!streamedTurn) {
+      const persistedTurn = await turnApi.get(turnId)
+      if (
+        persistedTurn.status === TURN_STATUS.WAITING_FOR_INPUT ||
+        TERMINAL_TURN_STATUSES.includes(persistedTurn.status as (typeof TERMINAL_TURN_STATUSES)[number])
+      ) {
+        return persistedTurn
+      }
+      throw new Error("The turn event stream ended before a terminal result was received")
+    }
     if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
       return queryClient.fetchQuery({
         queryKey: appQueryKeys.turn(turnId),

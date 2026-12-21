@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 
 from llm.conversation_model_config import EVALUATOR_STAGE, PLANNER_STAGE
 from capabilities.registry.tools import TOOL_CATEGORIES
-from agent_runtime.planning.prompts.planner_rules import DEFAULT_PLANNER_PROMPT_INSTRUCTION
 
 class AgentName(StrEnum):
     REQUEST_ORCHESTRATOR = "request_orchestrator"
@@ -84,7 +83,7 @@ class AgentProfile:
     max_turns: int = DEFAULT_MAX_TURNS
     can_run_concurrently: bool = True
     include_user_profile: bool = False
-    base_instruction: str = DEFAULT_PLANNER_PROMPT_INSTRUCTION
+    base_instruction: str = ""
     planner_instruction: str = ""
     state_instructions: dict[PromptState | str, str] = field(default_factory=dict)
     synthesis_instruction: str = DEFAULT_SYNTHESIS_INSTRUCTION

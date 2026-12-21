@@ -42,7 +42,7 @@ def _tool_result(result: list[AssetChunkResult]) -> ToolResult:
     TOOL_NAME_SEARCH_ASSET_DETAILS,
     args_schema=SearchAssetDetailsArgs,
     description="""
-Search within one known uploaded file for content relevant to a query. Returns the most relevant chunks in document order.
+Search within one known uploaded file for content relevant to a query.
 Use asset_search first when the relevant asset_id is not known.
 
 

@@ -16,7 +16,6 @@ from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisResultBlock
 from agent_runtime.context import bind_agent_context
 from agents.main.agent import MainReasonerStrategy
-from capabilities.tools.math import calculate
 from capabilities.discovery.discover_capabilities_tool import (
     CAPABILITY_DISCOVERY_TOOL,
 )
@@ -80,12 +79,10 @@ TOP_LEVEL_PROFILE = AgentProfile(
     excluded_categories={TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING},
     static_tools=[
         CAPABILITY_DISCOVERY_TOOL,
-        calculate,
         ASK_QUESTIONS_TOOL,
     ],
     include_user_profile=True,
     default_available_agent_names={AgentName.DELEGATE},
-    planner_instruction="Use the available tools to complete the user's request.",
 )
 TOP_LEVEL_STRATEGY = MainReasonerStrategy()
 

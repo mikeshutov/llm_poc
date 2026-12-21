@@ -50,7 +50,8 @@ def test_main_prompt_includes_configured_profile_instruction(
 
     prompt, _ = build_reasoner_prompt(state)
 
-    assert prompt.instruction.startswith("You are a planning agent.\n\n" + instruction + "\n\n")
+    assert not prompt.instruction.startswith("You are a planning agent.")
+    assert prompt.instruction.startswith(instruction + "\n\n")
     assert prompt.build_messages()[0].content.count(instruction) == 1
     assert "You are the main request reasoner." in prompt.instruction
     assert "return the final answer as Markdown" in prompt.instruction

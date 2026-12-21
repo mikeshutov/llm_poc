@@ -107,7 +107,7 @@ def test_main_final_checkpoint_routes_only_to_response_generation(
 
 @pytest.mark.parametrize("status", ["SATISFIED", "PARTIAL_BUT_SUFFICIENT"])
 @pytest.mark.parametrize("exhausted", [False, True])
-def test_evidence_sufficiency_does_not_bypass_completion_checkpoint(checkpoint_state_factory, status, exhausted):
+def test_evidence_sufficiency_routes_to_synthesis_without_checkpoint(checkpoint_state_factory, status, exhausted):
     state = checkpoint_state_factory()
     if exhausted:
         state.node_states.planner.plan_count = state.max_turns
@@ -115,8 +115,8 @@ def test_evidence_sufficiency_does_not_bypass_completion_checkpoint(checkpoint_s
     _apply_evaluation(state, EvaluationResult(status=status, relevant_evidence=[]), [])
 
     assert not state.can_complete
-    assert state.result.answer_status == (AnswerStatus.FAILED if exhausted else AnswerStatus.PENDING)
-    assert evaluator_router(state) == (NodeName.SYNTHESIZE.value if exhausted else NodeName.PLANNER.value)
+    assert state.result.answer_status == (AnswerStatus.FAILED if exhausted else AnswerStatus.SUCCESS)
+    assert evaluator_router(state) == NodeName.SYNTHESIZE.value
 
 
 def test_nonfinal_checkpoint_is_progress_not_empty_execution(

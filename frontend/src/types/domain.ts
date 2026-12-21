@@ -26,6 +26,7 @@ export type Source = {
   title: string
   url?: string
   excerpt?: string
+  imageUrl?: string
   metadata?: Record<string, unknown>
 }
 

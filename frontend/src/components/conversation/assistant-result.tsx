@@ -1,9 +1,8 @@
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { resolveApiResourceUrl } from "../../api"
-import { EVIDENCE_SOURCES, EVIDENCE_TYPES, RESULT_BLOCK_KIND } from "../../constants/domain-values"
+import { EVIDENCE_TYPES, RESULT_BLOCK_KIND } from "../../constants/domain-values"
 import type { Evidence, EvidenceCard, ResultBlock } from "../../types/domain"
-import { EvidenceCardGrid } from "./evidence-card"
 
 export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; content: string }) {
   const renderedBlocks = blocks?.length ? blocks : [{ id: "fallback", kind: RESULT_BLOCK_KIND.MARKDOWN, content }]
@@ -19,12 +18,8 @@ export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; c
 function ResultBlockView({ block }: { block: ResultBlock }) {
   const evidence = block.evidence ?? []
   const special = evidence.filter((item) => isMagicCard(item) || isMeal(item) || isRuling(item))
-  const cards = evidence
-    .filter((item) => !isInlineEvidence(item) && !isMagicCard(item) && !isMeal(item) && !isRuling(item))
-    .map(toEvidenceCard)
-    .filter((item): item is EvidenceCard => item !== null)
 
-  if (block.kind === RESULT_BLOCK_KIND.CARDS) return <EvidenceCardGrid cards={block.cards ?? cards} />
+  if (block.kind === RESULT_BLOCK_KIND.CARDS) return null
   if (block.kind === RESULT_BLOCK_KIND.TABLE) return <RulingsTable rows={block.rows ?? []} />
   if (block.kind === RESULT_BLOCK_KIND.STRUCTURED)
     return (
@@ -54,20 +49,10 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
           {block.content ?? ""}
         </ReactMarkdown>
       </div>
-      {cards.length > 0 && (
-        <div className="mt-4">
-          <EvidenceCardGrid cards={cards} />
-        </div>
-      )}
-      {special.some(isMeal) && <EvidenceCardGrid cards={special.filter(isMeal).map(toMealCard).filter(isCard)} />}
       {special.some(isMagicCard) && <MagicCardGrid cards={special.filter(isMagicCard)} />}
       {special.some(isRuling) && <RulingsTable rows={special.filter(isRuling).map(toRulingRow)} />}
     </>
   )
-}
-
-function isCard(value: EvidenceCard | null): value is EvidenceCard {
-  return value !== null
 }
 
 function evidenceTitle(item: Evidence) {
@@ -84,13 +69,6 @@ function evidenceUrl(item: Evidence) {
 
 function stringValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : ""
-}
-
-function isInlineEvidence(item: Evidence) {
-  return (
-    (EVIDENCE_TYPES.INLINE as readonly string[]).includes(item.type) ||
-    (EVIDENCE_SOURCES.INLINE as readonly string[]).includes(item.source)
-  )
 }
 
 function isMagicCard(item: Evidence) {
@@ -111,14 +89,6 @@ function toEvidenceCard(item: Evidence): EvidenceCard | null {
   const imageUrl = stringValue(item.data.image_url)
   if (!url && !imageUrl) return null
   return { id: item.id, title, description: item.summary, source: item.source, url, imageUrl, kind: "generic" }
-}
-
-function toMealCard(item: Evidence): EvidenceCard | null {
-  const card = toEvidenceCard(item)
-  if (!card) return null
-  const category = stringValue(item.metadata.category)
-  const area = stringValue(item.metadata.area)
-  return { ...card, description: [category, area].filter(Boolean).join(" | ") || card.description, kind: "meal" }
 }
 
 function toRulingRow(item: Evidence): Record<string, string> {

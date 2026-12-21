@@ -45,11 +45,7 @@ class Tool:
 
     @property
     def description(self) -> str:
-        description = getattr(self.fn, "description", "")
-        fields = self.available_result_fields
-        if not fields:
-            return description
-        return f"{description}\nReturns entities with fields: {', '.join(fields)}".strip()
+        return getattr(self.fn, "description", "")
 
     @property
     def discovery_metadata(self):

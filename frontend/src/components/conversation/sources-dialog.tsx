@@ -10,6 +10,13 @@ export function SourcesDialog({ sources, onClose }: { sources: Source[] | null; 
       <div className="space-y-3">
         {sources?.map((source) => (
           <details className={classNames(cardClassName, "p-3")} key={source.sourceId}>
+            {source.imageUrl && (
+              <img
+                src={resolveApiResourceUrl(source.imageUrl)}
+                alt=""
+                className="mb-3 h-32 w-full rounded-md object-cover"
+              />
+            )}
             <summary className="cursor-pointer text-sm font-semibold text-marble">{source.title}</summary>
             <p className="mt-2 text-sm leading-6 text-marble-dim">{source.excerpt ?? "No excerpt available."}</p>
             {source.url && (

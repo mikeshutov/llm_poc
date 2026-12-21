@@ -210,11 +210,6 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     TOOL_CATEGORY_WEATHER: ToolCategory(
         tools=WEATHER_TOOLS,
         description="Retrieve current, forecast, or historical monthly weather conditions for a specified location.",
-        rules=[
-            "Use weather_lookup without dates for current conditions.",
-            "Use weather_lookup with today or future dates for forecasts, including weekends.",
-            "Use weather_lookup with dates in one past calendar month for historical conditions.",
-        ],
     ),
     TOOL_CATEGORY_FINANCE: ToolCategory(
         tools=FINANCE_TOOLS,
@@ -235,9 +230,6 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     TOOL_CATEGORY_CALENDAR: ToolCategory(
         tools=CALENDAR_TOOLS,
         description="Look up public holidays for a country and year, optionally filtered to a province or state, or get the current time for a timezone.",
-        rules=[
-            "For a province or state request, pass the ISO 3166-2 subdivision code when known (for example, CA-ON for Ontario).",
-        ],
     ),
     TOOL_CATEGORY_LOCATION: ToolCategory(
         tools=LOCATION_TOOLS,
@@ -270,49 +262,22 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     TOOL_CATEGORY_MEMORIES: ToolCategory(
         tools=MEMORY_TOOLS,
         description="Search prior conversation summaries for relevant past requests and discussions as memories.",
-        rules=[
-            "Use memory_search without conversation_ids to discover relevant conversations, then use it again with returned conversation_ids to find specific historical mentions or exchanges.",
-            "Use memory_detail only after memory_search has returned an exact roundtrip UUID in evidence metadata; never pass a topic, title, conversation name, or search query as roundtrip_id.",
-            "Use memory_lookup_evidence with an array of evidence IDs from prior conversation messages when you need the full records behind prior cited evidence.",
-            "When the user asks what was previously said, decided, suggested, or discussed about a topic, prefer the two-step memories flow over guessing from current context.",
-        ],
     ),
     TOOL_CATEGORY_FILES: ToolCategory(
         tools=ASSET_TOOLS,
         description="Retrieve content from uploaded files when a known asset ID is available. Use file_search for file-name or file-content searches.",
-        result_rules=[
-            "If a file_id is already known in the evidence or context, treat it as the authoritative file reference rather than implying a new file discovery step.",
-            "When an asset_id is known, prefer conclusions grounded in file_get or asset_search_details results over vague name inference.",
-            "Summarize or extract relevant pieces unless a quote is more appropriate.",
-            "When referencing file content, cite the file name.",
-            "Cite the relevant file evidence IDs. The renderer displays cited file names inline; do not invent URLs, Markdown links, or file paths.",
-            "When comparing an image from a file, load its description first and use the description rather than the file name.",
-        ],
     ),
     TOOL_CATEGORY_FILE_MANAGEMENT: ToolCategory(
         tools=FILE_TOOLS,
         description="Search, read, write, edit, delete, and promote files using the conversation workspace and managed artifacts.",
-        rules=[
-            "Use only for explicit file-management requests; do not use to answer ordinary file-search questions.",
-            "Never invent a file_id. Use file_search or existing context first when the target is ambiguous.",
-            "Use file_search to resolve a file before operating on it; file_write and file_edit operate in the conversation workspace, and file_promote publishes completed workspace files as artifacts.",
-        ],
     ),
     TOOL_CATEGORY_WRITING: ToolCategory(
         tools=WRITING_TOOLS,
         description="Use preloaded writing template metadata when creating documents.",
-        rules=[
-            "Use supplied or preloaded template metadata to select a suitable structure before creating a document.",
-            "Use the selected template's required_fields to structure the document when available.",
-        ],
     ),
     TOOL_CATEGORY_WORKSPACE: ToolCategory(
         tools=FILE_READ_TOOLS,
         description="Read and search files in the current conversation workspace without modifying them.",
-        rules=[
-            "Use file_search with scope=workspace to find conversation workspace files, scope=artifact to find managed artifacts, or omit scope to search both.",
-            "Use file_read to inspect a workspace file; do not modify workspace files through this category.",
-        ],
     ),
     TOOL_CATEGORY_USER_PROFILE: ToolCategory(
         tools=USER_MANAGEMENT_TOOLS,

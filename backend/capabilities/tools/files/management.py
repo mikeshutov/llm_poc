@@ -153,7 +153,7 @@ def _read_document(path: Path) -> str:
     return path.read_text(encoding=UTF8_ENCODING)
 
 
-@tool(TOOL_NAME_FILE_CREATE, args_schema=FileCreateArgs, description=f"Create a new managed document. Supported formats: {DOCUMENT_FILE_TYPES_DESCRIPTION}.")
+@tool(TOOL_NAME_FILE_CREATE, args_schema=FileCreateArgs, description="Create a new managed document.")
 def file_create(
     file_name: str,
     content: str = "",
@@ -194,7 +194,11 @@ def file_read(file_id: str, max_chars: int = _MAX_READ_CHARS) -> ToolResult:
     active_user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
     row = AssetRepository().get_file(_parse_id(file_id), user_id=active_user_id, origin=AssetOrigin.GENERATED)
     if not row:
-        raise ValueError(f"No file found with id '{file_id}'.")
+        return ToolResult(result={
+            "operation": "not_found",
+            "file_id": file_id,
+            "message": f"No file found with id '{file_id}'; file was unchanged.",
+        })
     file = row
     try:
         content = _read_document(_safe_path(file.storage_path))
@@ -221,9 +225,11 @@ def file_edit(file_id: str, find: str, replace: str = "", replace_all: bool = Fa
         raise ValueError(f"Unable to edit file '{file.name}'.") from exc
     occurrences = original.count(find)
     if occurrences == 0:
-        raise ValueError("The requested text was not found in the file.")
-    if occurrences > 1 and not replace_all:
-        raise ValueError("The requested text occurs multiple times; set replace_all=true to edit all matches.")
+        return _file_result(
+            file,
+            "Text not found; file was unchanged.",
+            tool_name=TOOL_NAME_FILE_EDIT,
+        )
     updated = original.replace(find, replace, -1 if replace_all else 1)
     _, file_format = normalize_file_format(path.name, path.suffix)
     write_file(path, updated, file_format)

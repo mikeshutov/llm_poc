@@ -49,7 +49,7 @@ class RoundtripMemoryMetadata(BaseModel):
     TOOL_NAME_SEARCH_MEMORIES,
     args_schema=SearchMemoriesArgs,
     description=f"""
-Search prior conversation memories by semantic similarity. Omit conversation_ids to discover relevant conversations; provide conversation IDs from that result to search detailed roundtrip messages. Returns up to the requested limit of conversation or roundtrip memories.
+Search prior conversation memories by semantic similarity.
 """,
 )
 def search_memories(

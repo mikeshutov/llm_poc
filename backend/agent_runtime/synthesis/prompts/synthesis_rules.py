@@ -1,5 +1,4 @@
 from common.data import format_prompt_bullet_list
-from capabilities.registry.tools import TOOL_CATEGORIES
 
 BASE_RULES = [
     "Do not include raw UUIDs or internal identifiers in your response.",
@@ -20,13 +19,7 @@ def build_synthesis_rules(
     apply_tone_preferences: bool = False,
     apply_profile_personalization: bool = False,
 ) -> str:
-    result_rules = [
-        rule
-        for cat in (tool_categories or [])
-        if cat in TOOL_CATEGORIES
-        for rule in TOOL_CATEGORIES[cat].result_rules
-    ]
-    rules = BASE_RULES + result_rules
+    rules = list(BASE_RULES)
     if apply_tone_preferences:
         rules.append(TONE_ADAPTATION_RULE)
     if apply_profile_personalization:

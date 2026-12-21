@@ -43,9 +43,16 @@ class AvailableTool(BaseModel):
         )
 
 
+class AvailableSkill(BaseModel):
+    name: str
+    description: str = ""
+    instructions: str = ""
+
+
 class CapabilityDiscoveryResult(BaseModel):
     agents: list[AvailableAgent] = Field(default_factory=list)
     tools: list[AvailableTool] = Field(default_factory=list)
+    skills: list[AvailableSkill] = Field(default_factory=list)
 
     def as_available_tools(self, *, include_agents: bool = True) -> list[AvailableTool]:
         """Return all discovered capabilities in the prompt-facing shape."""

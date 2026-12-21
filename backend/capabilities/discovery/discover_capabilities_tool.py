@@ -51,8 +51,7 @@ CAPABILITY_DISCOVERY_TOOL = StructuredTool.from_function(
     func=_discover,
     name="discover_capabilities",
     description=(
-        "Find tools or agents for a capability that is not currently available. "
-        "Describe the needed capability in the prompt argument."
+        "Find tools or agents for a capability that is not currently available."
     ),
     args_schema=CapabilityDiscoveryArgs,
 )

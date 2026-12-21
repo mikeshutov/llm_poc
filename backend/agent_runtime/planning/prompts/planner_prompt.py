@@ -9,7 +9,11 @@ from retrieval.evidence_store import (
     build_evidence_steps_from_tool_results,
 )
 from agent_runtime.planning.models.compiled_planner_context import CompiledPlannerContext
-from agent_runtime.planning.prompts.planner_rules import build_planner_rules, maybe_delegation_tool_rule
+from agent_runtime.planning.prompts.planner_rules import (
+    DEFAULT_PLANNER_PROMPT_INSTRUCTION,
+    build_planner_rules,
+    maybe_delegation_tool_rule,
+)
 from capabilities.discovery.models import AvailableTool
 from agent_runtime.tool_manager import ToolManager
 
@@ -122,7 +126,14 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         if part
     )
     prompt = AgentPrompt(
-        instruction=state.agent_profile.planner_instruction_for(state.prompt_state),
+        instruction="\n\n".join(
+            part
+            for part in (
+                DEFAULT_PLANNER_PROMPT_INSTRUCTION,
+                state.agent_profile.planner_instruction_for(state.prompt_state),
+            )
+            if part
+        ),
         user_profile=state.execution_context.user_profile if state.agent_profile.include_user_profile else None,
         conversation_context=state.execution_context.conversation_context,
         task=state.inputs.task,

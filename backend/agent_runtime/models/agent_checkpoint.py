@@ -74,6 +74,22 @@ class CheckpointState(BaseModel):
 
 
 class AgentToolResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     checkpoints: str
     relevant_evidence: list[RelevantEvidence]
-    artifact_paths: list[str] = Field(default_factory=list)
+    scratchpad: str
+    final_answer: str | None = None
+    artifacts: list[AgentArtifact] = Field(default_factory=list)
+
+
+class AgentArtifact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    artifact_id: str
+    name: str
+    mime_type: str | None = None
+    url: str | None = None
+
+
+AgentToolResult.model_rebuild()

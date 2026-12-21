@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import mimetypes
 import os
+import logging
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 from html import escape
 from pathlib import Path
@@ -14,15 +16,32 @@ from dotenv import load_dotenv
 from markdown_it import MarkdownIt
 
 from common.config import FILES_DIR
+from capabilities.registry.seeder import seed_tools
+from capabilities.skills import seed_skills
 
 load_dotenv()
 
 
 FILES_ROOT = Path(FILES_DIR).resolve()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    seeded_tools = seed_tools()
+    seeded_skills = seed_skills()
+    logging.getLogger(__name__).info(
+        "Seeded %d tools and %d system skills",
+        len(seeded_tools),
+        len(seeded_skills),
+    )
+    yield
+
+
 app = FastAPI(
     title="Application API",
     version="1.0.0",
     description="Versioned REST contract for the React client. Endpoint ownership and authentication are documented per operation.",
+    lifespan=lifespan,
 )
 
 cors_origins = [

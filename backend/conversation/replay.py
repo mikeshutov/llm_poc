@@ -8,6 +8,7 @@ from conversation.models.messages import ConversationMessageKind
 from conversation.models.roundtrips import ConversationRoundtripStatus
 from conversation.models.replay import PopulatedReplayConversation, PreparedReplayConversation
 from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
+from llm.repository.repo_factory import get_conversation_model_config_repo
 
 
 def _resolve_replay_source(
@@ -16,7 +17,6 @@ def _resolve_replay_source(
     user_id: str | None = None,
 ):
     repo = get_conversation_repo()
-    message_repo = get_message_repo()
     parsed_roundtrip_id = UUID(str(roundtrip_id))
     source_roundtrip = repo.get_roundtrip(parsed_roundtrip_id)
     if source_roundtrip is None:
@@ -44,6 +44,14 @@ def prepare_replay(roundtrip_id: str | UUID, user_id: str) -> PreparedReplayConv
             source_roundtrip_id=source_roundtrip.id,
             source_message_index=source_roundtrip.message_index,
         ),
+    )
+
+    model_config_repo = get_conversation_model_config_repo()
+    source_model_config = model_config_repo.resolve(source_conversation.id)
+    model_config_repo.set_override(
+        new_conversation.id,
+        provider=source_model_config.provider,
+        model=source_model_config.model,
     )
 
     source_title = (source_conversation.title or "").strip()
@@ -74,7 +82,6 @@ def execute_replay(
     prepared_replay: PreparedReplayConversation,
 ) -> PopulatedReplayConversation:
     repo = get_conversation_repo()
-    message_repo = get_message_repo()
     parsed_conversation_id = UUID(prepared_replay.conversation_id)
     source_conversation_id = UUID(prepared_replay.source_conversation_id)
 

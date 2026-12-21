@@ -75,10 +75,6 @@ def _tool_result(result: BookSearchResult) -> ToolResult:
     args_schema=SearchBooksArgs,
     description="""
 Search the Open Library catalog for books by a title, author, subject, or keyword.
-
-
-Returns a list of books with title, authors, first publish year, edition count, and subjects.
-
 """,
 )
 def search_books(query: str) -> ToolResult:

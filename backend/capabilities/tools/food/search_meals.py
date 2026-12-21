@@ -95,10 +95,6 @@ def _tool_result(result: MealSearchResult) -> ToolResult:
     args_schema=SearchMealsArgs,
     description="""
 Search for meal recipes by name or keyword using TheMealDB.
-
-
-Returns meal name, category, cuisine area, ingredients with measures, and cooking instructions.
-
 """,
 )
 def search_meals(query: str) -> ToolResult:

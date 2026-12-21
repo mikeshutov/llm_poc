@@ -273,14 +273,19 @@ class AgentState:
         return self.tool_state.filter_released(gathered)
 
     def model_snapshot(self) -> dict[str, Any]:
+        snapshot_fields = (
+            "memory",
+            "tool_state",
+            "reasoner_message_history",
+        )
         return {
-            name: (value if name == "llm" else deepcopy(value))
-            for name, value in self.__dict__.items()
+            name: deepcopy(getattr(self, name))
+            for name in snapshot_fields
         }
 
     def restore_model_snapshot(self, snapshot: dict[str, Any]) -> None:
-        self.__dict__.clear()
-        self.__dict__.update(snapshot)
+        for name, value in snapshot.items():
+            setattr(self, name, value)
 
     def apply_state_update(self, update) -> list[str]:
         errors = self.memory.apply_scratchpad_update(

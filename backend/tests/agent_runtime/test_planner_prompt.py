@@ -98,12 +98,12 @@ def test_planner_prompt_explains_an_empty_execution_retry(agent_state_factory) -
     assert "The previous plan execution produced no results." in prompt.build()
 
 
-def test_top_level_planner_prompt_includes_shared_rules(agent_state_factory) -> None:
+def test_top_level_planner_prompt_does_not_repeat_tool_hypothesis_schema_guidance(agent_state_factory) -> None:
     state = agent_state_factory(task="Find a good answer", llm=object(), profile=TOP_LEVEL_PROFILE)
 
     prompt, _ = build_planner_prompt(state)
 
-    assert "Each tool call must include an affirmative, factual, testable hypothesis" in prompt.build()
+    assert "Each tool call must include an affirmative, factual, testable hypothesis" not in prompt.build()
 
 
 def test_planner_prompt_includes_typed_question_answers(agent_state_factory) -> None:
