@@ -89,7 +89,7 @@ def _run_reasoner(state: AgentState) -> AgentState:
     return state
 
 
-@persisted_operation(NodeName.REASONER, message="Reviewing your request")
+@persisted_operation(NodeName.REASONER, message="Reasoning about your request")
 def run_reasoner(state: AgentState) -> AgentState:
     sync_new_messages(state)
     return _run_reasoner(state)
