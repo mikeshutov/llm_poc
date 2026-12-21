@@ -20,7 +20,7 @@ from capabilities.discovery.discover_capabilities_tool import (
     CAPABILITY_DISCOVERY_TOOL,
 )
 from capabilities.tools.questions import ASK_QUESTIONS_TOOL
-from capabilities.tools.workspace.files import file_search
+from capabilities.tools.workspace.files import FileScope, FileSearchArgs, file_search
 from capabilities.registry.constants import TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from retrieval.evidence_store import (
@@ -64,11 +64,13 @@ def _normalize_generated_file_links(
         canonical_url = file_urls.get(_file_name_key(filename), fallback_url)
         if not canonical_url:
             try:
-                result = file_search.invoke({
-                    "regex": rf"^{re.escape(filename)}$",
-                    "scope": "artifact",
-                    "search_file_contents": False,
-                })
+                result = file_search.invoke(
+                    FileSearchArgs(
+                        regex=rf"^{re.escape(filename)}$",
+                        scope=FileScope.ARTIFACT,
+                        search_file_contents=False,
+                    ).model_dump()
+                )
             except Exception:
                 result = None
             for evidence in getattr(result, "evidence", []):
