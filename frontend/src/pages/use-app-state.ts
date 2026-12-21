@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
 import {
@@ -71,7 +71,7 @@ export function useAppState() {
   const [users, setUsers] = useState<UserProfile[]>([])
   const [activeId, setActiveId] = useState("")
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [processingConversationIds, setProcessingConversationIds] = useState<Set<string>>(() => new Set())
   const [dialog, setDialog] = useState<AppDialog>(null)
   const [modelConversationId, setModelConversationId] = useState<string | null>(null)
   const [optimisticMessages, setOptimisticMessages] = useState<Record<string, Message[]>>({})
@@ -79,6 +79,16 @@ export function useAppState() {
   const [progressStatus, setProgressStatus] = useState<string | undefined>()
   const [pendingQuestions, setPendingQuestions] = useState<Question[]>([])
   const [allowQuestions, setAllowQuestions] = useState(true)
+  const processingConversationIdsRef = useRef<Set<string>>(new Set())
+  const selectedStreamRef = useRef<{ conversationId: string; turnId: string; controller: AbortController } | null>(null)
+
+  const setConversationProcessing = useCallback((conversationId: string, processing: boolean) => {
+    const next = new Set(processingConversationIdsRef.current)
+    if (processing) next.add(conversationId)
+    else next.delete(conversationId)
+    processingConversationIdsRef.current = next
+    setProcessingConversationIds(next)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -113,6 +123,7 @@ export function useAppState() {
   const conversationsQuery = useConversationsQuery(sessionUserId)
   const conversations = useMemo(() => flattenConversations(conversationsQuery.data), [conversationsQuery.data])
   const resolvedActiveId = activeId || conversations[0]?.id || ""
+  const busy = processingConversationIds.has(resolvedActiveId)
   const messageQuery = useConversationMessagesQuery(sessionUserId, resolvedActiveId)
   const latestRoundtrip = messageQuery.data?.pages[0]?.items.at(-1)
   const waitingTurnId = latestRoundtrip?.status === TURN_STATUS.WAITING_FOR_INPUT ? latestRoundtrip.roundtrip_id : null
@@ -170,7 +181,29 @@ export function useAppState() {
         modelProvider: modelQuery.data?.provider ?? undefined,
         model: modelQuery.data?.model ?? undefined,
         modelInherited: modelQuery.data?.inherited,
+        status: "completed",
       }
+
+  const updateConversationStatus = useCallback(
+    (conversationId: string, status: Conversation["status"]) => {
+      queryClient.setQueryData<InfiniteData<ConversationPage, unknown>>(
+        appQueryKeys.conversations(sessionUserId ?? ""),
+        (old) => {
+          if (!old) return old
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              items: page.items.map((conversation) =>
+                conversation.conversation_id === conversationId ? { ...conversation, status } : conversation,
+              ),
+            })),
+          }
+        },
+      )
+    },
+    [queryClient, sessionUserId],
+  )
 
   const selectConversation = useCallback((conversationId: string) => {
     setActiveId(conversationId)
@@ -204,41 +237,84 @@ export function useAppState() {
     return conversation
   }
 
-  const waitForSelectedTurn = async (turnId: string) => {
-    const streamedTurn = await turnApi.streamEvents(turnId, {
-      onEvent: (event: TurnEvent) => {
-        setProgressStatus(event.message)
-        const questions = event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : []
-        setPendingQuestions(questions)
-        queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
-      },
-    })
-    if (!streamedTurn) {
-      const persistedTurn = await turnApi.get(turnId)
-      if (
-        persistedTurn.status === TURN_STATUS.WAITING_FOR_INPUT ||
-        TERMINAL_TURN_STATUSES.includes(persistedTurn.status as (typeof TERMINAL_TURN_STATUSES)[number])
-      ) {
-        return persistedTurn
-      }
-      throw new Error("The turn event stream ended before a terminal result was received")
-    }
-    if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
-      return queryClient.fetchQuery({
-        queryKey: appQueryKeys.turn(turnId),
-        queryFn: () => turnApi.get(turnId),
-        staleTime: 0,
+  const waitForSelectedTurn = useCallback(
+    async (turnId: string, signal?: AbortSignal) => {
+      const streamedTurn = await turnApi.streamEvents(turnId, {
+        signal,
+        onEvent: (event: TurnEvent) => {
+          setProgressStatus(event.message)
+          const questions = event.status === TURN_STATUS.WAITING_FOR_INPUT ? (event.questions ?? []) : []
+          setPendingQuestions(questions)
+          queryClient.setQueryData(appQueryKeys.turnQuestions(event.turn_id), questions)
+        },
       })
+      if (!streamedTurn) {
+        const persistedTurn = await turnApi.get(turnId)
+        if (
+          persistedTurn.status === TURN_STATUS.WAITING_FOR_INPUT ||
+          TERMINAL_TURN_STATUSES.includes(persistedTurn.status as (typeof TERMINAL_TURN_STATUSES)[number])
+        ) {
+          return persistedTurn
+        }
+        throw new Error("The turn event stream ended before a terminal result was received")
+      }
+      if (streamedTurn?.status === TURN_STATUS.COMPLETED) {
+        return queryClient.fetchQuery({
+          queryKey: appQueryKeys.turn(turnId),
+          queryFn: () => turnApi.get(turnId),
+          staleTime: 0,
+        })
+      }
+      return streamedTurn
+    },
+    [queryClient],
+  )
+
+  useEffect(() => {
+    const pendingRoundtrip = latestRoundtrip
+    if (!resolvedActiveId || !pendingRoundtrip || pendingRoundtrip.status !== "pending" || busy) return
+    if (
+      selectedStreamRef.current?.conversationId === resolvedActiveId &&
+      selectedStreamRef.current.turnId === pendingRoundtrip.roundtrip_id
+    )
+      return
+
+    selectedStreamRef.current?.controller.abort()
+    const controller = new AbortController()
+    selectedStreamRef.current = {
+      conversationId: resolvedActiveId,
+      turnId: pendingRoundtrip.roundtrip_id,
+      controller,
     }
-    return streamedTurn
-  }
+    void waitForSelectedTurn(pendingRoundtrip.roundtrip_id, controller.signal)
+      .then(async (turn) => {
+        if (turn.status === TURN_STATUS.COMPLETED) {
+          await Promise.all([
+            queryClient.refetchQueries({
+              queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", resolvedActiveId),
+            }),
+            queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
+          ])
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) console.error("Selected conversation stream failed", error)
+      })
+      .finally(() => {
+        if (selectedStreamRef.current?.controller === controller) selectedStreamRef.current = null
+      })
+    return () => {
+      controller.abort()
+      if (selectedStreamRef.current?.controller === controller) selectedStreamRef.current = null
+    }
+  }, [busy, latestRoundtrip, queryClient, resolvedActiveId, sessionUserId, waitForSelectedTurn])
 
   const sendMessage = async (text: string, file?: File, questionsAllowed = false) => {
-    if (busy) return
-    setBusy(true)
     setProgressStatus(undefined)
     setPendingQuestions([])
     const conversationId = resolvedActiveId || (await createConversation()).id
+    if (processingConversationIdsRef.current.has(conversationId)) return
+    setConversationProcessing(conversationId, true)
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
       role: MESSAGE_ROLE_USER,
@@ -258,6 +334,7 @@ export function useAppState() {
         metadata: {},
         allow_questions: questionsAllowed,
       })
+      updateConversationStatus(conversationId, "running")
       setOptimisticMessages((current) => ({
         ...current,
         [conversationId]: (current[conversationId] ?? []).map((message) =>
@@ -266,6 +343,7 @@ export function useAppState() {
       }))
       const completedTurn = turn.answer ? turn : await waitForSelectedTurn(turn.turn_id)
       if (completedTurn.status === TURN_STATUS.COMPLETED) {
+        updateConversationStatus(conversationId, "completed")
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
         const assistant = toAssistantMessage(completedTurn, sources)
         if (assistant)
@@ -279,7 +357,11 @@ export function useAppState() {
           }),
           queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
         ])
+      } else if (completedTurn.status === TURN_STATUS.WAITING_FOR_INPUT) {
+        updateConversationStatus(conversationId, "waiting_for_input")
+        await queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") })
       } else if (completedTurn.status === TURN_STATUS.FAILED) {
+        updateConversationStatus(conversationId, "completed")
         setOptimisticMessages((current) => ({
           ...current,
           [conversationId]: [
@@ -295,7 +377,7 @@ export function useAppState() {
         }))
       }
     } finally {
-      setBusy(false)
+      setConversationProcessing(conversationId, false)
       setProgressStatus(undefined)
     }
   }
@@ -322,11 +404,14 @@ export function useAppState() {
     setPendingQuestions([])
     queryClient.setQueryData<Question[]>(appQueryKeys.turnQuestions(answered.turn_id), [])
 
-    setBusy(true)
+    const conversationId = resolvedActiveId
+    setConversationProcessing(conversationId, true)
+    updateConversationStatus(conversationId, "running")
     setProgressStatus(undefined)
     try {
       const completedTurn = await waitForSelectedTurn(answered.turn_id)
       if (completedTurn.status === TURN_STATUS.COMPLETED) {
+        updateConversationStatus(completedTurn.conversation_id, "completed")
         const sources = await turnApi.sources(completedTurn.turn_id).catch(() => [])
         const assistant = toAssistantMessage(completedTurn, sources)
         if (assistant) {
@@ -341,9 +426,11 @@ export function useAppState() {
           }),
           queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
         ])
+      } else if (completedTurn.status === TURN_STATUS.WAITING_FOR_INPUT) {
+        updateConversationStatus(completedTurn.conversation_id, "waiting_for_input")
       }
     } finally {
-      setBusy(false)
+      setConversationProcessing(conversationId, false)
       setProgressStatus(undefined)
     }
   }
@@ -384,15 +471,17 @@ export function useAppState() {
   }
 
   const replayMessage = async (turnId: string) => {
-    if (busy) return
-    setBusy(true)
     setProgressStatus(undefined)
+    let replayConversationId = ""
     try {
       const replay = await turnApi.replay(turnId)
       if (!("conversation" in replay)) return
       const replayConversation = toConversation(replay.conversation, (replay.messages ?? []).map(toMessage))
+      replayConversationId = replayConversation.id
       prependConversation(replay.conversation)
       setActiveId(replayConversation.id)
+      if (processingConversationIdsRef.current.has(replayConversation.id)) return
+      setConversationProcessing(replayConversation.id, true)
       const replayTurn = await turnApi.create(replayConversation.id, {
         query: replay.prompt,
         asset_ids: [],
@@ -408,7 +497,7 @@ export function useAppState() {
         ])
       }
     } finally {
-      setBusy(false)
+      if (replayConversationId) setConversationProcessing(replayConversationId, false)
       setProgressStatus(undefined)
     }
   }
