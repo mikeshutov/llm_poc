@@ -60,7 +60,7 @@ def _normalize_generated_file_links(
     fallback_url = next(iter(file_urls.values())) if len(file_urls) == 1 else ""
 
     def search_artifact_url(filename: str) -> str:
-        """Resolve a promoted artifact when its evidence was omitted from synthesis."""
+        """Search for an artifact by filename."""
         try:
             result = file_search.invoke({
                 "regex": rf"^{re.escape(filename)}$",
