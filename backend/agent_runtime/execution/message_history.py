@@ -8,17 +8,11 @@ from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
-from agent_runtime.evidence_refs import project_evidence_refs, render_evidence_refs
 from retrieval.evidence import ToolResult
 
 
 def _model_facing_tool_result(result: ToolResult) -> dict:
-    """Serialize tool output without exposing internal execution identifiers.
-
-    Evidence UUIDs are projected to agent-local references when appended.
-    Tool-call and plan-step IDs are transport/debugging identifiers and are
-    deliberately kept out of the model-facing tool message.
-    """
+    """Serialize tool output for the model without execution identifiers."""
     # Project visibility before serialization so hidden evidence cannot re-enter the prompt.
     result = tool_result_for_prompt(result)
     payload = {
@@ -65,7 +59,7 @@ def append_execution_messages(state: AgentState) -> None:
                     "id": step.id,
                     "type": "tool_call",
                     "name": capability_name,
-                    "args": render_evidence_refs(capability_args, state.evidence_refs),
+                    "args": capability_args,
                 }],
             )
         )
@@ -78,7 +72,7 @@ def append_execution_messages(state: AgentState) -> None:
         state.reasoner_message_history.append(
             ToolMessage(
                 id=str(result.tool_call_id or result.plan_step_id) if result is not None else None,
-                content=json.dumps(project_evidence_refs(payload, state.evidence_refs), default=str),
+                content=json.dumps(payload, default=str),
                 tool_call_id=step.id,
                 name=capability_name,
             )

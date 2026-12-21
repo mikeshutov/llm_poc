@@ -192,11 +192,10 @@ def test_checkpoint_retains_factual_findings_and_renders_short_references(
 ):
     state = checkpoint_state_factory()
     canonical_id = str(uuid4())
-    state.evidence_refs = {"ev_16": canonical_id}
     state.direct_tool_results = [ToolResult(evidence=[evidence_factory(id=canonical_id)])]
     finding = "Panuco: 17.4 Moz AgEq/year, 9.4-year mine life, $1.8B NPV, 111% IRR, 7-month payback"
     state.begin_plan(plan_factory(steps=[plan_step_factory(tool="add_checkpoint", args={
-        "relevant_evidence": selected_evidence("ev_16", relevance=finding),
+        "relevant_evidence": selected_evidence(canonical_id, relevance=finding),
     })]))
     run_executor(state)
     record = state.checkpoints.entries[-1].model_dump()
@@ -204,8 +203,8 @@ def test_checkpoint_retains_factual_findings_and_renders_short_references(
     assert state.checkpoints.entries[-1].checkpoint == f"{finding} [{canonical_id}]"
     assert "relevant_evidence_ids" not in record
     message = json.loads(state.reasoner_message_history[-1].content)
-    assert message["result"]["checkpoint"] == f"{finding} [ev_16]"
-    assert message["result"]["relevant_evidence"] == selected_evidence("ev_16", relevance=finding)
+    assert message["result"]["checkpoint"] == f"{finding} [{canonical_id}]"
+    assert message["result"]["relevant_evidence"] == selected_evidence(canonical_id, relevance=finding)
     assert message["evidence"] == []
 
 

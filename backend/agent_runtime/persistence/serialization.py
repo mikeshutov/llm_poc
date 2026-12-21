@@ -29,7 +29,6 @@ MEMORY_STATE_FIELDS = frozenset({
     "checkpoints",
     "checkpoint_history_index",
     "scratchpad",
-    "evidence_refs",
 })
 TOOL_STATE_FIELDS = frozenset({
     "completed_tool_call_count",
@@ -115,6 +114,10 @@ def deserialize_state(
     data = deepcopy(data)
     agent_tools = data.pop("agent_tools")
     memory_data = data.pop("memory", {})
+    # Older snapshots stored a local ev_N -> canonical-ID projection. Local
+    # evidence references are no longer part of the state model.
+    memory_data.pop("evidence_refs", None)
+    data.pop("evidence_refs", None)
     for name in MEMORY_STATE_FIELDS:
         if name in data:
             memory_data[name] = data.pop(name)

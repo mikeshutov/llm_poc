@@ -34,7 +34,7 @@ def test_evidence_arguments_describe_the_references_shown_in_context():
     for model in (AgentDelegationArgs, LookupEvidenceArgs):
         description = model.model_fields["evidence_ids"].description
         assert "references shown in context" in description
-    assert "ev_1" in EVALUATOR_SCHEMA
+    assert "canonical evidence UUID" in EVALUATOR_SCHEMA
 
 
 def test_product_filter_guidance_is_on_search_tool_not_category_rules():

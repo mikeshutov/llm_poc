@@ -30,7 +30,6 @@ from retrieval.evidence_store import (
 )
 from agent_runtime.evaluation.prompts.evaluator_prompt import build_evaluator_prompt
 from agent_runtime.evaluation.completion import try_completion_evaluation
-from agent_runtime.evidence_refs import resolve_evidence_refs
 from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resolve_stage_provider_name
 from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.persistence.errors import AgentStatePersistenceError
@@ -61,8 +60,7 @@ def _apply_evaluation(
         for evidence in step.evidence
     ]
     available_evidence_ids = set(_dedupe_evidence_ids(all_evidence_ids))
-    resolved = resolve_evidence_refs({"relevant_evidence": evaluation.relevant_evidence}, state.evidence_refs)
-    requested_evidence_ids = _dedupe_evidence_ids(resolved["relevant_evidence"])
+    requested_evidence_ids = _dedupe_evidence_ids(evaluation.relevant_evidence)
     deduped_relevant_evidence = [
         evidence_id
         for evidence_id in requested_evidence_ids
@@ -183,7 +181,7 @@ def run_evaluator(state: AgentState) -> AgentState:
     raw = repair_common_json_issues(strip_code_fences(response.content))
 
     try:
-        evaluation = EvaluationResult.model_validate(resolve_evidence_refs(json.loads(raw), state.evidence_refs))
+        evaluation = EvaluationResult.model_validate(json.loads(raw))
     except AgentStatePersistenceError:
         raise
     except Exception as exc:

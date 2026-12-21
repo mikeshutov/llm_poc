@@ -15,7 +15,6 @@ from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisRe
 from agent_runtime.execution.tool_executor import run_executor
 from agent_runtime.strategies.react.decision import record_decision_status, run_decision
 from agents.main.prompts import build_reasoner_prompt
-from agent_runtime.evidence_refs import resolve_evidence_refs
 from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 
@@ -45,9 +44,7 @@ def _run_reasoner(state: AgentState) -> AgentState:
             raise ValueError("Final response generation cannot request more tools after task completion.")
         answer = None
         if not decision.plan.steps:
-            answer = SynthesisResult.model_validate(resolve_evidence_refs(
-                _parse_answer(decision.raw_content).model_dump(), state.evidence_refs,
-            ))
+            answer = _parse_answer(decision.raw_content)
     except AgentStatePersistenceError:
         raise
     except Exception as exc:

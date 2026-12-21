@@ -184,14 +184,6 @@ class AgentState:
         self.tool_state.released_call_ids = value
 
     @property
-    def evidence_refs(self) -> dict[str, str]:
-        return self.memory.evidence_refs
-
-    @evidence_refs.setter
-    def evidence_refs(self, value: dict[str, str]) -> None:
-        self.memory.evidence_refs = value
-
-    @property
     def completed_tool_call_count(self) -> int:
         return self.tool_state.completed_call_count
 
@@ -230,10 +222,6 @@ class AgentState:
     def filter_checkpoint_evidence(self, relevant_ids: list[str]) -> None:
         """Filter only viewed evidence since this run's last successful checkpoint."""
         visible_ids = set(relevant_ids)
-        visible_refs = visible_ids | {
-            reference for reference, evidence_id in self.evidence_refs.items()
-            if evidence_id in visible_ids
-        }
         updates = []
         result_ids = []
         reviewed_ids = set()
@@ -247,7 +235,7 @@ class AgentState:
             except (ValueError, TypeError):
                 continue
             updates.append((index, message.model_copy(update={
-                "content": json.dumps(filter_evidence(payload, visible_refs)),
+                "content": json.dumps(filter_evidence(payload, visible_ids)),
             })))
             reviewed_ids.add(message.id)
             if message.id in owned_ids:

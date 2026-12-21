@@ -53,7 +53,6 @@ def test_state_serialization_roundtrip(execution_state_factory, evidence_factory
     state.node_states.planner.plan_count = 2
     state.node_states.evaluator.missing_information = ["Need one more source"]
     state.checkpoints.entries.append(Checkpoint(note="Reviewed sources"))
-    state.evidence_refs = {"ev_1": str(uuid4())}
     state.executed_request_signatures = ["request-signature"]
     state.direct_tool_results = [ToolResult(result={"text": "x" * 100_000},
                                           evidence=[evidence_factory()], visible_evidence_ids=[])]
@@ -67,7 +66,6 @@ def test_state_serialization_roundtrip(execution_state_factory, evidence_factory
     assert len(restored.direct_tool_results[0].result["text"]) == 100_000
     assert restored.execution_context.conversation_context.messages[0].visible_evidence_ids == []
     assert restored.execution_context.model_config == state.execution_context.model_config
-    assert restored.evidence_refs == state.evidence_refs
     assert snapshot["agent_tools"][AgentName.DELEGATE]["name"] == AgentName.DELEGATE
     assert restored.substates == {}
     restored.execution_context.user_profile.display_name = "Changed"

@@ -13,7 +13,6 @@ class AgentMemoryState:
     checkpoints: CheckpointState = field(default_factory=CheckpointState)
     checkpoint_history_index: int = 0
     scratchpad: str = ""
-    evidence_refs: dict[str, str] = field(default_factory=dict)
 
     def apply_scratchpad_update(self, replacements: Iterable[object], append: str | None) -> list[str]:
         errors: list[str] = []

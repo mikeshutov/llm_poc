@@ -35,9 +35,8 @@ def test_planner_sends_supplied_evidence_ids_in_actual_messages(agent_state_fact
 
     assert prompt.evidence_ids == state.inputs.evidence_ids
     messages = str(prompt.build_messages())
-    assert "ev_1" in messages and "ev_2" in messages
-    assert all(value not in messages for value in state.inputs.evidence_ids)
-    assert list(state.evidence_refs.values()) == state.inputs.evidence_ids
+    assert all(value in messages for value in state.inputs.evidence_ids)
+    assert "ev_1" not in messages and "ev_2" not in messages
 
 
 def test_planner_prompt_exposes_top_level_evidence_views_not_tool_results(agent_state_factory) -> None:
