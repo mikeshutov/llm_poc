@@ -42,4 +42,19 @@ describe("Sidebar", () => {
     )
     expect(props.onSelectConversation).toHaveBeenCalledWith("conversation-1")
   })
+
+  it("shows active conversation statuses", () => {
+    render(
+      <Sidebar
+        {...props}
+        conversations={[
+          { ...conversations[0], status: "running" },
+          { ...conversations[0], id: "conversation-2", title: "Needs an answer", status: "waiting_for_input" },
+        ]}
+      />,
+    )
+
+    expect(screen.getByLabelText("Running")).toBeInTheDocument()
+    expect(screen.getByLabelText("Question pending")).toBeInTheDocument()
+  })
 })
