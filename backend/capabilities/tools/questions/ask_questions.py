@@ -28,8 +28,8 @@ def _ask_questions(questions: list[AgentQuestionRequest]) -> AgentQuestionToolRe
     if not state.execution_context.allow_questions:
         raise ValueError("Questions are disabled for this request.")
     roundtrip_id = state.execution_context.roundtrip_id
-    state = AgentStateRepository().get_state(roundtrip_id=roundtrip_id)
-    main_state_id = state["id"] if state else None
+    persisted_state = AgentStateRepository().get_state(roundtrip_id=roundtrip_id)
+    main_state_id = persisted_state["id"] if persisted_state else None
     if main_state_id is None:
         raise ValueError("The active agent execution has not been persisted.")
     repository = AgentQuestionRepository()
@@ -42,6 +42,8 @@ def _ask_questions(questions: list[AgentQuestionRequest]) -> AgentQuestionToolRe
         )
         for item in questions
     ]
+    # Keep the active AgentState object from the context. The repository lookup
+    # above returns a row dictionary used only to identify the persisted state.
     state.update_progress(None, status=AgentLifecycleStatus.WAITING_FOR_INPUT)
     return AgentQuestionToolResult(questions=persisted)
 

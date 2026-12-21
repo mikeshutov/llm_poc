@@ -6,10 +6,47 @@ import pytest
 from pydantic import ValidationError
 
 from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
-from agent_runtime.models.agent_question import AgentQuestion, AgentQuestionStatus, AgentQuestionUpdate
+from agent_runtime.models.agent_question import (
+    AgentQuestion,
+    AgentQuestionRequest,
+    AgentQuestionStatus,
+    AgentQuestionUpdate,
+)
+from agent_runtime.context import bind_agent_context
 from agent_runtime.persistence.errors import AgentQuestionConflict, AgentQuestionPersistenceError
 from agent_runtime.persistence.question_repository import AgentQuestionRepository
 from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY
+
+
+def test_questions_tool_updates_active_state_not_repository_row(
+    execution_state_factory, monkeypatch,
+):
+    from capabilities.tools.questions.ask_questions import ASK_QUESTIONS_TOOL
+
+    state = execution_state_factory()
+    state.execution_context.allow_questions = True
+    state.execution_context.roundtrip_id = uuid4()
+    state.save_state = lambda: None
+    question = AgentQuestion(agent_state_id=state.execution.id, question="Which format?")
+    repository = type("QuestionRepository", (), {
+        "create_question": lambda self, *args, **kwargs: question,
+    })()
+    monkeypatch.setattr(
+        "capabilities.tools.questions.ask_questions.AgentStateRepository.get_state",
+        lambda self, **kwargs: {"id": state.execution.id},
+    )
+    monkeypatch.setattr(
+        "capabilities.tools.questions.ask_questions.AgentQuestionRepository",
+        lambda: repository,
+    )
+
+    with bind_agent_context(state):
+        result = ASK_QUESTIONS_TOOL.invoke({
+            "questions": [AgentQuestionRequest(question="Which format?").model_dump()],
+        })
+
+    assert result.questions == [question]
+    assert state.execution.status == AgentLifecycleStatus.WAITING_FOR_INPUT
 
 
 def test_question_defaults_and_serialization():
