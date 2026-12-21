@@ -178,7 +178,6 @@ class UserProfile(BaseModel):
         include_management_fields: bool = False,
         include_tone: bool = False,
     ) -> str:
-        """Render the profile using the canonical prompt template."""
         profile = self.to_prompt_dict(
             include_management_fields=include_management_fields,
             include_tone=include_tone,

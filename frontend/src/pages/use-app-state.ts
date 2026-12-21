@@ -214,10 +214,6 @@ export function useAppState() {
       },
     })
     if (!streamedTurn) {
-      // Waiting-for-input events intentionally do not include a full turn, and
-      // a clean SSE disconnect can also happen after the terminal state has
-      // already been persisted. Use the API's authoritative turn state before
-      // treating the stream as genuinely incomplete.
       const persistedTurn = await turnApi.get(turnId)
       if (
         persistedTurn.status === TURN_STATUS.WAITING_FOR_INPUT ||

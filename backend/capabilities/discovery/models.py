@@ -44,8 +44,6 @@ class AvailableTool(BaseModel):
 
 
 class AvailableSkill(BaseModel):
-    """Prompt-only guidance matched to the current agent task."""
-
     name: str
     description: str = ""
     instructions: str = ""

@@ -10,7 +10,6 @@ from capabilities.registry.constants import TOOL_NAME_UPDATE_AGENT_STATE
 
 
 def _is_successful_agent_handoff(result) -> bool:
-    """Return whether a delegated agent completed its own execution successfully."""
     if result.status != "completed" or not isinstance(result.result, dict):
         return False
     if not AgentToolResult.model_fields.keys() <= result.result.keys():
