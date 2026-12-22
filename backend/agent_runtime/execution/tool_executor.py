@@ -5,7 +5,6 @@ from collections.abc import Collection
 from copy import deepcopy
 from contextvars import copy_context
 from dataclasses import dataclass
-import json
 from pathlib import PurePosixPath
 from time import perf_counter
 from typing import Any
@@ -186,21 +185,6 @@ def execute_agent_tool(
         }
     if not isinstance(delegated_tool, AgentTool) or not authorized:
         return ToolResult.error(f"Delegated agent '{agent_name}' is not available.", status="rejected")
-
-    # A prior delegated handoff may be referenced as the entire argument value
-    # (for example, via a #E step reference). Agent tools still require their
-    # normal delegation contract, so retain the parent task and include the
-    # handoff as context instead of passing its result as tool arguments.
-    if "task" not in args:
-        handoff = json.dumps(args, default=str)
-        args = {
-            "task": f"{agent_state.inputs.task}\n\nPrior delegated handoff:\n{handoff}",
-            "evidence_ids": [
-                item.get("id")
-                for item in args.get("relevant_evidence", [])
-                if isinstance(item, dict) and isinstance(item.get("id"), str)
-            ],
-        }
 
     from agents.registry import agent_registry
 
