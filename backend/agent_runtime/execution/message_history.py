@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
+from uuid import UUID
 
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -9,6 +11,8 @@ from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from retrieval.evidence import ToolResult
+from common.config import ROLE_USER
+from conversation.repository.repo_factory import get_message_repo
 
 
 def _model_facing_tool_result(result: ToolResult) -> dict:
@@ -77,3 +81,34 @@ def append_execution_messages(state: AgentState) -> None:
                 name=capability_name,
             )
         )
+
+
+def sync_new_user_messages(state: AgentState) -> None:
+    """Append newly persisted user messages to the active agent context once."""
+    roundtrip_id = state.execution_context.roundtrip_id
+    if not roundtrip_id:
+        return
+
+    messages = get_message_repo().list_messages(
+        roundtrip_id=UUID(roundtrip_id),
+        include_internal=False,
+        exclude_subagents=True,
+        role=ROLE_USER,
+    )
+    if not messages:
+        return
+
+    existing_ids = {message.id for message in state.execution_context.conversation_context.messages}
+    new_messages = [
+        replace(message, embedding=None)
+        for message in messages
+        if message.id not in existing_ids
+    ]
+    state.execution_context.conversation_context.messages.extend(new_messages)
+    state.execution_context.conversation_context.messages.sort(key=lambda message: message.message_index)
+    latest_user_message = max(messages, key=lambda message: (message.message_index, message.sequence))
+    state.inputs.task = latest_user_message.content
+    state.execution.message_cursor = max(
+        state.execution.message_cursor,
+        max(message.message_index for message in messages),
+    )

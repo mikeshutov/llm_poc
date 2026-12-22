@@ -44,6 +44,7 @@ export function toConversation(
 
 export function toMessage(message: components["schemas"]["Message"]): Message {
   const metadata = message.metadata as {
+    steering?: boolean
     provider?: string
     model?: string
     usage?: {
@@ -56,17 +57,12 @@ export function toMessage(message: components["schemas"]["Message"]): Message {
     }
   }
   const usage = metadata.usage
-  const payload = message.payload ?? {}
-  return {
-    id: message.message_id,
-    roundtripId: message.roundtrip_id ?? undefined,
-    role: message.role === MESSAGE_ROLE_USER ? MESSAGE_ROLE_USER : MESSAGE_ROLE_ASSISTANT,
-    content: message.content,
-    createdAt: message.created_at ?? new Date().toISOString(),
-    metadata: usage
+  const mappedMetadata = {
+    steering: metadata.steering,
+    provider: metadata.provider,
+    model: metadata.model,
+    ...(usage
       ? {
-          provider: metadata.provider,
-          model: metadata.model,
           inputTokens: usage.input_tokens,
           cachedInputTokens: usage.cached_input_tokens,
           outputTokens: usage.output_tokens,
@@ -74,9 +70,16 @@ export function toMessage(message: components["schemas"]["Message"]): Message {
           totalLatencyMs: usage.total_latency_ms,
           estimatedCost: usage.computed_total_cost,
         }
-      : metadata.model
-        ? { provider: metadata.provider, model: metadata.model }
-        : undefined,
+      : {}),
+  }
+  const payload = message.payload ?? {}
+  return {
+    id: message.message_id,
+    roundtripId: message.roundtrip_id ?? undefined,
+    role: message.role === MESSAGE_ROLE_USER ? MESSAGE_ROLE_USER : MESSAGE_ROLE_ASSISTANT,
+    content: message.content,
+    createdAt: message.created_at ?? new Date().toISOString(),
+    metadata: metadata.steering || usage || metadata.model ? mappedMetadata : undefined,
     resultBlocks: toResultBlocks(payload, [], message.content),
     sources: toSources(payload),
     followUp: typeof payload.next_question === "string" ? payload.next_question : undefined,

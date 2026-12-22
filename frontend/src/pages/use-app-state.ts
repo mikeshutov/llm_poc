@@ -29,6 +29,7 @@ import type { Conversation, Job, Message, UserProfile } from "../types/domain"
 
 export type AppDialog = (typeof APP_DIALOG)[keyof typeof APP_DIALOG] | null
 export const initialJobs: Job[] = []
+const SELECTED_USER_STORAGE_KEY = "llm-poc.selected-user-id"
 
 type ConversationPage = components["schemas"]["Page_Conversation_"]
 type MessagePage = components["schemas"]["ConversationMessagesPage"]
@@ -102,10 +103,13 @@ export function useAppState() {
             displayName: profile.display_name ?? profile.user_id,
           })),
         )
-        const userId = profiles[0]?.user_id ?? "dev-user"
+        const storedUserId = window.localStorage.getItem(SELECTED_USER_STORAGE_KEY)
+        const userId =
+          profiles.find((profile) => profile.user_id === storedUserId)?.user_id ?? profiles[0]?.user_id ?? "dev-user"
         const session = await authApi.createSession({ user_id: userId })
         if (cancelled) return
         setAccessToken(session.access_token)
+        window.localStorage.setItem(SELECTED_USER_STORAGE_KEY, userId)
         setSelectedUserId(userId)
         setSessionUserId(userId)
       })
@@ -141,10 +145,6 @@ export function useAppState() {
   )
   const serverMessages = useMemo(() => flattenMessages(messageQuery.data), [messageQuery.data])
   const activeSummary = conversations.find((conversation) => conversation.id === resolvedActiveId)
-  const persistedRoundtripIds = useMemo(
-    () => new Set(serverMessages.map((message) => message.roundtripId).filter((id): id is string => Boolean(id))),
-    [serverMessages],
-  )
   const persistedAssistantRoundtripIds = useMemo(
     () =>
       new Set(
@@ -158,7 +158,12 @@ export function useAppState() {
   const visibleOptimisticMessages = (optimisticMessages[resolvedActiveId] ?? []).filter((message) => {
     if (!message.roundtripId) return true
     if (message.role === MESSAGE_ROLE_ASSISTANT) return !persistedAssistantRoundtripIds.has(message.roundtripId)
-    return !persistedRoundtripIds.has(message.roundtripId)
+    return !serverMessages.some(
+      (persistedMessage) =>
+        persistedMessage.role === MESSAGE_ROLE_USER &&
+        persistedMessage.roundtripId === message.roundtripId &&
+        persistedMessage.content === message.content,
+    )
   })
   const activeMessages = mergeMessages(serverMessages, visibleOptimisticMessages).map((message) => ({
     ...message,
@@ -313,13 +318,13 @@ export function useAppState() {
     setProgressStatus(undefined)
     setPendingQuestions([])
     const conversationId = resolvedActiveId || (await createConversation()).id
-    if (processingConversationIdsRef.current.has(conversationId)) return
     setConversationProcessing(conversationId, true)
     const userMessage: Message = {
       id: `pending-${Date.now()}`,
       role: MESSAGE_ROLE_USER,
       content: text,
       createdAt: new Date().toISOString(),
+      metadata: busy ? { steering: true } : undefined,
       attachments: file ? [{ name: file.name, type: file.type, status: ATTACHMENT_STATUS.UPLOADING }] : undefined,
     }
     setOptimisticMessages((current) => ({
@@ -566,6 +571,7 @@ export function useAppState() {
     setSelectedUserId: async (userId: string) => {
       const session = await authApi.createSession({ user_id: userId })
       setAccessToken(session.access_token)
+      window.localStorage.setItem(SELECTED_USER_STORAGE_KEY, userId)
       setSelectedUserId(userId)
       setSessionUserId(userId)
       setActiveId("")

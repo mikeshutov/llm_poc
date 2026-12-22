@@ -187,6 +187,37 @@ def create_turn(
     conversation = get_conversation_repo().get_conversation(conversation_id)
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
+
+    active_roundtrips = get_conversation_repo().list_roundtrips(
+        [conversation_id],
+        limit=50,
+        newest_first=True,
+        include_active=True,
+    )
+    active_roundtrips = sorted(
+        [
+            roundtrip
+            for roundtrip in active_roundtrips
+            if roundtrip.status
+            in {
+                ConversationRoundtripStatus.PENDING,
+                ConversationRoundtripStatus.WAITING_FOR_INPUT,
+            }
+        ],
+        key=lambda roundtrip: roundtrip.message_index,
+        reverse=True,
+    )[:1]
+    if active_roundtrips:
+        active_roundtrip = active_roundtrips[0]
+        get_message_repo().create_message(
+            active_roundtrip.id,
+            kind="user",
+            role=ROLE_USER,
+            content=request.query,
+            metadata={**request.metadata, "steering": True},
+        )
+        return _roundtrip_turn(active_roundtrip)
+
     model_config = get_conversation_model_config_repo().resolve(conversation_id)
     roundtrip = get_conversation_repo().create_pending_roundtrip(
         conversation_id,

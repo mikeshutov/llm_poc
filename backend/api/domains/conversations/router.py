@@ -18,7 +18,7 @@ from conversation.models.conversation import ConversationMetadata
 from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 from llm.repository.repo_factory import get_conversation_model_config_repo
 from common.logging import fetch_llm_trace_for_roundtrip
-from common.config import ROLE_ASSISTANT
+from common.config import ROLE_ASSISTANT, ROLE_USER
 from llm.usage import build_llm_usage_payload
 from personalization.profile.repository.repo_factory import get_user_profile_repo
 
@@ -141,8 +141,8 @@ def list_messages(
             include_internal=False,
             exclude_subagents=True,
         )
-        by_role = {
-            message.role: Message(
+        user_requests = [
+            Message(
                 message_id=message.id,
                 roundtrip_id=message.roundtrip_id,
                 conversation_id=conversation_id,
@@ -150,20 +150,48 @@ def list_messages(
                 content=message.content,
                 created_at=iso(message.created_at),
                 metadata=_message_metadata(message),
-                payload=message.payload if message.role == ROLE_ASSISTANT else {},
+                payload={},
             )
             for message in messages
-            if message.role in {"user", ROLE_ASSISTANT}
-        }
-        items.append(
-            RoundtripMessages(
-                roundtrip_id=roundtrip.id,
-                conversation_id=conversation_id,
-                status=roundtrip.status,
-                user_request=by_role.get("user"),
-                assistant_response=by_role.get(ROLE_ASSISTANT),
-            )
+            if message.role == ROLE_USER
+        ]
+        assistant_response = next(
+            (
+                Message(
+                    message_id=message.id,
+                    roundtrip_id=message.roundtrip_id,
+                    conversation_id=conversation_id,
+                    role=message.role,
+                    content=message.content,
+                    created_at=iso(message.created_at),
+                    metadata=_message_metadata(message),
+                    payload=message.payload,
+                )
+                for message in reversed(messages)
+                if message.role == ROLE_ASSISTANT
+            ),
+            None,
         )
+        if user_requests:
+            items.extend(
+                RoundtripMessages(
+                    roundtrip_id=roundtrip.id,
+                    conversation_id=conversation_id,
+                    status=roundtrip.status,
+                    user_request=user_request,
+                    assistant_response=assistant_response if index == len(user_requests) - 1 else None,
+                )
+                for index, user_request in enumerate(user_requests)
+            )
+        else:
+            items.append(
+                RoundtripMessages(
+                    roundtrip_id=roundtrip.id,
+                    conversation_id=conversation_id,
+                    status=roundtrip.status,
+                    assistant_response=assistant_response,
+                )
+            )
     return ConversationMessagesPage(
         conversation=_to_conversation(conversation),
         items=items,

@@ -15,6 +15,9 @@ describe("ConversationComposer", () => {
 
   it("disables sending while a turn is pending", () => {
     render(<ConversationComposer disabled onSubmit={vi.fn()} />)
+    const input = screen.getByRole("textbox", { name: /ask the assistant/i })
+    expect(input).toBeDisabled()
+    expect(input).toHaveClass("disabled:bg-marble-raised", "disabled:text-marble-muted")
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled()
   })
 

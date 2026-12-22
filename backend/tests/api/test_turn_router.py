@@ -58,6 +58,9 @@ def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
                 status=ConversationRoundtripStatus.PENDING,
             )
 
+        def list_roundtrips(self, *args, **kwargs):
+            return []
+
         def list_messages(self, *args, **kwargs):
             return []
 
@@ -84,3 +87,92 @@ def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
     assert repo.created["model"] == model
     assert repo.created["model_provider"] == "openai"
     assert turn.model == model
+
+
+def test_create_turn_appends_steering_to_the_active_roundtrip(monkeypatch):
+    conversation_id = uuid4()
+    active_roundtrip = ConversationRoundtrip(
+        id=uuid4(),
+        conversation_id=conversation_id,
+        message_index=1,
+        status=ConversationRoundtripStatus.PENDING,
+    )
+    messages = []
+
+    class FakeRepo:
+        def get_conversation(self, requested_id):
+            assert requested_id == conversation_id
+            return SimpleNamespace(user_id="user-1")
+
+        def list_roundtrips(self, *args, **kwargs):
+            assert kwargs["include_active"] is True
+            return [active_roundtrip]
+
+    class FakeMessageRepo:
+        def create_message(self, roundtrip_id, **kwargs):
+            messages.append((roundtrip_id, kwargs))
+
+    monkeypatch.setattr(router, "get_conversation_repo", lambda: FakeRepo())
+    monkeypatch.setattr(router, "get_message_repo", lambda: FakeMessageRepo())
+    monkeypatch.setattr(router, "_roundtrip_turn", lambda roundtrip: roundtrip)
+
+    background_tasks = SimpleNamespace(add_task=lambda *args, **kwargs: None)
+    result = router.create_turn(
+        conversation_id,
+        TurnCreate(query="Focus on Canadian options"),
+        background_tasks,
+        "user-1",
+    )
+
+    assert result is active_roundtrip
+    assert messages == [
+        (
+            active_roundtrip.id,
+            {
+                "kind": "user",
+                "role": "user",
+                "content": "Focus on Canadian options",
+                "metadata": {"steering": True},
+            },
+        )
+    ]
+
+
+def test_create_turn_appends_steering_to_a_waiting_roundtrip(monkeypatch):
+    conversation_id = uuid4()
+    waiting_roundtrip = ConversationRoundtrip(
+        id=uuid4(),
+        conversation_id=conversation_id,
+        message_index=1,
+        status=ConversationRoundtripStatus.WAITING_FOR_INPUT,
+    )
+    messages = []
+
+    class FakeRepo:
+        def get_conversation(self, requested_id):
+            assert requested_id == conversation_id
+            return SimpleNamespace(user_id="user-1")
+
+        def list_roundtrips(self, *args, **kwargs):
+            assert kwargs["include_active"] is True
+            return [waiting_roundtrip]
+
+    class FakeMessageRepo:
+        def create_message(self, roundtrip_id, **kwargs):
+            messages.append((roundtrip_id, kwargs))
+
+    monkeypatch.setattr(router, "get_conversation_repo", lambda: FakeRepo())
+    monkeypatch.setattr(router, "get_message_repo", lambda: FakeMessageRepo())
+    monkeypatch.setattr(router, "_roundtrip_turn", lambda roundtrip: roundtrip)
+
+    background_tasks = SimpleNamespace(add_task=lambda *args, **kwargs: None)
+    result = router.create_turn(
+        conversation_id,
+        TurnCreate(query="Use the Canadian options instead"),
+        background_tasks,
+        "user-1",
+    )
+
+    assert result is waiting_roundtrip
+    assert messages[0][0] == waiting_roundtrip.id
+    assert messages[0][1]["metadata"] == {"steering": True}

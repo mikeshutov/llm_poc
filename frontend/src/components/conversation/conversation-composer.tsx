@@ -84,7 +84,7 @@ export function ConversationComposer({
         ref={textareaRef}
         aria-label="Ask the assistant"
         className={classNames(
-          "max-h-44 min-h-10 w-full resize-none overflow-hidden rounded-md bg-transparent px-3 py-2 text-sm outline-none placeholder:text-marble-placeholder transition-colors",
+          "max-h-44 min-h-10 w-full resize-none overflow-hidden rounded-md bg-transparent px-3 py-2 text-sm outline-none placeholder:text-marble-placeholder transition-colors disabled:cursor-not-allowed disabled:bg-marble-raised disabled:text-marble-muted disabled:placeholder:text-marble-muted",
           dragActive && "bg-marble-bright/40",
         )}
         rows={1}
