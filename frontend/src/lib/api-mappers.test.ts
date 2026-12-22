@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { toMessage } from "./api-mappers"
+import { toMessage, toRoundtripMessages } from "./api-mappers"
 
 describe("toMessage", () => {
   it("preserves steering metadata when loading a message", () => {
@@ -15,5 +15,39 @@ describe("toMessage", () => {
     })
 
     expect(message.metadata?.steering).toBe(true)
+  })
+})
+
+describe("toRoundtripMessages", () => {
+  it("preserves the ordered messages in a roundtrip", () => {
+    const messages = toRoundtripMessages({
+      roundtrip_id: "roundtrip-1",
+      conversation_id: "conversation-1",
+      status: "pending",
+      messages: [
+        {
+          message_id: "message-1",
+          roundtrip_id: "roundtrip-1",
+          conversation_id: "conversation-1",
+          role: "user",
+          content: "Original request",
+          created_at: "2026-01-01T00:00:00Z",
+          metadata: {},
+          payload: {},
+        },
+        {
+          message_id: "message-2",
+          roundtrip_id: "roundtrip-1",
+          conversation_id: "conversation-1",
+          role: "user",
+          content: "Steering request",
+          created_at: "2026-01-01T00:00:01Z",
+          metadata: { steering: true },
+          payload: {},
+        },
+      ],
+    })
+
+    expect(messages.map((message) => message.content)).toEqual(["Original request", "Steering request"])
   })
 })

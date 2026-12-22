@@ -40,17 +40,16 @@ class Message(BaseModel):
 
 
 class RoundtripMessages(BaseModel):
-    """The user request and assistant response belonging to one roundtrip."""
+    """The ordered visible messages belonging to one roundtrip."""
 
     roundtrip_id: UUID
     conversation_id: UUID
     status: ConversationRoundtripStatus
-    user_request: Message | None = None
-    assistant_response: Message | None = None
+    messages: list[Message] = Field(default_factory=list)
 
 
 class ConversationMessagesPage(BaseModel):
-    """Roundtrips plus the conversation metadata needed to render them."""
+    """Roundtrips and their ordered messages plus conversation metadata."""
 
     conversation: Conversation
     items: list[RoundtripMessages]

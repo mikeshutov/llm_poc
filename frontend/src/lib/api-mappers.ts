@@ -87,9 +87,7 @@ export function toMessage(message: components["schemas"]["Message"]): Message {
 }
 
 export function toRoundtripMessages(roundtrip: components["schemas"]["RoundtripMessages"]): Message[] {
-  return [roundtrip.user_request, roundtrip.assistant_response]
-    .filter((message): message is components["schemas"]["Message"] => Boolean(message))
-    .map(toMessage)
+  return roundtrip.messages.map(toMessage)
 }
 
 export function toAgent(agent: components["schemas"]["Agent"]): Agent {

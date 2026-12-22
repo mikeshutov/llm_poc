@@ -807,10 +807,8 @@ export interface components {
             conversation_id: string;
             /** Status */
             status: "pending" | "waiting_for_input" | "completed";
-            /** User Request */
-            user_request?: components["schemas"]["Message"] | null;
-            /** Assistant Response */
-            assistant_response?: components["schemas"]["Message"] | null;
+            /** Messages */
+            messages: components["schemas"]["Message"][];
         };
         /** ModelConfig */
         ModelConfig: {
