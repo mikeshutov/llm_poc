@@ -94,9 +94,5 @@ def sync_new_messages(state: AgentState) -> None:
     if not new_messages:
         return
 
-    new_messages.sort(key=lambda message: (message.message_index, message.sequence))
     state.execution_context.conversation_context.messages.extend(new_messages)
-    state.execution_context.conversation_context.messages.sort(
-        key=lambda message: (message.message_index, message.sequence)
-    )
     state.execution.message_cursor = new_messages[-1].message_index
