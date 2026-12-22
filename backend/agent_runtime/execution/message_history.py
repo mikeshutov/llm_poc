@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from uuid import UUID
 
 from langchain_core.messages import AIMessage, ToolMessage
@@ -11,7 +10,6 @@ from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from retrieval.evidence import ToolResult
-from common.config import ROLE_USER
 from conversation.repository.repo_factory import get_message_repo
 
 
@@ -83,32 +81,22 @@ def append_execution_messages(state: AgentState) -> None:
         )
 
 
-def sync_new_user_messages(state: AgentState) -> None:
-    """Append newly persisted user messages to the active agent context once."""
-    roundtrip_id = state.execution_context.roundtrip_id
-    if not roundtrip_id:
+def sync_new_messages(state: AgentState) -> None:
+    """Append messages persisted since the agent's last conversation cursor."""
+    conversation_id = state.execution_context.conversation_id
+    if not conversation_id:
         return
 
-    messages = get_message_repo().list_messages(
-        roundtrip_id=UUID(roundtrip_id),
-        include_internal=False,
-        exclude_subagents=True,
-        role=ROLE_USER,
+    new_messages = get_message_repo().list_messages_after_index(
+        conversation_id=UUID(conversation_id),
+        message_index=state.execution.message_cursor,
     )
-    if not messages:
+    if not new_messages:
         return
 
-    existing_ids = {message.id for message in state.execution_context.conversation_context.messages}
-    new_messages = [
-        replace(message, embedding=None)
-        for message in messages
-        if message.id not in existing_ids
-    ]
+    new_messages.sort(key=lambda message: (message.message_index, message.sequence))
     state.execution_context.conversation_context.messages.extend(new_messages)
-    state.execution_context.conversation_context.messages.sort(key=lambda message: message.message_index)
-    latest_user_message = max(messages, key=lambda message: (message.message_index, message.sequence))
-    state.inputs.task = latest_user_message.content
-    state.execution.message_cursor = max(
-        state.execution.message_cursor,
-        max(message.message_index for message in messages),
+    state.execution_context.conversation_context.messages.sort(
+        key=lambda message: (message.message_index, message.sequence)
     )
+    state.execution.message_cursor = new_messages[-1].message_index

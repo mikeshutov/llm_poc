@@ -141,6 +141,22 @@ class MessageRepository:
             cur.execute(query, params)
             return [ConversationMessage(**row) for row in cur.fetchall()]
 
+    def list_messages_after_index(
+        self,
+        conversation_id: UUID,
+        message_index: int,
+        *,
+        include_internal: bool = False,
+        exclude_subagents: bool = True,
+    ) -> list[ConversationMessage]:
+        """Return conversation messages newer than the supplied global index."""
+        return self.list_messages(
+            conversation_ids=[conversation_id],
+            include_internal=include_internal,
+            exclude_subagents=exclude_subagents,
+            after_message_index=message_index,
+        )
+
     def get_triggering_message_index(self, roundtrip_id: UUID) -> int:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(

@@ -13,7 +13,7 @@ from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.synthesized_result import SynthesisResult, SynthesisResultBlock
 from agent_runtime.execution.tool_executor import run_executor
-from agent_runtime.execution.message_history import sync_new_user_messages
+from agent_runtime.execution.message_history import sync_new_messages
 from agent_runtime.strategies.react.decision import record_decision_status, run_decision
 from agents.main.prompts import build_reasoner_prompt
 from agent_runtime.persistence.lifecycle import persisted_operation
@@ -91,7 +91,7 @@ def _run_reasoner(state: AgentState) -> AgentState:
 
 @persisted_operation(NodeName.REASONER, message="Reviewing your request")
 def run_reasoner(state: AgentState) -> AgentState:
-    sync_new_user_messages(state)
+    sync_new_messages(state)
     return _run_reasoner(state)
 
 
