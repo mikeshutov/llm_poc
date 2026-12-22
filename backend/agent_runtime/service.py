@@ -29,6 +29,8 @@ from capabilities.registry.global_registry import GLOBAL_TOOL_REGISTRY, register
 
 logger = logging.getLogger(__name__)
 
+FAILURE_RESPONSE = "The request could not be completed. Please try again."
+
 
 def run_request_orchestrator_for_query(
     conversation_id: str,
@@ -135,9 +137,21 @@ def run_request_orchestrator_for_query(
         from conversation.repository.repo_factory import get_message_repo
         execution_state.execution.message_cursor = get_message_repo().get_triggering_message_index(roundtrip.id)
         execution_state.save_state()
-    orchestrator_result = run_agent(main_state)
+    try:
+        orchestrator_result = run_agent(main_state)
+    except Exception as exc:
+        logger.exception("Agent workflow failed", extra={"conversation_id": conversation_id, "roundtrip_id": str(roundtrip.id)})
+        repo.fail_roundtrip(roundtrip.id, FAILURE_RESPONSE, error=str(exc))
+        raise
     execution_progress = AgentStateRepository().get_state(roundtrip_id=roundtrip.id) or {}
     waiting_for_input = execution_progress.get("status") == AgentLifecycleStatus.WAITING_FOR_INPUT.value
+
+    if not waiting_for_input and (
+        main_state.main_agent_state.execution.status == AgentLifecycleStatus.FAILED
+        or not orchestrator_result.raw_response.strip()
+    ):
+        roundtrip = repo.fail_roundtrip(roundtrip.id, FAILURE_RESPONSE)
+        return orchestrator_result, roundtrip
 
     roundtrip_latency_ms = int((perf_counter() - started_at) * 1000)
     orchestrator_result = orchestrator_result.with_roundtrip_latency(roundtrip_latency_ms)

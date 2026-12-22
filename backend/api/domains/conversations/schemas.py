@@ -21,6 +21,7 @@ class Conversation(BaseModel):
         AgentLifecycleStatus.RUNNING,
         AgentLifecycleStatus.WAITING_FOR_INPUT,
         AgentLifecycleStatus.COMPLETED,
+        AgentLifecycleStatus.FAILED,
     ] = AgentLifecycleStatus.COMPLETED
 
 

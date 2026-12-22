@@ -208,6 +208,42 @@ class ConversationRepository:
         )
         return roundtrip
 
+    def fail_roundtrip(
+        self,
+        roundtrip_id: UUID,
+        response: str,
+        *,
+        error: str | None = None,
+    ) -> ConversationRoundtrip:
+        """Persist a terminal roundtrip failure and its user-visible response."""
+        metadata = {"error": True}
+        if error:
+            metadata["error_detail"] = error[:2_000]
+        with self._conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                UPDATE conversation_roundtrip
+                SET status = %s,
+                    metadata = metadata || %s,
+                    updated_at = now()
+                WHERE id = %s
+                RETURNING id, conversation_id, message_index, status, roundtrip_summary,
+                          roundtrip_summary_embedding, created_at, metadata, model_provider, model
+                """,
+                (ConversationRoundtripStatus.FAILED.value, Jsonb(metadata), roundtrip_id),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            roundtrip = ConversationRoundtrip(**row)
+        self._message_repo.create_message(
+            roundtrip_id,
+            kind=ConversationMessageKind.ASSISTANT,
+            role=ROLE_ASSISTANT,
+            content=response,
+            metadata={"error": True},
+        )
+        return roundtrip
+
     def get_roundtrip(
         self,
         roundtrip_id: UUID,

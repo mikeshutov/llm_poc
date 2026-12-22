@@ -43,7 +43,9 @@ export function Header({
       ? "Waiting for input"
       : conversation.status === "running"
         ? "Running"
-        : null
+        : conversation.status === "failed"
+          ? "Error"
+          : null
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
       <div className="flex min-w-0 items-center gap-3">
@@ -91,7 +93,13 @@ export function Header({
             {conversationStatusLabel && (
               <span
                 aria-label={`Conversation status: ${conversationStatusLabel}`}
-                className={conversation.status === "waiting_for_input" ? "text-amber-300" : "text-emerald-300"}
+                className={
+                  conversation.status === "waiting_for_input"
+                    ? "text-amber-300"
+                    : conversation.status === "failed"
+                      ? "text-red-300"
+                      : "text-emerald-300"
+                }
               >
                 {conversationStatusLabel}
               </span>

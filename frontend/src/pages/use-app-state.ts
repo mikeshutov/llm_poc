@@ -366,20 +366,13 @@ export function useAppState() {
         updateConversationStatus(conversationId, "waiting_for_input")
         await queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") })
       } else if (completedTurn.status === TURN_STATUS.FAILED) {
-        updateConversationStatus(conversationId, "completed")
-        setOptimisticMessages((current) => ({
-          ...current,
-          [conversationId]: [
-            ...(current[conversationId] ?? []),
-            {
-              id: `${completedTurn.turn_id}-error`,
-              role: MESSAGE_ROLE_ASSISTANT,
-              content: "The request could not be completed.",
-              createdAt: new Date().toISOString(),
-              roundtripId: completedTurn.turn_id,
-            },
-          ],
-        }))
+        updateConversationStatus(conversationId, "failed")
+        await Promise.all([
+          queryClient.refetchQueries({
+            queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", conversationId),
+          }),
+          queryClient.invalidateQueries({ queryKey: appQueryKeys.conversations(sessionUserId ?? "") }),
+        ])
       }
     } finally {
       setConversationProcessing(conversationId, false)
@@ -433,6 +426,16 @@ export function useAppState() {
         ])
       } else if (completedTurn.status === TURN_STATUS.WAITING_FOR_INPUT) {
         updateConversationStatus(completedTurn.conversation_id, "waiting_for_input")
+      } else if (completedTurn.status === TURN_STATUS.FAILED) {
+        updateConversationStatus(completedTurn.conversation_id, "failed")
+        await Promise.all([
+          queryClient.refetchQueries({
+            queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", completedTurn.conversation_id),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: appQueryKeys.conversations(sessionUserId ?? ""),
+          }),
+        ])
       }
     } finally {
       setConversationProcessing(conversationId, false)

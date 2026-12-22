@@ -100,7 +100,7 @@ export type Conversation = {
   status?: ConversationStatus
 }
 
-export type ConversationStatus = "running" | "waiting_for_input" | "completed"
+export type ConversationStatus = "running" | "waiting_for_input" | "completed" | "failed"
 
 export type Agent = {
   id: string

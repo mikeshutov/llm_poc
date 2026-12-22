@@ -10,6 +10,7 @@ class ConversationRoundtripStatus(StrEnum):
     PENDING = "pending"
     WAITING_FOR_INPUT = "waiting_for_input"
     COMPLETED = "completed"
+    FAILED = "failed"
 
 
 @dataclass(frozen=False)
