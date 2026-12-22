@@ -52,8 +52,17 @@ def test_agent_prompt_builds_native_chat_messages(conversation_message_factory) 
     assert messages[1].content == "I need waterproof boots."
     assert isinstance(messages[2], AIMessage)
     assert messages[2].content == "What size do you need?"
-    assert isinstance(messages[3], HumanMessage)
-    assert messages[3].content == "Find suitable options."
+    assert len(messages) == 3
+
+
+def test_agent_prompt_falls_back_to_task_without_context_user_message() -> None:
+    prompt = AgentPrompt(instruction="Answer helpfully.", task="Find suitable options.")
+    prompt.include_section(PromptSectionKeys.TASK)
+
+    messages = prompt.build_messages()
+
+    assert isinstance(messages[-1], HumanMessage)
+    assert messages[-1].content == "Find suitable options."
 
 
 def test_agent_prompt_renders_context_as_markdown() -> None:

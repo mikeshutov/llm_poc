@@ -356,20 +356,16 @@ class AgentPrompt:
                 messages.append(MESSAGE_TYPES_BY_ROLE[message.role](content=message.content))
 
         task = raw_sections.get(PromptSectionKeys.TASK)
-        latest_context_user_message = next(
-            (
-                message
-                for message in reversed(history)
-                if message.visibility == "visible"
-                and message.role == ROLE_USER
-                and message.content.strip()
-            ),
-            None,
+        has_context_user_message = any(
+            message.visibility == "visible"
+            and message.role == ROLE_USER
+            and message.content.strip()
+            for message in history
         )
         if (
             isinstance(task, str)
             and task.strip()
-            and (latest_context_user_message is None or latest_context_user_message.content.strip() != task.strip())
+            and not has_context_user_message
         ):
             messages.append(HumanMessage(content=task.strip()))
         return messages
