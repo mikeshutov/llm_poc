@@ -113,7 +113,7 @@ def delete_conversation(conversation_id: UUID, user_id: Annotated[str, Depends(g
     if not get_conversation_repo().delete_conversation(str(conversation_id), user_id):
         raise not_found("Conversation")
 
-@router.get("/{conversation_id}/messages", response_model=ConversationMessagesPage, summary="List visible roundtrips", description="Lists conversation roundtrips, each containing the user request and assistant response, plus conversation metadata.")
+@router.get("/{conversation_id}/messages", response_model=ConversationMessagesPage, summary="List visible roundtrips", description="Lists conversation roundtrips with their ordered visible messages and conversation metadata.")
 def list_messages(
     conversation_id: UUID,
     page: Annotated[PaginationParams, Depends(pagination)],
@@ -141,8 +141,8 @@ def list_messages(
             include_internal=False,
             exclude_subagents=True,
         )
-        by_role = {
-            message.role: Message(
+        visible_messages = [
+            Message(
                 message_id=message.id,
                 roundtrip_id=message.roundtrip_id,
                 conversation_id=conversation_id,
@@ -150,18 +150,16 @@ def list_messages(
                 content=message.content,
                 created_at=iso(message.created_at),
                 metadata=_message_metadata(message),
-                payload=message.payload if message.role == ROLE_ASSISTANT else {},
+                payload=message.payload,
             )
             for message in messages
-            if message.role in {"user", ROLE_ASSISTANT}
-        }
+        ]
         items.append(
             RoundtripMessages(
                 roundtrip_id=roundtrip.id,
                 conversation_id=conversation_id,
                 status=roundtrip.status,
-                user_request=by_role.get("user"),
-                assistant_response=by_role.get(ROLE_ASSISTANT),
+                messages=visible_messages,
             )
         )
     return ConversationMessagesPage(

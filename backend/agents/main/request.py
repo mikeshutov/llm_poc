@@ -20,6 +20,7 @@ from capabilities.discovery.discover_capabilities_tool import (
     CAPABILITY_DISCOVERY_TOOL,
 )
 from capabilities.tools.questions import ASK_QUESTIONS_TOOL
+from capabilities.tools.workspace.files import FileScope, FileSearchArgs, file_search
 from capabilities.registry.constants import TOOL_CATEGORY_FILE_MANAGEMENT, TOOL_CATEGORY_WRITING
 from llm.conversation_model_config import MAIN_AGENT_MODEL_SCOPE
 from retrieval.evidence_store import (
@@ -61,6 +62,27 @@ def _normalize_generated_file_links(
     def replace_link(match: re.Match[str]) -> str:
         filename = PurePosixPath(unquote(match.group("path"))).name
         canonical_url = file_urls.get(_file_name_key(filename), fallback_url)
+        if not canonical_url:
+            try:
+                result = file_search.invoke(
+                    FileSearchArgs(
+                        regex=rf"^{re.escape(filename)}$",
+                        scope=FileScope.ARTIFACT,
+                        search_file_contents=False,
+                    ).model_dump()
+                )
+            except Exception:
+                result = None
+            for evidence in getattr(result, "evidence", []):
+                if _file_name_key(str(evidence.data.get("title", ""))) != _file_name_key(filename):
+                    continue
+                for entry in evidence.data.get("urls", []):
+                    url = entry.get("url", "") if isinstance(entry, dict) else ""
+                    if isinstance(url, str) and url.strip():
+                        canonical_url = url.strip()
+                        break
+                if canonical_url:
+                    break
         # Never expose model- or sandbox-generated filesystem links. A
         # downloadable link is valid only when it came from file evidence.
         return f"]({canonical_url})" if canonical_url else "]"

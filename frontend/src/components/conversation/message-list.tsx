@@ -8,6 +8,7 @@ import { SourcesDialog } from "./sources-dialog"
 import { formatDateTime } from "../../lib/date"
 import type { Message, Source } from "../../types/domain"
 import { SpeakerHeading } from "../ui/speaker-heading"
+import { Badge } from "../ui/badge"
 
 type MessageListProps = {
   messages: Message[]
@@ -19,17 +20,22 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
   const [sources, setSources] = useState<Source[] | null>(null)
   const [feedback, setFeedback] = useState<{ messageId: string; value: FeedbackValue } | null>(null)
 
-  const roundtrips = messages.reduce<Array<{ id: string; user?: Message; assistant?: Message }>>((groups, message) => {
-    const id = message.roundtripId ?? message.id
-    let group = groups.find((candidate) => candidate.id === id)
-    if (!group) {
-      group = { id }
-      groups.push(group)
-    }
-    if (message.role === MESSAGE_ROLE_USER) group.user = message
-    else group.assistant = message
-    return groups
-  }, [])
+  const roundtrips = messages.reduce<Array<{ id: string; roundtripId?: string; user?: Message; assistant?: Message }>>(
+    (groups, message) => {
+      if (message.role === MESSAGE_ROLE_USER) {
+        groups.push({ id: message.id, roundtripId: message.roundtripId, user: message })
+        return groups
+      }
+
+      const group = [...groups]
+        .reverse()
+        .find((candidate) => candidate.roundtripId === message.roundtripId && !candidate.assistant)
+      if (group) group.assistant = message
+      else groups.push({ id: message.id, roundtripId: message.roundtripId, assistant: message })
+      return groups
+    },
+    [],
+  )
 
   return (
     <>
@@ -53,7 +59,14 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
                     }
                   >
                     <SpeakerHeading timestamp={formatDateTime(message.createdAt)}>
-                      {message.role === MESSAGE_ROLE_USER ? "You" : "Assistant"}
+                      {message.role === MESSAGE_ROLE_USER ? (
+                        <span className="flex items-center gap-2">
+                          <span>You</span>
+                          {message.metadata?.steering && <Badge variant="accent">Steering</Badge>}
+                        </span>
+                      ) : (
+                        "Assistant"
+                      )}
                     </SpeakerHeading>
                     {message.role === MESSAGE_ROLE_USER ? (
                       <p className="whitespace-pre-wrap leading-6">{message.content}</p>

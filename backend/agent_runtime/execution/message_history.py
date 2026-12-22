@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from uuid import UUID
 
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -9,6 +10,7 @@ from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
 from agent_runtime.models.agent_state import AgentState
 from retrieval.evidence import ToolResult
+from conversation.repository.repo_factory import get_message_repo
 
 
 def _model_facing_tool_result(result: ToolResult) -> dict:
@@ -77,3 +79,20 @@ def append_execution_messages(state: AgentState) -> None:
                 name=capability_name,
             )
         )
+
+
+def sync_new_messages(state: AgentState) -> None:
+    """Append messages persisted since the agent's last conversation cursor."""
+    conversation_id = state.execution_context.conversation_id
+    if not conversation_id:
+        return
+
+    new_messages = get_message_repo().list_messages_after_index(
+        conversation_id=UUID(conversation_id),
+        message_index=state.execution.message_cursor,
+    )
+    if not new_messages:
+        return
+
+    state.execution_context.conversation_context.messages.extend(new_messages)
+    state.execution.message_cursor = new_messages[-1].message_index

@@ -74,6 +74,7 @@ export type Message = {
   followUp?: string
   executionLogs?: Record<string, unknown>[]
   metadata?: {
+    steering?: boolean
     provider?: string
     model?: string
     duration?: string

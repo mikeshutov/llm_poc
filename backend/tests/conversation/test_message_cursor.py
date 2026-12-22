@@ -25,6 +25,25 @@ def test_query_newer_user_messages_is_read_only(message_repository_factory, conv
     assert messages[0].roundtrip_id != messages[1].roundtrip_id
 
 
+def test_list_messages_after_index_queries_the_whole_conversation(
+    message_repository_factory,
+    conversation_message_factory,
+):
+    conversation_id = uuid4()
+    messages = [conversation_message_factory(conversation_id=conversation_id, message_index=index)
+                for index in [8, 12]]
+    repository, cursor = message_repository_factory(rows=[asdict(message) for message in messages])
+
+    assert repository.list_messages_after_index(conversation_id, 7) == messages
+
+    sql, parameters = cursor.execute.call_args.args
+    assert parameters == ([conversation_id], 7, "visible")
+    assert "message_index > %s" in sql
+    assert "visibility = %s" in sql
+    assert "is_subagent" in sql
+    assert "role = %s" not in sql
+
+
 def test_triggering_cursor_uses_first_user_message(message_repository_factory):
     repository, cursor = message_repository_factory(row={"message_index": 7})
     assert repository.get_triggering_message_index(uuid4()) == 7

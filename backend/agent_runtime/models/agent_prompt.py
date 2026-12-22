@@ -355,9 +355,6 @@ class AgentPrompt:
             elif message.visibility == "visible" and message.role in {ROLE_USER, ROLE_ASSISTANT} and message.content.strip():
                 messages.append(MESSAGE_TYPES_BY_ROLE[message.role](content=message.content))
 
-        task = raw_sections.get(PromptSectionKeys.TASK)
-        if isinstance(task, str) and task.strip():
-            messages.append(HumanMessage(content=task.strip()))
         return messages
 
     @staticmethod
