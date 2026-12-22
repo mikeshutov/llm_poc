@@ -5,6 +5,7 @@ from collections.abc import Collection
 from copy import deepcopy
 from contextvars import copy_context
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from time import perf_counter
 from typing import Any
 from uuid import UUID
@@ -18,7 +19,7 @@ from common.logging import compact_trace_inputs, compact_trace_outputs, record_n
 from agent_runtime.constants import NodeName
 from agent_runtime.models.agent_inputs import AgentInputs
 from agent_runtime.models.agent_state import AgentState
-from agent_runtime.models.agent_checkpoint import AgentToolResult
+from agent_runtime.models.agent_checkpoint import AgentArtifact, AgentToolResult
 from agent_runtime.models.agent_result import AnswerStatus, ExecutionStatus
 from agent_runtime.models.decision import DecisionStatus
 from agent_runtime.models.agent_profile import AgentExecutionStrategy, AgentName
@@ -435,7 +436,7 @@ def _agent_completion_result(
     )
     tool_results = state.gather_tool_results()
     artifact_evidence_by_id: dict[str, EvidenceView] = {}
-    artifact_paths: dict[str, None] = {}
+    artifacts: dict[str, AgentArtifact] = {}
     for result in tool_results:
         if result.status != "completed":
             continue
@@ -443,7 +444,21 @@ def _agent_completion_result(
             if result.tool_name == TOOL_NAME_FILE_PROMOTE or item.source == TOOL_NAME_FILE_PROMOTE:
                 path = item.metadata.get("storage_path")
                 if path:
-                    artifact_paths[path] = None
+                    artifact_id = str(item.metadata.get("file_id") or item.data.get("item_id") or item.id)
+                    urls = item.data.get("urls", [])
+                    url = next(
+                        (
+                            entry.get("url") for entry in urls
+                            if isinstance(entry, dict) and isinstance(entry.get("url"), str) and entry["url"].strip()
+                        ),
+                        None,
+                    )
+                    artifacts[artifact_id] = AgentArtifact(
+                        artifact_id=artifact_id,
+                        name=str(item.metadata.get("filename") or item.data.get("title") or PurePosixPath(path).name),
+                        mime_type=item.metadata.get("mime_type"),
+                        url=url,
+                    )
                     artifact_evidence_by_id[item.id] = item
     evidence = list(artifact_evidence_by_id.values())
     return ToolResult(
@@ -451,7 +466,8 @@ def _agent_completion_result(
         result=AgentToolResult(
             checkpoints=state.checkpoints.render(),
             relevant_evidence=state.checkpoints.relevant_evidence,
-            artifact_paths=list(artifact_paths),
+            scratchpad=state.scratchpad,
+            artifacts=list(artifacts.values()),
         ).model_dump(mode="json"),
         evidence=evidence,
         state=outcome,

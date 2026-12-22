@@ -63,7 +63,7 @@ def test_full_checkpoints_survive_repository_and_prompt_roundtrip(
     tools = message_tool_repository_factory(repository=repository)
     step = plan_step_factory(tool="research")
     result = ToolResult(tool_name="research", result=AgentToolResult(
-        checkpoints=contents, relevant_evidence=selected_evidence(),
+        checkpoints=contents, relevant_evidence=selected_evidence(), scratchpad="",
     ).model_dump(mode="json"))
 
     result_id = tools.append_tool_call(message.roundtrip_id, None, step, output_payload=result)

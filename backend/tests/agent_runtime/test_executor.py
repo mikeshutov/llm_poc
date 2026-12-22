@@ -433,6 +433,7 @@ def test_delegated_handoff_deduplicates_accepted_evidence(
         ToolResult(tool_name="delegate", result=AgentToolResult(
             checkpoints="",
             relevant_evidence=selected_evidence(evidence.id, evidence.id),
+            scratchpad="",
         ).model_dump()),
     ]
 

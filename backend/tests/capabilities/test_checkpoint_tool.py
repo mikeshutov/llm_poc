@@ -106,7 +106,7 @@ def test_checkpoint_records_zero_relevant_evidence(checkpoint_state_factory):
 def test_checkpoint_can_review_child_handoff_ids_without_loading_sources(checkpoint_state_factory):
     state = checkpoint_state_factory()
     state.direct_tool_results = [ToolResult(tool_name="research", result=AgentToolResult(
-        checkpoints="", relevant_evidence=selected_evidence("child-source"),
+        checkpoints="", relevant_evidence=selected_evidence("child-source"), scratchpad="",
     ).model_dump())]
     with bind_agent_context(state):
         result = add_checkpoint.invoke({
@@ -124,7 +124,7 @@ def test_checkpoint_accepts_known_ids_across_tools_and_delegation(checkpoint_sta
         ToolResult(tool_name="web_search", evidence=[evidence_factory(id="discarded-source")]),
         ToolResult(tool_name="web_fetch", evidence=[evidence_factory(id="selected-source")]),
         ToolResult(tool_name="research", result=AgentToolResult(
-            checkpoints="", relevant_evidence=selected_evidence("child-source"),
+            checkpoints="", relevant_evidence=selected_evidence("child-source"), scratchpad="",
         ).model_dump()),
     ]
     with bind_agent_context(state):
