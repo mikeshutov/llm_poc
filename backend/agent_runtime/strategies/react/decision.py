@@ -100,7 +100,6 @@ def build_decision_prompt(
         rules=f"{build_planner_rules(context.rules)}\n\n{rules}",
         evidence=evidence,
         missing_information=state.node_states.evaluator.missing_information,
-        evidence_refs=state.evidence_refs,
         agent_state=build_agent_state_prompt(state),
     )
     sections = (

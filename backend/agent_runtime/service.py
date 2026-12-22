@@ -151,7 +151,6 @@ def run_request_orchestrator_for_query(
         payload,
         roundtrip_summary=roundtrip_summary,
         roundtrip_summary_embedding=roundtrip_summary_embedding,
-        metadata={"related_evidence_ids": list(payload.used_evidence_ids)},
         status=(ConversationRoundtripStatus.WAITING_FOR_INPUT if waiting_for_input else ConversationRoundtripStatus.COMPLETED),
     )
     if (

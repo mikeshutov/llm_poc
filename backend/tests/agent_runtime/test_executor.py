@@ -389,8 +389,7 @@ def test_executor_persists_agent_result_with_original_step_and_accepted_ids_only
     assert payload["is_subagent"] is False
     assert parent.result.tool_call_ids == [call_id]
     assert evidence.id not in parent.reasoner_message_history[1].content
-    assert "ev_1" in parent.reasoner_message_history[1].content
-    assert parent.evidence_refs["ev_1"] == evidence.id
+    assert evidence.id in parent.reasoner_message_history[1].content
     assert "Document saved" not in parent.reasoner_message_history[1].content
 
 

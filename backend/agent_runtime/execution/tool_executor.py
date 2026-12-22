@@ -44,7 +44,6 @@ from capabilities.registry.constants import (
     TOOL_NAME_UPDATE_AGENT_STATE,
 )
 from agent_runtime.execution.message_history import append_execution_messages
-from agent_runtime.evidence_refs import resolve_evidence_refs
 from capabilities.discovery.capability_discovery import capability_discovery
 from llm.chat_models import build_llm_for_stage
 from llm.conversation_model_config import PLANNER_STAGE
@@ -329,10 +328,6 @@ def run_executor(agent_state: AgentState) -> AgentState:
     for step in plan.steps:
         args = _substitute_refs(step.args, prior_results)
         rejection = ""
-        try:
-            args = resolve_evidence_refs(args, agent_state.evidence_refs)
-        except ValueError as exc:
-            rejection = str(exc)
         if not rejection and step.tool not in allowed:
             rejection = f"Tool '{step.tool}' is not allowed for this agent."
         elif not rejection:

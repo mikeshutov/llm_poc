@@ -143,7 +143,6 @@ def build_planner_prompt(state: AgentState) -> tuple[AgentPrompt, list[BaseTool]
         rules=compiled_rules,
         evidence=evidence_steps,
         missing_information=state.node_states.evaluator.missing_information,
-        evidence_refs=state.evidence_refs,
         agent_state=build_agent_state_prompt(state),
     )
     if state.agent_profile.include_user_profile:

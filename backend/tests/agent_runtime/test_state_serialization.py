@@ -44,7 +44,7 @@ def test_live_clients_and_child_executions_are_not_serialized(agent_state_factor
 def test_invalid_state_fields_fail_explicitly(agent_state_factory, restore_agent_state, change):
     data = serialize_state(agent_state_factory())
     if change == "missing":
-        data.pop("evidence_refs")
+        data.pop("agent_profile")
     else:
         data["unexpected"] = "Do not silently ignore this"
     with pytest.raises(ValueError, match="Invalid state fields"):

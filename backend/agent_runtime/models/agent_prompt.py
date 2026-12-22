@@ -15,7 +15,6 @@ from conversation.models.context import ConversationContext
 from conversation.models.messages import ConversationMessageKind
 from retrieval.evidence import EvidenceView
 from capabilities.discovery.models import AvailableSkill, AvailableTool
-from agent_runtime.evidence_refs import project_evidence_refs
 from agent_runtime.models.agent_question import AgentQuestionAnswer
 
 
@@ -138,7 +137,6 @@ class AgentPrompt:
     evidence: list[EvidenceStep] | None = None
     missing_information: list[str] = field(default_factory=list)
     evidence_ids: list[str] = field(default_factory=list)
-    evidence_refs: dict[str, str] | None = None
     question_answers: list[AgentQuestionAnswer] = field(default_factory=list)
     agent_state: str = ""
     _enabled_sections: dict[str, dict[str, Any]] = field(default_factory=dict, init=False, repr=False)
@@ -190,8 +188,7 @@ class AgentPrompt:
                 value = _render_matched_skills(self.skills)
             if is_meaningful_prompt_value(value):
                 sections[key] = value
-        sections = prune_empty_prompt_values(sections)
-        return project_evidence_refs(sections, self.evidence_refs) if self.evidence_refs is not None else sections
+        return prune_empty_prompt_values(sections)
 
     def build(self) -> str:
         raw_sections = self.sections_raw
@@ -264,7 +261,6 @@ class AgentPrompt:
                 key: conversation_section[key]
                 for key in (
                     "conversation_summary",
-                    "related_evidence_ids",
                 )
                 if is_meaningful_prompt_value(conversation_section.get(key))
             }
@@ -332,8 +328,6 @@ class AgentPrompt:
                     continue
                 call_id = str(message.id)
                 call_args = message.payload.get("input_payload", {})
-                if self.evidence_refs is not None:
-                    call_args = project_evidence_refs(call_args, self.evidence_refs)
                 messages.append(AIMessage(
                     content=message.content,
                     tool_calls=[{
@@ -353,8 +347,6 @@ class AgentPrompt:
                     "result": bounded_json_value(payload.get("result"), max_bytes=12_000),
                     "tool_metadata": payload.get("tool_metadata", {}),
                 }
-                if self.evidence_refs is not None:
-                    tool_payload = project_evidence_refs(tool_payload, self.evidence_refs)
                 messages.append(ToolMessage(
                     content=self._serialize_json(tool_payload),
                     tool_call_id=call_id,

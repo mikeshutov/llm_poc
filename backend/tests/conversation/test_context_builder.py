@@ -56,7 +56,6 @@ def test_reloaded_prompt_filters_nested_records_and_keeps_acknowledgments(
     conversation_tool_exchange_factory, context_repository_factory,
 ):
     repository = context_repository_factory(messages=[])
-    repository.roundtrip.metadata["related_evidence_ids"] = ["selected"]
     source_pair = conversation_tool_exchange_factory(
         roundtrip_id=repository.roundtrip.id, visible_evidence_ids=["selected"],
         result_overrides={"payload": {
@@ -83,7 +82,6 @@ def test_reloaded_prompt_filters_nested_records_and_keeps_acknowledgments(
     assert "selected" in content
     assert "Keep result details" not in content
     assert "Reviewed these sources" not in content
-    assert context.related_evidence_ids == ["selected"]
     assert source_pair[1].payload["evidence"] == [{"id": "selected"}, {"id": "hidden"}]
 
 
@@ -138,27 +136,23 @@ def test_context_filters_evidence_independently_across_roundtrips(
     )
     later = replace(reviewed, id=uuid4(), roundtrip_id=second.id, visible_evidence_ids=None)
     repository.messages.extend([reviewed, later])
-    second.metadata["related_evidence_ids"] = ["source"]
     with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
     assert reviewed.id not in {message.id for message in context.messages}
     assert later.id not in {message.id for message in context.messages}
-    assert context.related_evidence_ids == ["source"]
 
 
 def test_context_keeps_previous_roundtrip_evidence_ids_without_tool_trace(
     conversation_tool_exchange_factory, context_repository_factory,
 ):
     repository = context_repository_factory(messages=[])
-    repository.roundtrip.metadata["related_evidence_ids"] = ["news-1", "news-2"]
     call, result = conversation_tool_exchange_factory(roundtrip_id=repository.roundtrip.id)
     repository.messages.extend([call, result])
 
     with patch("conversation.context_builder.get_conversation_repo", return_value=repository):
         context = build_roundtrip_context(str(repository.roundtrip.conversation_id))
 
-    assert context.related_evidence_ids == ["news-1", "news-2"]
     assert all(message.kind not in {"tool_call", "tool_result"} for message in context.messages)
 
 

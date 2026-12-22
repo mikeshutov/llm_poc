@@ -2,7 +2,6 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 from agent_runtime.planning.prompts.planner_prompt import build_planner_prompt
-from agent_runtime.evidence_refs import project_evidence_refs
 from agent_runtime.execution.tool_executor import _agent_completion_result, run_executor
 from agents.research.profile import RESEARCH_PROFILE
 from capabilities.registry.constants import (
@@ -104,7 +103,6 @@ def test_research_can_write_validate_and_handoff_a_distilled_brief(
         evidence_factory(id=selected_id, summary="Verified finding."),
         evidence_factory(id=discarded_id, summary="Unrelated finding."),
     ])]
-    project_evidence_refs({"evidence_ids": [selected_id, discarded_id]}, state.evidence_refs)
     repository = Mock()
     repository.list_files.return_value = []
     repository.create_file.side_effect = lambda **kwargs: file_asset_factory(
@@ -116,7 +114,7 @@ def test_research_can_write_validate_and_handoff_a_distilled_brief(
     monkeypatch.setattr("capabilities.tools.workspace.files.static_file_url", lambda path: "/api/files/user-123/artifacts/research-brief.md")
     brief = "# Research brief\n\nVerified finding. [Primary source](https://example.com/source).\n\n## Gaps\nPublication date unconfirmed.\n"
     steps = [
-        ("add_checkpoint", {"relevant_evidence": selected_evidence("ev_1"), "note": "Verified the useful finding."}),
+        ("add_checkpoint", {"relevant_evidence": selected_evidence(selected_id), "note": "Verified the useful finding."}),
         ("file_write", {"file_name": "research-brief.md", "content": brief}),
         ("file_read", {"file_name": "research-brief.md"}),
         ("file_promote", {"file_names": ["research-brief.md"]}),

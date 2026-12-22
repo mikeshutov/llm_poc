@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 class RelevantEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    id: str = Field(description="The evidence reference shown in context, for example ev_16.")
+    id: str = Field(description="The canonical evidence UUID shown in context.")
     relevance: str = Field(description="A brief source-grounded finding, figure, or gap worth retaining. Include useful numbers and units, not just 'relevant'.")
 
     @field_validator("id", "relevance")

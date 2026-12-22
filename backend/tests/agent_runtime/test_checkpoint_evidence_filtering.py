@@ -109,10 +109,10 @@ def test_lookup_can_resurface_hidden_evidence_without_rewriting_old_interval(evi
     checkpoint()
     seed(["source"], tool="memory_lookup_evidence")
     assert payloads(state)[0]["evidence"] == []
-    assert payloads(state)[2]["evidence"][0]["id"] == "ev_1"
+    assert payloads(state)[2]["evidence"][0]["id"] == "source"
     checkpoint(["source"])
     assert payloads(state)[0]["evidence"] == []
-    assert payloads(state)[2]["evidence"][0]["id"] == "ev_1"
+    assert payloads(state)[2]["evidence"][0]["id"] == "source"
 
 
 def test_same_batch_reads_remain_unreviewed(evidence_history, plan_factory, plan_step_factory, evidence_factory, monkeypatch):

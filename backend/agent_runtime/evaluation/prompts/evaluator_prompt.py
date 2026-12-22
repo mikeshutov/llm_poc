@@ -27,7 +27,6 @@ def build_evaluator_prompt(state: AgentState, evidence: list[EvidenceStep]) -> A
         task=state.inputs.task.strip(),
         evidence=evidence,
         schema=EVALUATOR_SCHEMA,
-        evidence_refs=state.evidence_refs,
         agent_state=build_agent_state_prompt(state),
     )
     if include_user_profile:

@@ -91,11 +91,9 @@ def test_parallel_delegations_isolate_mutable_run_state(
         source = sources[tasks.index(state.inputs.task)]
         state.direct_tool_results.append(ToolResult(evidence=[source]))
         add_checkpoint.invoke({"relevant_evidence": selected_evidence(source.id)})
-        state.evidence_refs["ev_1"] = source.id
         running.wait(timeout=5)
         assert current_agent_state.get() is state
         assert state.inputs.evidence_ids == [source.id]
-        assert state.evidence_refs == {"ev_1": source.id}
         state.result = state.result.copy(
             answer_status=AnswerStatus.SUCCESS, execution_status=ExecutionStatus.SUCCESS,
         )
@@ -111,7 +109,7 @@ def test_parallel_delegations_isolate_mutable_run_state(
 
     first, second = (children[task] for task in tasks)
     assert first is not second
-    for attribute in ("execution", "progress", "inputs", "node_states", "reasoner_message_history", "direct_tool_results", "evidence_refs", "checkpoints"):
+    for attribute in ("execution", "progress", "inputs", "node_states", "reasoner_message_history", "direct_tool_results", "checkpoints"):
         assert getattr(first, attribute) is not getattr(second, attribute)
     assert GLOBAL_TOOL_REGISTRY.get("delegate").agent_profile is profile
     assert len(parent.substates) == 2
