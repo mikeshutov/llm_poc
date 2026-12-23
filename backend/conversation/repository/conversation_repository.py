@@ -213,26 +213,6 @@ class ConversationRepository:
                 )
         return roundtrip
 
-    def fail_roundtrip(
-        self,
-        roundtrip_id: UUID,
-        response: str,
-        *,
-        error: str | None = None,
-    ) -> ConversationRoundtrip:
-        """Persist a terminal roundtrip failure and its user-visible response."""
-        metadata = {"error": True}
-        if error:
-            metadata["error_detail"] = error[:2_000]
-        return self.update_roundtrip(
-            roundtrip_id,
-            response,
-            OrchestratorPayload(),
-            metadata=metadata,
-            status=ConversationRoundtripStatus.FAILED,
-            assistant_metadata={"error": True},
-        )
-
     def get_roundtrip(
         self,
         roundtrip_id: UUID,

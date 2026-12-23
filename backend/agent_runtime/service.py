@@ -13,6 +13,7 @@ from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from agent_runtime.models.main_state import MainState
 from agent_runtime.models.agent_state import AgentState
 from agent_runtime.models.agent_question import AgentQuestionStatus, AgentQuestionUpdate
+from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 from agent_runtime.models.orchestrator_result import OrchestratorResult
 from agent_runtime.orchestrator import run_agent
 from agent_runtime.persistence.repository import AgentStateRepository
@@ -141,7 +142,14 @@ def run_request_orchestrator_for_query(
         orchestrator_result = run_agent(main_state)
     except Exception as exc:
         logger.exception("Agent workflow failed", extra={"conversation_id": conversation_id, "roundtrip_id": str(roundtrip.id)})
-        repo.fail_roundtrip(roundtrip.id, FAILURE_RESPONSE, error=str(exc))
+        repo.update_roundtrip(
+            roundtrip.id,
+            FAILURE_RESPONSE,
+            OrchestratorPayload(),
+            metadata={"error": True, "error_detail": str(exc)[:2_000]},
+            status=ConversationRoundtripStatus.FAILED,
+            assistant_metadata={"error": True},
+        )
         raise
     execution_progress = AgentStateRepository().get_state(roundtrip_id=roundtrip.id) or {}
     waiting_for_input = execution_progress.get("status") == AgentLifecycleStatus.WAITING_FOR_INPUT.value
@@ -150,7 +158,14 @@ def run_request_orchestrator_for_query(
         main_state.main_agent_state.execution.status == AgentLifecycleStatus.FAILED
         or not orchestrator_result.raw_response.strip()
     ):
-        roundtrip = repo.fail_roundtrip(roundtrip.id, FAILURE_RESPONSE)
+        roundtrip = repo.update_roundtrip(
+            roundtrip.id,
+            FAILURE_RESPONSE,
+            OrchestratorPayload(),
+            metadata={"error": True},
+            status=ConversationRoundtripStatus.FAILED,
+            assistant_metadata={"error": True},
+        )
         return orchestrator_result, roundtrip
 
     roundtrip_latency_ms = int((perf_counter() - started_at) * 1000)
