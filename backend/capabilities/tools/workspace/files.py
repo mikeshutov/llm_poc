@@ -5,9 +5,10 @@ import re
 import shutil
 from pathlib import Path
 from enum import Enum
+from uuid import UUID
 
 from langchain_core.tools import tool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from agent_runtime.context import current_agent_state
 from assets.files.storage import conversation_workspace_path, scoped_file_path
@@ -15,10 +16,12 @@ from assets.files.urls import static_file_url
 from assets.files.file_types import FileType, TEXT_CONTENT_FILE_TYPES, WORKSPACE_FILE_TYPES
 from assets.files.models import FileListResult
 from assets.files.writer import normalize_file_format, write_file
-from assets.models import AssetOrigin
+from assets.models import AssetOrigin, AssetType
 from assets.repository.asset_repository import AssetRepository
+from assets.repository.asset_chunk_repository import AssetChunkRepository
 from common.config import ANONYMOUS_OWNER, UTF8_ENCODING
 from common.tokenization import count_tokens
+from llm.clients.embeddings import embed_text
 from capabilities.registry.constants import (
     TOOL_NAME_FILE_DELETE,
     TOOL_NAME_FILE_EDIT,
@@ -44,10 +47,10 @@ class WorkspaceWriteArgs(WorkspaceFileNameArgs):
 
 
 class WorkspaceReadOptions(BaseModel):
-    regex: str = Field(
-        ...,
+    regex: str | None = Field(
+        default=None,
         min_length=1,
-        description="Case-insensitive regular expression for targeted reading. File content is never returned without a regex.",
+        description="Optional case-insensitive regular expression for targeted paragraph matching.",
     )
     start_line: int | None = Field(
         default=None,
@@ -68,9 +71,9 @@ class WorkspaceReadOptions(BaseModel):
 
 
 class WorkspaceReadArgs(WorkspaceFileNameArgs):
-    options: WorkspaceReadOptions = Field(
-        ...,
-        description="Targeted read options. A regex is required and matching paragraphs are returned.",
+    options: WorkspaceReadOptions | None = Field(
+        default=None,
+        description="Optional line, size, and paragraph matching options. Without options, the complete UTF-8 text is returned.",
     )
 
 
@@ -83,19 +86,42 @@ class WorkspaceEditArgs(WorkspaceFileNameArgs):
 class FileScope(str, Enum):
     WORKSPACE = "workspace"
     ARTIFACT = "artifact"
+    UPLOADED = "uploaded"
     ALL = "all"
 
 
 class FileSearchArgs(BaseModel):
-    regex: str = Field(..., min_length=1, description="Regular expression matched against file names.")
+    regex: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Regular expression matched against workspace or artifact file names and text contents.",
+    )
+    query: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Natural-language query for embedding search over uploaded/internal files.",
+    )
+    asset_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional uploaded file UUID to restrict semantic search to one file.",
+    )
     scope: FileScope = Field(
         default="all",
-        description="Search only conversation workspace files, only managed artifacts, or both.",
+        description="Search workspace files, managed artifacts, uploaded files, or all supported sources.",
     )
     search_file_contents: bool = Field(
         default=True,
         description="Apply the regular expression to searchable text-file contents when true; matching files return metadata only.",
     )
+
+    @model_validator(mode="after")
+    def require_search_input(self) -> "FileSearchArgs":
+        if not self.regex and not self.query:
+            raise ValueError("Provide regex for workspace/artifact search or query for uploaded-file semantic search.")
+        if self.scope == FileScope.UPLOADED and not self.query:
+            raise ValueError("Uploaded-file search requires query.")
+        return self
 
 
 class WorkspacePromoteArgs(BaseModel):
@@ -270,11 +296,11 @@ def file_write(
 @tool(
     TOOL_NAME_FILE_READ,
     args_schema=WorkspaceReadArgs,
-    description="Read matching paragraphs from a known workspace or managed file.",
+    description="Read the complete UTF-8 contents of a known workspace or managed file, with optional line ranges and regex paragraph matching.",
 )
 def file_read(
     file_name: str,
-    options: WorkspaceReadOptions,
+    options: WorkspaceReadOptions | None = None,
 ) -> ToolResult:
     target = _safe_file_name(file_name)
     if not target.is_file():
@@ -288,11 +314,13 @@ def file_read(
         if managed_file is None:
             raise ValueError(f"Workspace or managed file does not exist: '{file_name}'.")
         target = Path(managed_file.storage_path)
-    read_options = options
-    try:
-        pattern = re.compile(read_options.regex, re.IGNORECASE)
-    except re.error as exc:
-        raise ValueError(f"Invalid file read regular expression: {exc}") from exc
+    read_options = options or WorkspaceReadOptions()
+    pattern = None
+    if read_options.regex:
+        try:
+            pattern = re.compile(read_options.regex, re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError(f"Invalid file read regular expression: {exc}") from exc
     if (
         read_options.start_line is not None
         and read_options.end_line is not None
@@ -300,15 +328,19 @@ def file_read(
     ):
         raise ValueError("end_line must be greater than or equal to start_line.")
     lines = target.read_text(encoding=UTF8_ENCODING).splitlines(keepends=True)
-    matches = _matching_paragraphs("".join(lines), pattern)
+    start_index = (read_options.start_line - 1) if read_options.start_line is not None else 0
+    end_index = read_options.end_line if read_options.end_line is not None else len(lines)
+    content = "".join(lines[start_index:end_index])[: read_options.max_chars]
+    matches = _matching_paragraphs("".join(lines), pattern) if pattern is not None else []
     if read_options.start_line is not None:
         matches = [match for match in matches if match["end_line"] >= read_options.start_line]
     if read_options.end_line is not None:
         matches = [match for match in matches if match["start_line"] <= read_options.end_line]
     for match in matches:
         match["text"] = str(match["text"])[: read_options.max_chars]
-    result = _result(target, "searched", matches=matches)
-    result.result["regex"] = read_options.regex
+    result = _result(target, "read", content=content, matches=matches or None)
+    if read_options.regex:
+        result.result["regex"] = read_options.regex
     return result
 
 
@@ -346,20 +378,28 @@ def file_edit(
 @tool(
     TOOL_NAME_FILE_SEARCH,
     args_schema=FileSearchArgs,
-    description="Search workspace and managed files and return compact metadata describing matching files. Use file_read to read matching paragraphs from a selected file.",
+    description="Search workspace and managed files by regex, or uploaded/internal files semantically with a natural-language query. Use file_read for complete workspace or artifact contents.",
 )
 def file_search(
-    regex: str,
+    regex: str | None = None,
+    query: str | None = None,
+    asset_id: str | None = None,
     scope: FileScope = FileScope.ALL,
     search_file_contents: bool = True,
 ) -> ToolResult:
-    try:
-        pattern = re.compile(regex, re.IGNORECASE)
-    except re.error as exc:
-        raise ValueError(f"Invalid file search regular expression: {exc}") from exc
+    if not regex and not query:
+        raise ValueError("Provide regex for workspace/artifact search or query for uploaded-file semantic search.")
+    if scope == FileScope.UPLOADED and not query:
+        raise ValueError("Uploaded-file search requires query.")
+    pattern = None
+    if regex:
+        try:
+            pattern = re.compile(regex, re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError(f"Invalid file search regular expression: {exc}") from exc
 
     matches: list[dict[str, object]] = []
-    if scope in {FileScope.WORKSPACE, FileScope.ALL}:
+    if pattern is not None and scope in {FileScope.WORKSPACE, FileScope.ALL}:
         directory = _workspace_root()
         for item in directory.rglob("*"):
             if not item.is_file():
@@ -381,7 +421,7 @@ def file_search(
                     "headings": [line.removeprefix("# ").strip() for line in (text or "").splitlines() if line.startswith("# ")],
                 })
 
-    if scope in {FileScope.ARTIFACT, FileScope.ALL}:
+    if pattern is not None and scope in {FileScope.ARTIFACT, FileScope.ALL}:
         active_state = current_agent_state.get()
         user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
         managed_files = [
@@ -411,10 +451,41 @@ def file_search(
                 }
                 matches.append(match)
 
+    if query and scope in {FileScope.UPLOADED, FileScope.ALL}:
+        parsed_asset_id = None
+        if asset_id:
+            try:
+                parsed_asset_id = UUID(asset_id)
+            except ValueError as exc:
+                raise ValueError(f"Invalid uploaded asset_id '{asset_id}'.") from exc
+        active_state = current_agent_state.get()
+        user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
+        uploaded_results = AssetChunkRepository().search_assets(
+            query_embedding=embed_text(query),
+            asset_id=parsed_asset_id,
+            asset_type=AssetType.FILE.value,
+            origin=AssetOrigin.UPLOADED.value,
+            user_id=user_id,
+        )
+        for result in uploaded_results:
+            matches.append({
+                "name": result["asset_name"],
+                "type": "uploaded",
+                "file_id": str(result["asset_id"]),
+                "mime_type": result.get("mime_type"),
+                "content": result.get("content", ""),
+                "source_url": result.get("url"),
+                "download_url": static_file_url(result.get("storage_path") or ""),
+            })
+
     matches.sort(key=lambda item: (str(item["type"]), str(item["name"]).casefold()))
     evidence = [
         EvidenceView(
-            summary=f"Found {item['type']} file: {item['name']}",
+            summary=(
+                str(item.get("content", "")).strip()
+                if item["type"] == "uploaded" and item.get("content")
+                else f"Found {item['type']} file: {item['name']}"
+            ),
             source=TOOL_NAME_FILE_SEARCH,
             type="file",
             metadata=item,
@@ -425,7 +496,10 @@ def file_search(
         )
         for item in matches
     ]
-    return ToolResult(result={"files": matches, "scope": scope.value, "regex": regex}, evidence=evidence)
+    return ToolResult(
+        result={"files": matches, "scope": scope.value, "regex": regex, "query": query},
+        evidence=evidence,
+    )
 
 
 @tool(TOOL_NAME_FILE_DELETE, args_schema=WorkspaceFileNameArgs, description="Delete a named file from the current conversation workspace.")
