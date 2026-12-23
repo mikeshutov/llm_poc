@@ -2,21 +2,15 @@ from capabilities.registry.models.skill import SkillDefinition
 
 SKILL_CATALOG: tuple[SkillDefinition, ...] = (
     SkillDefinition(
-        name="evidence_grounded_research",
-        description="Produce answers grounded in retrieved evidence and source metadata.",
-        instructions=(
-            "Separate observed facts from interpretation. Verify material claims against the "
-            "available evidence, preserve source identifiers and URLs, and state clearly when "
-            "the evidence does not support a conclusion."
-        ),
-    ),
-    SkillDefinition(
-        name="web_research_synthesis",
+        name="research_synthesis",
         description="Research a question across relevant web sources and synthesize the findings.",
         instructions=(
-            "Start with a focused search strategy, prefer authoritative and primary sources, "
-            "compare conflicting findings, and organize the result around the user's question. "
+            "Start by breaking down research into chunks and delegate chunks whenever possible."
+            "Smaller topics as well as synthesis of results from delegations are to be taken care of."
+            "Focus on sources from tools, general knowledge is fine for simple data but discouraged."
             "Do not fill gaps with unsupported assumptions. Distill the results into a single file that can be used as a reference rather than multiple sources."
+            "Lastly compose the answer around the users question. With references or explanations."
+            "Once research is completed delegate to an evaluation and provide the sources used to make the findings."
         ),
     ),
     SkillDefinition(
@@ -29,12 +23,22 @@ SKILL_CATALOG: tuple[SkillDefinition, ...] = (
         ),
     ),
     SkillDefinition(
-        name="coding_and_data_validation",
-        description="Solve coding or structured-data tasks with validation and reproducible checks.",
+        name="coding_validation",
+        description="Evaluate a piece of code or artifact produced by code",
         instructions=(
             "Inspect the input shape before transforming it, make the smallest correct change, "
             "run relevant validation or tests, and summarize assumptions, outputs, and failures "
             "without claiming checks that were not performed."
+            "Validate the syntax proposed for correctness poor assumptions or any mistakes."
         ),
     ),
+    SkillDefinition(
+        name="research_evaluation",
+        description="Evaluate research results produced for validity accuracy and having sufficient data to resolve quesitons.",
+        instructions=(
+            "Inspect the provided research results as well as the original goal and establish a rubrick. Store and update the state with the rubrick."
+            "Do not perform additional research instead focus on evaluation and suggestions/corrections as well as what should be imrpoved."
+            "Provide an overall score as well as a statement if this is sufficient to answer the question or more specific data is required."
+        )
+    )
 )

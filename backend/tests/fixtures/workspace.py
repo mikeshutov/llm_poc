@@ -2,7 +2,7 @@ import pytest
 
 from agent_runtime.models.agent_checkpoint import Checkpoint
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
-from capabilities.registry.tools import TOOL_CATEGORIES, CHECKPOINT_TOOLS
+from capabilities.registry.tools import TOOL_CATEGORIES, STATE_UPDATE_TOOLS
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def checkpoint_state_factory(agent_state_factory, agent_profile_factory, executi
             profile=agent_profile_factory(
                 name="checkpoint_agent", execution_strategy=AgentExecutionStrategy.REACT,
                 excluded_categories=set(TOOL_CATEGORIES),
-                static_tools=list(CHECKPOINT_TOOLS),
+                static_tools=list(STATE_UPDATE_TOOLS),
             ) if profile is None else profile,
             task=task,
             execution_context=(

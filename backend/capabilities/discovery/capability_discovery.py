@@ -43,7 +43,7 @@ TOP_K = min(
     MAX_DISCOVERED_CAPABILITIES,
     max(1, int(os.getenv("CAPABILITY_DISCOVERY_TOP_K", str(MAX_DISCOVERED_CAPABILITIES)))),
 )
-SKILL_TOP_K = max(0, int(os.getenv("CAPABILITY_DISCOVERY_SKILL_TOP_K", "2")))
+SKILL_TOP_K = max(1, int(os.getenv("CAPABILITY_DISCOVERY_SKILL_TOP_K", "3")))
 SKILL_MAX_DISTANCE = max(
     0.0,
     float(os.getenv("CAPABILITY_DISCOVERY_SKILL_MAX_DISTANCE", "0.5")),
@@ -339,7 +339,7 @@ def capability_discovery(
         tool_future = executor.submit(_discover_persisted_tools, query, query_embedding, allowed_tool_names)
         skill_future = executor.submit(
             _discover_skills, query_embedding,
-        ) if SKILL_TOP_K else None
+        )
         agent_future = executor.submit(
             _discover_agent_profiles,
             state,
@@ -416,18 +416,27 @@ def capability_discovery(
 def _discover_skills(
     query_embedding: list[float] | None,
 ) -> list[AvailableSkill]:
-    if query_embedding is None or not SKILL_TOP_K:
-        return []
+    repository = get_skill_repo()
+    skills = (
+        repository.list_skills(
+            query_embedding=query_embedding,
+            is_active=True,
+            limit=SKILL_TOP_K,
+            max_distance=SKILL_MAX_DISTANCE,
+        )
+        if query_embedding is not None
+        else []
+    )
+    if not skills:
+        skills = repository.list_skills(
+            is_active=True,
+            limit=SKILL_TOP_K,
+        )
     return [
         AvailableSkill(
             name=skill.name,
             description=skill.description,
             instructions=skill.instructions,
         )
-        for skill in get_skill_repo().list_skills(
-            query_embedding=query_embedding,
-            is_active=True,
-            limit=SKILL_TOP_K,
-            max_distance=SKILL_MAX_DISTANCE,
-        )
+        for skill in skills
     ]
