@@ -44,7 +44,10 @@ from capabilities.registry.constants import (
     TOOL_NAME_FILE_PROMOTE,
     TOOL_NAME_UPDATE_AGENT_STATE,
 )
-from agent_runtime.execution.message_history import append_execution_messages
+from agent_runtime.execution.message_history import (
+    append_evidence_retrieval_message,
+    append_execution_messages,
+)
 from capabilities.discovery.capability_discovery import capability_discovery
 from llm.chat_models import build_llm_for_stage
 from llm.conversation_model_config import PLANNER_STAGE
@@ -189,9 +192,15 @@ def execute_agent_tool(
     from agents.registry import agent_registry
 
     profile = delegated_tool.agent_profile
+    delegated_execution_context = deepcopy(agent_state.execution_context)
+    delegated_execution_context.conversation_context.messages = [
+        message
+        for message in delegated_execution_context.conversation_context.messages
+        if not message.metadata.get("steering")
+    ]
     delegated_run = AgentState.new(
         agent_profile=profile,
-        execution_context=deepcopy(agent_state.execution_context),
+        execution_context=delegated_execution_context,
         llm=build_llm_for_stage(
             execution_context=agent_state.execution_context, llm=agent_state.llm,
             agent=profile.scope, stage=PLANNER_STAGE, agent_profile=profile,
@@ -212,6 +221,7 @@ def execute_agent_tool(
         delegated_run.update_progress(NodeName.CAPABILITY_DISCOVERY, message="Discovering available capabilities")
     with bind_agent_context(delegated_run):
         try:
+            append_evidence_retrieval_message(delegated_run, args.get("evidence_ids", []))
             if delegated_run.agent_profile.execution_strategy == AgentExecutionStrategy.REACT:
                 delegated_run.inputs.discovered_capabilities = capability_discovery(
                     delegated_run, include_agents=False, query=delegated_run.inputs.task,

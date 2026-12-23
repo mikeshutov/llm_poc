@@ -121,6 +121,7 @@ def _news_search_tool_result(result: NewsSearchResponse) -> ToolResult:
     args_schema=GenericWebSearchArgs,
     description=(
         "Discovery tool for finding available public web pages relevant to a query. "
+        "It returns discovery metadata, not the full page content. "
         "Use web_fetch with a discovered URL to retrieve the page's detailed content. "
         "Use search_news for current or recent news."
     ),

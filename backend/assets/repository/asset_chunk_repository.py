@@ -73,7 +73,7 @@ class AssetChunkRepository:
                 JOIN assets a ON a.id = c.asset_id
                 WHERE c.asset_id = %s
                   AND c.chunk_index = 0
-                  AND (a.user_id IS NULL OR (%s IS NOT NULL AND a.user_id = %s))
+                  AND (a.user_id IS NULL OR ((%s)::text IS NOT NULL AND a.user_id = (%s)::text))
                 """,
                 (asset_id, user_id, user_id),
             )
@@ -99,7 +99,7 @@ class AssetChunkRepository:
         distinct = "DISTINCT ON (a.id)" if not asset_id else ""
         conditions = [
             "cfc.embedding <=> (%s)::vector <= %s",
-            "(a.user_id IS NULL OR (%s IS NOT NULL AND a.user_id = %s))",
+            "(a.user_id IS NULL OR ((%s)::text IS NOT NULL AND a.user_id = (%s)::text))",
         ]
         params: list = [query_embedding, query_embedding, float(os.getenv("MAX_CHUNK_DISTANCE", "0.7")), user_id, user_id]
         if asset_id:
