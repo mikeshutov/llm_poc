@@ -42,3 +42,8 @@ class ConversationMessage:
     def __post_init__(self) -> None:
         object.__setattr__(self, "payload", dict(self.payload) if isinstance(self.payload, dict) else {})
         object.__setattr__(self, "metadata", dict(self.metadata) if isinstance(self.metadata, dict) else {})
+        if self.embedding is not None:
+            if hasattr(self.embedding, "to_list"):
+                object.__setattr__(self, "embedding", self.embedding.to_list())
+            elif hasattr(self.embedding, "tolist"):
+                object.__setattr__(self, "embedding", self.embedding.tolist())
