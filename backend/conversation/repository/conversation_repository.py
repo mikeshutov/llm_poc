@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Optional, Sequence
+from typing import Any, Optional, Sequence
 from uuid import UUID
 
 import psycopg
@@ -25,11 +25,9 @@ from db.connection import get_connection
 from llm.conversation_model_config import DEFAULT_MODEL, DEFAULT_MODEL_PROVIDER
 from personalization.tone.models import TonePreferences
 from agent_runtime.constants import NodeName
+from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 from conversation.repository.message_repository import MessageRepository
 from conversation.repository.node_log_repository import NodeLogRepository
-
-if TYPE_CHECKING:
-    from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 
 
 class ConversationRepository:
@@ -161,19 +159,18 @@ class ConversationRepository:
         )
         return roundtrip
 
-    def _update_roundtrip(
+    def update_roundtrip(
         self,
         roundtrip_id: UUID,
-        *,
-        status: ConversationRoundtripStatus,
+        response: str,
+        payload: OrchestratorPayload,
         roundtrip_summary: Optional[str] = None,
         roundtrip_summary_embedding: Optional[list[float]] = None,
         metadata: dict[str, Any] | None = None,
-        assistant_response: str | None = None,
-        assistant_payload: dict[str, Any] | None = None,
+        status: ConversationRoundtripStatus = ConversationRoundtripStatus.COMPLETED,
         assistant_metadata: dict[str, Any] | None = None,
     ) -> ConversationRoundtrip:
-        """Update a roundtrip and atomically persist an optional terminal response."""
+        synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
         with self._conn.transaction():
             with self._conn.cursor(row_factory=dict_row) as cur:
                 cur.execute(
@@ -198,7 +195,7 @@ class ConversationRepository:
                 row = cur.fetchone()
                 assert row is not None
                 roundtrip = ConversationRoundtrip(**row)
-            if assistant_response is not None:
+            if status in {ConversationRoundtripStatus.COMPLETED, ConversationRoundtripStatus.FAILED}:
                 message_metadata = assistant_metadata
                 if message_metadata is None and status == ConversationRoundtripStatus.COMPLETED:
                     message_metadata = (
@@ -210,33 +207,11 @@ class ConversationRepository:
                     roundtrip_id,
                     kind=ConversationMessageKind.ASSISTANT,
                     role=ROLE_ASSISTANT,
-                    content=assistant_response,
-                    payload=assistant_payload,
+                    content=response,
+                    payload=synthesis_payload if status == ConversationRoundtripStatus.COMPLETED else None,
                     metadata=message_metadata,
                 )
         return roundtrip
-
-    def update_roundtrip(
-        self,
-        roundtrip_id: UUID,
-        response: str,
-        payload: OrchestratorPayload,
-        roundtrip_summary: Optional[str] = None,
-        roundtrip_summary_embedding: Optional[list[float]] = None,
-        metadata: dict[str, Any] | None = None,
-        status: ConversationRoundtripStatus = ConversationRoundtripStatus.COMPLETED,
-    ) -> ConversationRoundtrip:
-        synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
-        return self._update_roundtrip(
-            roundtrip_id,
-            status=status,
-            roundtrip_summary=roundtrip_summary,
-            roundtrip_summary_embedding=roundtrip_summary_embedding,
-            metadata=metadata,
-            assistant_response=response if status == ConversationRoundtripStatus.COMPLETED else None,
-            assistant_payload=synthesis_payload if status == ConversationRoundtripStatus.COMPLETED else None,
-            assistant_metadata=None,
-        )
 
     def fail_roundtrip(
         self,
@@ -249,11 +224,12 @@ class ConversationRepository:
         metadata = {"error": True}
         if error:
             metadata["error_detail"] = error[:2_000]
-        return self._update_roundtrip(
+        return self.update_roundtrip(
             roundtrip_id,
-            status=ConversationRoundtripStatus.FAILED,
+            response,
+            OrchestratorPayload(),
             metadata=metadata,
-            assistant_response=response,
+            status=ConversationRoundtripStatus.FAILED,
             assistant_metadata={"error": True},
         )
 
