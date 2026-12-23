@@ -94,6 +94,8 @@ def append_evidence_retrieval_message(state: AgentState, evidence_ids: list[str]
         return
 
     result = lookup_evidence.invoke({"evidence_ids": normalized_ids})
+    if not result.evidence:
+        return
     call_id = str(uuid4())
     result = result.model_copy(update={
         "tool_name": TOOL_NAME_LOOKUP_EVIDENCE,

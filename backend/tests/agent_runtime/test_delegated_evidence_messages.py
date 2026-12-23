@@ -49,3 +49,19 @@ def test_append_evidence_retrieval_message_ignores_empty_ids(agent_state_factory
 
     assert state.direct_tool_results == []
     assert state.reasoner_message_history == []
+
+
+def test_append_evidence_retrieval_message_ignores_empty_lookup_results(monkeypatch, agent_state_factory):
+    state = agent_state_factory()
+
+    class LookupTool:
+        @staticmethod
+        def invoke(_args):
+            return ToolResult(result={"evidence": []}, evidence=[])
+
+    monkeypatch.setattr(message_history, "lookup_evidence", LookupTool())
+
+    message_history.append_evidence_retrieval_message(state, ["missing-evidence"])
+
+    assert state.direct_tool_results == []
+    assert state.reasoner_message_history == []
