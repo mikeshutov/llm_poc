@@ -16,4 +16,5 @@ export const testConversation: Conversation = {
   title: "A test conversation",
   updatedAt: "Just now",
   messages: [testAssistantMessage],
+  status: "completed",
 }

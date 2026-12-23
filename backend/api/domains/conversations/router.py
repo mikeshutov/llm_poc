@@ -21,6 +21,8 @@ from common.logging import fetch_llm_trace_for_roundtrip
 from common.config import ROLE_ASSISTANT
 from llm.usage import build_llm_usage_payload
 from personalization.profile.repository.repo_factory import get_user_profile_repo
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
+from conversation.models.roundtrips import ConversationRoundtripStatus
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["Conversations"], dependencies=[Depends(get_current_user_id)])
 
@@ -38,6 +40,9 @@ def _to_conversation(value) -> Conversation:
         updated_at=iso(value.updated_at),
         model_provider=value.model_provider,
         model=value.model,
+        status=AgentLifecycleStatus.RUNNING.value
+        if value.status == ConversationRoundtripStatus.PENDING
+        else value.status,
     )
 
 

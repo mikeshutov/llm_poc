@@ -7,6 +7,13 @@ import { KEYBOARD_KEY } from "../../constants/keyboard-keys"
 import { useState, type ReactNode } from "react"
 import type { Conversation, UserProfile } from "../../types/domain"
 
+const CONVERSATION_STATUS_LABELS: Record<string, string | null> = {
+  waiting_for_input: "Waiting for input",
+  running: "Running",
+  failed: "Error",
+  completed: null,
+}
+
 type HeaderProps = {
   conversation: Conversation
   users: UserProfile[]
@@ -38,6 +45,8 @@ export function Header({
   const conversationTitle = conversation.title || DEFAULT_CONVERSATION_TITLE
   const conversationSummary = conversation.summary
   const hasConversationSummary = Boolean(conversationSummary?.trim())
+  const conversationStatus = conversation.status ?? "completed"
+  const conversationStatusLabel = CONVERSATION_STATUS_LABELS[conversationStatus] ?? null
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
       <div className="flex min-w-0 items-center gap-3">
@@ -80,9 +89,23 @@ export function Header({
               </Popover>
             )}
           </div>
-          {conversation.createdAt && (
-            <div className="mt-0.5 text-[10px] text-marble-faint">Started {formatDateTime(conversation.createdAt)}</div>
-          )}
+          <div className="mt-0.5 flex items-center gap-2 text-[10px] text-marble-faint">
+            {conversation.createdAt && <span>Started {formatDateTime(conversation.createdAt)}</span>}
+            {conversationStatusLabel && (
+              <span
+                aria-label={`Conversation status: ${conversationStatusLabel}`}
+                className={
+                  conversation.status === "waiting_for_input"
+                    ? "text-amber-300"
+                    : conversation.status === "failed"
+                      ? "text-red-300"
+                      : "text-emerald-300"
+                }
+              >
+                {conversationStatusLabel}
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <div className="relative ml-auto">

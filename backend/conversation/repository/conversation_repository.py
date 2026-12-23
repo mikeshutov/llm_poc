@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Optional, Sequence
+from typing import Any, Optional, Sequence
 from uuid import UUID
 
 import psycopg
@@ -25,11 +25,9 @@ from db.connection import get_connection
 from llm.conversation_model_config import DEFAULT_MODEL, DEFAULT_MODEL_PROVIDER
 from personalization.tone.models import TonePreferences
 from agent_runtime.constants import NodeName
+from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 from conversation.repository.message_repository import MessageRepository
 from conversation.repository.node_log_repository import NodeLogRepository
-
-if TYPE_CHECKING:
-    from agent_runtime.models.orchestrator_payload import OrchestratorPayload
 
 
 class ConversationRepository:
@@ -170,42 +168,49 @@ class ConversationRepository:
         roundtrip_summary_embedding: Optional[list[float]] = None,
         metadata: dict[str, Any] | None = None,
         status: ConversationRoundtripStatus = ConversationRoundtripStatus.COMPLETED,
+        assistant_metadata: dict[str, Any] | None = None,
     ) -> ConversationRoundtrip:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                UPDATE conversation_roundtrip
-                SET status = %s,
-                    roundtrip_summary = COALESCE(%s, roundtrip_summary),
-                    roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
-                    metadata = metadata || %s,
-                    updated_at = now()
-                WHERE id = %s
-                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
-                """,
-                (
-                    status.value,
-                    roundtrip_summary,
-                    roundtrip_summary_embedding,
-                    Jsonb(metadata or {}),
-                    roundtrip_id,
-                ),
-            )
-            row = cur.fetchone()
-            assert row is not None
-            roundtrip = ConversationRoundtrip(**row)
-        if status != ConversationRoundtripStatus.COMPLETED:
-            return roundtrip
         synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
-        model = roundtrip.model
-        self._message_repo.create_message(
-            roundtrip_id,
-            kind=ConversationMessageKind.ASSISTANT,
-                role=ROLE_ASSISTANT,
-            content=response,
-            payload=synthesis_payload,
-            metadata={"provider": roundtrip.model_provider, "model": model} if model else {},
-        )
+        with self._conn.transaction():
+            with self._conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(
+                    """
+                    UPDATE conversation_roundtrip
+                    SET status = %s,
+                        roundtrip_summary = COALESCE(%s, roundtrip_summary),
+                        roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
+                        metadata = metadata || %s,
+                        updated_at = now()
+                    WHERE id = %s
+                    RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
+                    """,
+                    (
+                        status.value,
+                        roundtrip_summary,
+                        roundtrip_summary_embedding,
+                        Jsonb(metadata or {}),
+                        roundtrip_id,
+                    ),
+                )
+                row = cur.fetchone()
+                assert row is not None
+                roundtrip = ConversationRoundtrip(**row)
+            if status in {ConversationRoundtripStatus.COMPLETED, ConversationRoundtripStatus.FAILED}:
+                message_metadata = assistant_metadata
+                if message_metadata is None and status == ConversationRoundtripStatus.COMPLETED:
+                    message_metadata = (
+                        {"provider": roundtrip.model_provider, "model": roundtrip.model}
+                        if roundtrip.model
+                        else {}
+                    )
+                self._message_repo.create_message(
+                    roundtrip_id,
+                    kind=ConversationMessageKind.ASSISTANT,
+                    role=ROLE_ASSISTANT,
+                    content=response,
+                    payload=synthesis_payload if status == ConversationRoundtripStatus.COMPLETED else None,
+                    metadata=message_metadata,
+                )
         return roundtrip
 
     def get_roundtrip(
@@ -256,13 +261,26 @@ class ConversationRepository:
                 SELECT c.id, c.user_id, c.title, c.created_at, c.updated_at, c.metadata, c.tone_state,
                        c.summary, c.summary_embedding,
                        COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
-                       COALESCE(cmd.model, up.default_model, %s) AS model
+                       COALESCE(cmd.model, up.default_model, %s) AS model,
+                       COALESCE(latest_rt.status, %s) AS status
                 FROM conversation c
                 LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
                 LEFT JOIN user_profile up ON up.user_id = c.user_id
+                LEFT JOIN LATERAL (
+                    SELECT rt.status
+                    FROM conversation_roundtrip rt
+                    WHERE rt.conversation_id = c.id
+                    ORDER BY rt.message_index DESC
+                    LIMIT 1
+                ) latest_rt ON TRUE
                 WHERE {where_clause}{order_clause}
                 """,
-                (DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, lookup_id),
+                (
+                    DEFAULT_MODEL_PROVIDER,
+                    DEFAULT_MODEL,
+                    ConversationRoundtripStatus.COMPLETED.value,
+                    lookup_id,
+                ),
             )
             row = cur.fetchone()
             return Conversation(**row) if row else None
@@ -339,16 +357,29 @@ class ConversationRepository:
                 SELECT c.id, c.user_id, c.created_at, c.updated_at, c.metadata, c.title, c.tone_state,
                        c.summary, c.summary_embedding,
                        COALESCE(cmd.provider, up.default_model_provider, %s) AS model_provider,
-                       COALESCE(cmd.model, up.default_model, %s) AS model
+                       COALESCE(cmd.model, up.default_model, %s) AS model,
+                       COALESCE(latest_rt.status, %s) AS status
                 FROM conversation c
                 LEFT JOIN conversation_model_default cmd ON cmd.conversation_id = c.id
                 LEFT JOIN user_profile up ON up.user_id = c.user_id
+                LEFT JOIN LATERAL (
+                    SELECT rt.status
+                    FROM conversation_roundtrip rt
+                    WHERE rt.conversation_id = c.id
+                    ORDER BY rt.message_index DESC
+                    LIMIT 1
+                ) latest_rt ON TRUE
                 WHERE c.user_id = %s
                   {cursor_filter}
                 ORDER BY c.updated_at DESC
                 LIMIT %s
                 """,
-                [DEFAULT_MODEL_PROVIDER, DEFAULT_MODEL, *params],
+                [
+                    DEFAULT_MODEL_PROVIDER,
+                    DEFAULT_MODEL,
+                    ConversationRoundtripStatus.COMPLETED.value,
+                    *params,
+                ],
             )
             rows = cur.fetchall()
             return [Conversation(**r) for r in rows]

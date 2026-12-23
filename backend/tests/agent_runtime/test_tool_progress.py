@@ -76,8 +76,8 @@ def test_executor_uses_registered_progress_before_running_tools(
 def test_runtime_progress_resets_the_previous_tool_label(agent_state_factory):
     state = agent_state_factory()
     state.update_progress(NodeName.EXECUTOR, message="Reading records")
-    state.update_progress(NodeName.REASONER, message="Reviewing your request")
-    assert state.progress.message == "Reviewing your request"
+    state.update_progress(NodeName.REASONER, message="Reasoning about your request")
+    assert state.progress.message == "Reasoning about your request"
 
 
 def test_tool_message_is_preserved_when_reloading(

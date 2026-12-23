@@ -96,6 +96,42 @@ export function Sidebar({
                   <div className="truncate text-xs font-medium">{conversation.title}</div>
                   <div className="mt-0.5 text-[10px] text-marble-faint">{formatDateTime(conversation.updatedAt)}</div>
                 </button>
+                {conversation.status !== "completed" && (
+                  <span
+                    aria-label={
+                      conversation.status === "waiting_for_input"
+                        ? "Question pending"
+                        : conversation.status === "failed"
+                          ? "Error"
+                          : "Running"
+                    }
+                    className={classNames(
+                      "mr-2 flex shrink-0 items-center gap-1 text-[10px] font-bold",
+                      conversation.status === "waiting_for_input"
+                        ? "text-amber-400"
+                        : conversation.status === "failed"
+                          ? "text-red-400"
+                          : "text-emerald-400",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={classNames(
+                        "h-1.5 w-1.5 rounded-full",
+                        conversation.status === "waiting_for_input"
+                          ? "bg-amber-400"
+                          : conversation.status === "failed"
+                            ? "bg-red-400"
+                            : "bg-emerald-400",
+                      )}
+                    />
+                    {conversation.status === "waiting_for_input"
+                      ? "Question pending"
+                      : conversation.status === "failed"
+                        ? "Error"
+                        : "Running"}
+                  </span>
+                )}
                 <div className="hidden pr-1 group-hover:flex">
                   <Button
                     aria-label={`Delete ${conversation.title}`}

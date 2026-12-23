@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Optional
 from uuid import UUID
 
+from agent_runtime.models.agent_lifecycle import AgentLifecycleStatus
 from pydantic import BaseModel, ConfigDict, Field
 
 from personalization.tone.models import TonePreferences
@@ -31,6 +32,7 @@ class Conversation:
     updated_at: str = ""
     model_provider: str | None = None
     model: str | None = None
+    status: AgentLifecycleStatus = AgentLifecycleStatus.COMPLETED
 
     def __post_init__(self) -> None:
         self.metadata = ConversationMetadata.model_validate(self.metadata)

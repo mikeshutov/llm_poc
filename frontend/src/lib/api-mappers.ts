@@ -39,6 +39,7 @@ export function toConversation(
     modelInherited: modelConfig?.inherited,
     modelProvider: conversation.model_provider ?? modelConfig?.provider ?? undefined,
     model: conversation.model ?? modelConfig?.model ?? undefined,
+    status: conversation.status ?? "completed",
   }
 }
 

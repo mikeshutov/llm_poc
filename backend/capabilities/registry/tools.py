@@ -176,8 +176,8 @@ MEMORY_TOOLS = [
 ASSET_TOOLS = [Tool(search_asset_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_ASSET_DETAILS, cache_policy=ToolCachePolicy(300, is_user_specific=True)), Tool(get_file_by_id, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, cache_policy=ToolCachePolicy(300, is_user_specific=True))]
 WRITING_TOOLS: list[Tool] = []
 FILE_READ_TOOLS = [
-    Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=5),
-    Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=3),
+    Tool(file_read, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=6),
+    Tool(file_search, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_FILE, version=5),
 ]
 FILE_COMMON_TOOLS = [
     Tool(file_write, result_type=TOOL_RESULT_TYPE_WORKSPACE_FILE, version=2),
