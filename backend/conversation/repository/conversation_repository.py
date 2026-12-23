@@ -161,6 +161,61 @@ class ConversationRepository:
         )
         return roundtrip
 
+    def _update_roundtrip(
+        self,
+        roundtrip_id: UUID,
+        *,
+        status: ConversationRoundtripStatus,
+        roundtrip_summary: Optional[str] = None,
+        roundtrip_summary_embedding: Optional[list[float]] = None,
+        metadata: dict[str, Any] | None = None,
+        assistant_response: str | None = None,
+        assistant_payload: dict[str, Any] | None = None,
+        assistant_metadata: dict[str, Any] | None = None,
+    ) -> ConversationRoundtrip:
+        """Update a roundtrip and atomically persist an optional terminal response."""
+        with self._conn.transaction():
+            with self._conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(
+                    """
+                    UPDATE conversation_roundtrip
+                    SET status = %s,
+                        roundtrip_summary = COALESCE(%s, roundtrip_summary),
+                        roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
+                        metadata = metadata || %s,
+                        updated_at = now()
+                    WHERE id = %s
+                    RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
+                    """,
+                    (
+                        status.value,
+                        roundtrip_summary,
+                        roundtrip_summary_embedding,
+                        Jsonb(metadata or {}),
+                        roundtrip_id,
+                    ),
+                )
+                row = cur.fetchone()
+                assert row is not None
+                roundtrip = ConversationRoundtrip(**row)
+            if assistant_response is not None:
+                message_metadata = assistant_metadata
+                if message_metadata is None and status == ConversationRoundtripStatus.COMPLETED:
+                    message_metadata = (
+                        {"provider": roundtrip.model_provider, "model": roundtrip.model}
+                        if roundtrip.model
+                        else {}
+                    )
+                self._message_repo.create_message(
+                    roundtrip_id,
+                    kind=ConversationMessageKind.ASSISTANT,
+                    role=ROLE_ASSISTANT,
+                    content=assistant_response,
+                    payload=assistant_payload,
+                    metadata=message_metadata,
+                )
+        return roundtrip
+
     def update_roundtrip(
         self,
         roundtrip_id: UUID,
@@ -171,42 +226,17 @@ class ConversationRepository:
         metadata: dict[str, Any] | None = None,
         status: ConversationRoundtripStatus = ConversationRoundtripStatus.COMPLETED,
     ) -> ConversationRoundtrip:
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                UPDATE conversation_roundtrip
-                SET status = %s,
-                    roundtrip_summary = COALESCE(%s, roundtrip_summary),
-                    roundtrip_summary_embedding = COALESCE((%s)::vector, roundtrip_summary_embedding),
-                    metadata = metadata || %s,
-                    updated_at = now()
-                WHERE id = %s
-                RETURNING id, conversation_id, message_index, status, roundtrip_summary, roundtrip_summary_embedding, created_at, metadata, model_provider, model
-                """,
-                (
-                    status.value,
-                    roundtrip_summary,
-                    roundtrip_summary_embedding,
-                    Jsonb(metadata or {}),
-                    roundtrip_id,
-                ),
-            )
-            row = cur.fetchone()
-            assert row is not None
-            roundtrip = ConversationRoundtrip(**row)
-        if status != ConversationRoundtripStatus.COMPLETED:
-            return roundtrip
         synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
-        model = roundtrip.model
-        self._message_repo.create_message(
+        return self._update_roundtrip(
             roundtrip_id,
-            kind=ConversationMessageKind.ASSISTANT,
-                role=ROLE_ASSISTANT,
-            content=response,
-            payload=synthesis_payload,
-            metadata={"provider": roundtrip.model_provider, "model": model} if model else {},
+            status=status,
+            roundtrip_summary=roundtrip_summary,
+            roundtrip_summary_embedding=roundtrip_summary_embedding,
+            metadata=metadata,
+            assistant_response=response if status == ConversationRoundtripStatus.COMPLETED else None,
+            assistant_payload=synthesis_payload if status == ConversationRoundtripStatus.COMPLETED else None,
+            assistant_metadata=None,
         )
-        return roundtrip
 
     def fail_roundtrip(
         self,
@@ -219,30 +249,13 @@ class ConversationRepository:
         metadata = {"error": True}
         if error:
             metadata["error_detail"] = error[:2_000]
-        with self._conn.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """
-                UPDATE conversation_roundtrip
-                SET status = %s,
-                    metadata = metadata || %s,
-                    updated_at = now()
-                WHERE id = %s
-                RETURNING id, conversation_id, message_index, status, roundtrip_summary,
-                          roundtrip_summary_embedding, created_at, metadata, model_provider, model
-                """,
-                (ConversationRoundtripStatus.FAILED.value, Jsonb(metadata), roundtrip_id),
-            )
-            row = cur.fetchone()
-            assert row is not None
-            roundtrip = ConversationRoundtrip(**row)
-        self._message_repo.create_message(
+        return self._update_roundtrip(
             roundtrip_id,
-            kind=ConversationMessageKind.ASSISTANT,
-            role=ROLE_ASSISTANT,
-            content=response,
-            metadata={"error": True},
+            status=ConversationRoundtripStatus.FAILED,
+            metadata=metadata,
+            assistant_response=response,
+            assistant_metadata={"error": True},
         )
-        return roundtrip
 
     def get_roundtrip(
         self,

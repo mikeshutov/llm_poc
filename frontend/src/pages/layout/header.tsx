@@ -7,6 +7,13 @@ import { KEYBOARD_KEY } from "../../constants/keyboard-keys"
 import { useState, type ReactNode } from "react"
 import type { Conversation, UserProfile } from "../../types/domain"
 
+const CONVERSATION_STATUS_LABELS: Record<string, string | null> = {
+  waiting_for_input: "Waiting for input",
+  running: "Running",
+  failed: "Error",
+  completed: null,
+}
+
 type HeaderProps = {
   conversation: Conversation
   users: UserProfile[]
@@ -38,14 +45,8 @@ export function Header({
   const conversationTitle = conversation.title || DEFAULT_CONVERSATION_TITLE
   const conversationSummary = conversation.summary
   const hasConversationSummary = Boolean(conversationSummary?.trim())
-  const conversationStatusLabel =
-    conversation.status === "waiting_for_input"
-      ? "Waiting for input"
-      : conversation.status === "running"
-        ? "Running"
-        : conversation.status === "failed"
-          ? "Error"
-          : null
+  const conversationStatus = conversation.status ?? "completed"
+  const conversationStatusLabel = CONVERSATION_STATUS_LABELS[conversationStatus] ?? null
   return (
     <header className="flex h-16 items-center justify-between border-b border-border px-5 sm:px-8">
       <div className="flex min-w-0 items-center gap-3">
