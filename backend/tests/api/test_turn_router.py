@@ -40,7 +40,16 @@ def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
             assert requested_id == conversation_id
             return SimpleNamespace(user_id="user-1")
 
-        def create_pending_roundtrip(self, requested_id, query, *, model_provider=None, model=None, metadata=None):
+        def create_pending_roundtrip(
+            self,
+            requested_id,
+            query,
+            *,
+            model_provider=None,
+            model=None,
+            metadata=None,
+            user_message_metadata=None,
+        ):
             self.created = {
                 "conversation_id": requested_id,
                 "query": query,
@@ -75,6 +84,7 @@ def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
 
     monkeypatch.setattr(router, "get_conversation_repo", lambda: repo)
     monkeypatch.setattr(router, "get_conversation_model_config_repo", lambda: model_config_repo)
+    monkeypatch.setattr(router, "get_asset_repo", lambda: SimpleNamespace(get_file=lambda *args, **kwargs: None))
     monkeypatch.setattr(router, "fetch_llm_trace_for_roundtrip", lambda _: [])
 
     turn = router.create_turn(
@@ -87,6 +97,62 @@ def test_create_turn_persists_resolved_model_on_pending_roundtrip(monkeypatch):
     assert repo.created["model"] == model
     assert repo.created["model_provider"] == "openai"
     assert turn.model == model
+
+
+def test_create_turn_persists_uploaded_file_context(monkeypatch):
+    conversation_id = uuid4()
+    roundtrip_id = uuid4()
+    asset_id = uuid4()
+    captured = {}
+
+    class FakeRepo:
+        def get_conversation(self, requested_id):
+            return SimpleNamespace(user_id="user-1")
+
+        def list_roundtrips(self, *args, **kwargs):
+            return []
+
+        def create_pending_roundtrip(self, requested_id, query, **kwargs):
+            captured.update(query=query, kwargs=kwargs)
+            return ConversationRoundtrip(
+                id=roundtrip_id,
+                conversation_id=requested_id,
+                message_index=0,
+                metadata=kwargs.get("metadata") or {},
+                status=ConversationRoundtripStatus.PENDING,
+            )
+
+    class FakeAssetRepo:
+        @staticmethod
+        def get_file(requested_id, *, user_id, origin):
+            assert requested_id == asset_id
+            assert user_id == "user-1"
+            assert origin == router.AssetOrigin.UPLOADED
+            return SimpleNamespace(id=asset_id, name="photo.png", mime_type="image/png")
+
+    monkeypatch.setattr(router, "get_conversation_repo", lambda: FakeRepo())
+    monkeypatch.setattr(router, "get_asset_repo", lambda: FakeAssetRepo())
+    monkeypatch.setattr(router, "get_conversation_model_config_repo", lambda: SimpleNamespace(
+        resolve=lambda _: SimpleNamespace(provider="openai", model="test-model")
+    ))
+    monkeypatch.setattr(router, "fetch_llm_trace_for_roundtrip", lambda _: [])
+
+    router.create_turn(
+        conversation_id,
+        TurnCreate(query="Describe this image", asset_ids=[asset_id]),
+        SimpleNamespace(add_task=lambda *args, **kwargs: None),
+        "user-1",
+    )
+
+    expected_attachment = {
+        "attachments": [{
+            "asset_id": str(asset_id),
+            "filename": "photo.png",
+            "content_type": "image/png",
+        }]
+    }
+    assert captured["kwargs"]["metadata"] == expected_attachment
+    assert captured["kwargs"]["user_message_metadata"] == expected_attachment
 
 
 def test_create_turn_appends_steering_to_the_active_roundtrip(monkeypatch):

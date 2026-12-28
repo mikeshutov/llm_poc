@@ -132,11 +132,12 @@ export function Sidebar({
                         : "Running"}
                   </span>
                 )}
-                <div className="hidden pr-1 group-hover:flex">
+                <div className="pointer-events-none absolute right-1 top-1/2 z-10 hidden -translate-y-1/2 items-center rounded-md bg-charcoal/95 group-hover:flex">
                   <Button
                     aria-label={`Delete ${conversation.title}`}
                     size="icon"
                     variant="ghost"
+                    className="pointer-events-auto text-marble hover:bg-marble/15 hover:text-marble"
                     onClick={() => setPendingDelete(conversation)}
                   >
                     <Trash2 size={13} />

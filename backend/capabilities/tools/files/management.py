@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import mimetypes
 import os
+import re
 from pathlib import Path
 from uuid import UUID
 
@@ -92,6 +93,15 @@ def _chunks(content: str) -> list[str]:
         chunk_overlap=100,
     )
     return splitter.split_text(content)
+
+
+def _document_paragraphs(content: str) -> list[str]:
+    """Split extracted document text into paragraphs without losing its wording."""
+    return [
+        " ".join(line.strip() for line in paragraph.splitlines() if line.strip())
+        for paragraph in re.split(r"\r?\n\s*\r?\n", content)
+        if paragraph.strip()
+    ]
 
 
 def _index(file_id: UUID, content: str) -> None:

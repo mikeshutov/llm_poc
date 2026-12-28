@@ -67,7 +67,7 @@ export type Message = {
   content: string
   createdAt: string
   roundtripId?: string
-  attachments?: { name: string; type: string; status: AttachmentStatus }[]
+  attachments?: { assetId?: string; name: string; type: string; status: AttachmentStatus }[]
   resultBlocks?: ResultBlock[]
   sources?: Source[]
   feedback?: FeedbackValue

@@ -1,4 +1,4 @@
-import { apiRequest } from "./client"
+import { apiBlob, apiRequest } from "./client"
 import type { components } from "./generated"
 
 export const fileApi = {
@@ -9,4 +9,5 @@ export const fileApi = {
     return apiRequest<components["schemas"]["Asset"]>("/api/v1/files", { method: "POST", headers: {}, body })
   },
   remove: (id: string) => apiRequest<void>(`/api/v1/files/${id}`, { method: "DELETE" }),
+  content: (id: string) => apiBlob(`/api/v1/files/${id}/content`),
 }

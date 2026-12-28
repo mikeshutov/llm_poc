@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { MESSAGE_ROLE_THINKING, MESSAGE_ROLE_USER } from "../../constants/message-roles"
 import type { FeedbackValue } from "../../constants/domain-values"
 import { AssistantResult } from "./assistant-result"
@@ -9,6 +9,57 @@ import { formatDateTime } from "../../lib/date"
 import type { Message, Source } from "../../types/domain"
 import { SpeakerHeading } from "../ui/speaker-heading"
 import { Badge } from "../ui/badge"
+import { Dialog } from "../ui/dialog"
+import { Paperclip } from "lucide-react"
+import { fileApi } from "../../api"
+
+function AttachmentPreview({ attachment }: { attachment: NonNullable<Message["attachments"]>[number] }) {
+  const [previewUrl, setPreviewUrl] = useState<string>()
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const isImage = attachment.type.startsWith("image/")
+
+  useEffect(() => {
+    if (!isImage || !attachment.assetId) return
+    let objectUrl: string | undefined
+    let cancelled = false
+    void fileApi
+      .content(attachment.assetId)
+      .then((blob) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setPreviewUrl(objectUrl)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [attachment.assetId, isImage])
+
+  return (
+    <div className="flex max-w-48 flex-col overflow-hidden rounded-md border border-marble/15 bg-charcoal/40">
+      {previewUrl ? (
+        <button
+          type="button"
+          className="cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warm-accent"
+          onClick={() => setPreviewOpen(true)}
+          aria-label={`Preview ${attachment.name}`}
+        >
+          <img src={previewUrl} alt={attachment.name} className="h-24 w-48 object-cover" />
+        </button>
+      ) : null}
+      <div className="flex items-center gap-1.5 px-2 py-1 text-xs text-marble-dim">
+        <Paperclip size={12} />
+        <span className="truncate" title={attachment.name}>
+          {attachment.name}
+        </span>
+      </div>
+      <Dialog open={previewOpen} title={attachment.name} onClose={() => setPreviewOpen(false)}>
+        {previewUrl && <img src={previewUrl} alt={attachment.name} className="max-h-[70vh] w-full object-contain" />}
+      </Dialog>
+    </div>
+  )
+}
 
 type MessageListProps = {
   messages: Message[]
@@ -69,7 +120,19 @@ export function MessageList({ messages, onFeedback, onReplay }: MessageListProps
                       )}
                     </SpeakerHeading>
                     {message.role === MESSAGE_ROLE_USER ? (
-                      <p className="whitespace-pre-wrap leading-6">{message.content}</p>
+                      <>
+                        <p className="whitespace-pre-wrap leading-6">{message.content}</p>
+                        {message.attachments?.length ? (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {message.attachments.map((attachment) => (
+                              <AttachmentPreview
+                                key={`${message.id}-${attachment.assetId ?? attachment.name}`}
+                                attachment={attachment}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                      </>
                     ) : (
                       <>
                         <AssistantResult blocks={message.resultBlocks} content={message.content} />
