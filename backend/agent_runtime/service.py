@@ -177,10 +177,6 @@ def run_request_orchestrator_for_query(
     execution_progress = AgentStateRepository().get_state(roundtrip_id=roundtrip.id) or {}
     waiting_for_input = execution_progress.get("status") == AgentLifecycleStatus.WAITING_FOR_INPUT.value
 
-    # A lifecycle failure can occur after the reasoner has already produced a
-    # usable response (for example, during a later bookkeeping step). Never
-    # replace that response with the generic failure message; only classify the
-    # roundtrip as failed when no user-visible response was produced.
     if not waiting_for_input and not orchestrator_result.raw_response.strip():
         roundtrip = repo.update_roundtrip(
             roundtrip.id,
