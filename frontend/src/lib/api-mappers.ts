@@ -1,5 +1,5 @@
 import { MESSAGE_ROLE_ASSISTANT, MESSAGE_ROLE_USER } from "../constants/message-roles"
-import { DEFAULT_CONVERSATION_TITLE, RESULT_BLOCK_KIND } from "../constants/domain-values"
+import { ATTACHMENT_STATUS, DEFAULT_CONVERSATION_TITLE, RESULT_BLOCK_KIND } from "../constants/domain-values"
 import type { components } from "../api/generated"
 import type { Agent, Conversation, Evidence, Message, ResultBlock, UserProfile } from "../types/domain"
 
@@ -56,8 +56,24 @@ export function toMessage(message: components["schemas"]["Message"]): Message {
       total_latency_ms?: number
       computed_total_cost?: string
     }
+    attachments?: { asset_id?: string; filename?: string; content_type?: string }[]
   }
   const usage = metadata.usage
+  const attachments = Array.isArray(metadata.attachments)
+    ? metadata.attachments.flatMap((attachment) =>
+        typeof attachment.filename === "string" && attachment.filename.trim()
+          ? [
+              {
+                assetId: typeof attachment.asset_id === "string" ? attachment.asset_id : undefined,
+                name: attachment.filename,
+                type:
+                  typeof attachment.content_type === "string" ? attachment.content_type : "application/octet-stream",
+                status: ATTACHMENT_STATUS.READY,
+              },
+            ]
+          : [],
+      )
+    : []
   const mappedMetadata = {
     steering: metadata.steering,
     provider: metadata.provider,
@@ -80,6 +96,7 @@ export function toMessage(message: components["schemas"]["Message"]): Message {
     role: message.role === MESSAGE_ROLE_USER ? MESSAGE_ROLE_USER : MESSAGE_ROLE_ASSISTANT,
     content: message.content,
     createdAt: message.created_at ?? new Date().toISOString(),
+    attachments: attachments.length ? attachments : undefined,
     metadata: metadata.steering || usage || metadata.model ? mappedMetadata : undefined,
     resultBlocks: toResultBlocks(payload, [], message.content),
     sources: toSources(payload),

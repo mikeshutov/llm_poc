@@ -54,7 +54,12 @@ def _project_context_message(message: ConversationMessage) -> dict:
     }
 
 
-def build_roundtrip_context(conversation_id: str, limit: int = 5) -> ConversationContext:
+def build_roundtrip_context(
+    conversation_id: str,
+    limit: int = 5,
+    *,
+    include_roundtrip_id: UUID | None = None,
+) -> ConversationContext:
     # Rebuild the Pydantic schema so ConversationContext accepts the current
     # ConversationMessage class rather than a class object from a prior reload.
     ConversationContext.model_rebuild(force=True)
@@ -73,7 +78,13 @@ def build_roundtrip_context(conversation_id: str, limit: int = 5) -> Conversatio
     # returns this result in chronological order even
     # when newest_first=True is used to select the most recent window. Keep
     # the selected window in oldest-to-newest order for the LLM message list.
-    for roundtrip in conversation_roundtrips:
+    selected_roundtrip_ids = {roundtrip.id for roundtrip in conversation_roundtrips}
+    roundtrips = list(conversation_roundtrips)
+    if include_roundtrip_id is not None and include_roundtrip_id not in selected_roundtrip_ids:
+        roundtrips.append(conversation_repository.get_roundtrip(include_roundtrip_id))
+        roundtrips = [roundtrip for roundtrip in roundtrips if roundtrip is not None]
+
+    for roundtrip in roundtrips:
         roundtrip_messages = get_message_repo().list_messages(
             roundtrip.id,
             include_internal=True,

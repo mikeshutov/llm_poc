@@ -127,9 +127,11 @@ export function useAppState() {
   const conversationsQuery = useConversationsQuery(sessionUserId)
   const conversations = useMemo(() => flattenConversations(conversationsQuery.data), [conversationsQuery.data])
   const resolvedActiveId = activeId || conversations[0]?.id || ""
-  const busy = processingConversationIds.has(resolvedActiveId)
+  const activeSummary = conversations.find((conversation) => conversation.id === resolvedActiveId)
+  const locallyProcessing = processingConversationIds.has(resolvedActiveId)
   const messageQuery = useConversationMessagesQuery(sessionUserId, resolvedActiveId)
   const latestRoundtrip = messageQuery.data?.pages[0]?.items.at(-1)
+  const busy = locallyProcessing || activeSummary?.status === "running" || latestRoundtrip?.status === "pending"
   const waitingTurnId = latestRoundtrip?.status === TURN_STATUS.WAITING_FOR_INPUT ? latestRoundtrip.roundtrip_id : null
   const questionsQuery = useTurnQuestionsQuery(waitingTurnId)
   const modelQuery = useConversationModelQuery(sessionUserId, resolvedActiveId)
@@ -144,7 +146,6 @@ export function useAppState() {
     [profile, users],
   )
   const serverMessages = useMemo(() => flattenMessages(messageQuery.data), [messageQuery.data])
-  const activeSummary = conversations.find((conversation) => conversation.id === resolvedActiveId)
   const persistedAssistantRoundtripIds = useMemo(
     () =>
       new Set(
@@ -277,7 +278,7 @@ export function useAppState() {
 
   useEffect(() => {
     const pendingRoundtrip = latestRoundtrip
-    if (!resolvedActiveId || !pendingRoundtrip || pendingRoundtrip.status !== "pending" || busy) return
+    if (!resolvedActiveId || !pendingRoundtrip || pendingRoundtrip.status !== "pending" || locallyProcessing) return
     if (
       selectedStreamRef.current?.conversationId === resolvedActiveId &&
       selectedStreamRef.current.turnId === pendingRoundtrip.roundtrip_id
@@ -294,6 +295,22 @@ export function useAppState() {
     void waitForSelectedTurn(pendingRoundtrip.roundtrip_id, controller.signal)
       .then(async (turn) => {
         if (turn.status === TURN_STATUS.COMPLETED) {
+          updateConversationStatus(resolvedActiveId, "completed")
+          const sources = await turnApi.sources(turn.turn_id).catch(() => [])
+          const assistant = toAssistantMessage(turn, sources)
+          if (assistant) {
+            setOptimisticMessages((current) => {
+              const messages = current[resolvedActiveId] ?? []
+              if (
+                messages.some(
+                  (message) => message.role === MESSAGE_ROLE_ASSISTANT && message.roundtripId === turn.turn_id,
+                )
+              ) {
+                return current
+              }
+              return { ...current, [resolvedActiveId]: [...messages, assistant] }
+            })
+          }
           await Promise.all([
             queryClient.refetchQueries({
               queryKey: appQueryKeys.conversationMessages(sessionUserId ?? "", resolvedActiveId),
@@ -312,7 +329,15 @@ export function useAppState() {
       controller.abort()
       if (selectedStreamRef.current?.controller === controller) selectedStreamRef.current = null
     }
-  }, [busy, latestRoundtrip, queryClient, resolvedActiveId, sessionUserId, waitForSelectedTurn])
+  }, [
+    latestRoundtrip,
+    locallyProcessing,
+    queryClient,
+    resolvedActiveId,
+    sessionUserId,
+    updateConversationStatus,
+    waitForSelectedTurn,
+  ])
 
   const sendMessage = async (text: string, file?: File, questionsAllowed = false) => {
     setProgressStatus(undefined)
@@ -593,7 +618,7 @@ export function useAppState() {
     saveUserModel,
     uploadUserFile,
     deleteUserFile,
-    progressStatus,
+    progressStatus: progressStatus ?? (busy ? "Working on your request" : undefined),
     pendingQuestions: displayedQuestions,
     answerQuestion,
     allowQuestions,

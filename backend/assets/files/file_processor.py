@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from hashlib import sha256
 
 import io
+from pathlib import Path
+from uuid import uuid4
 
 import pdfplumber
 from docx import Document
@@ -46,7 +48,10 @@ def process_uploaded_file(
     *,
     user_id: str | None = None,
 ) -> tuple[str, str, list[str]]:
-    file_path = str(scoped_file_path(file.name, user_id=user_id))
+    original_name = Path(file.name).name
+    original_path = Path(original_name)
+    stored_name = f"{original_path.stem}_{uuid4().hex[:8]}{original_path.suffix}"
+    file_path = str(scoped_file_path(stored_name, user_id=user_id))
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     with open(file_path, "wb") as f:
         f.write(file.raw_bytes)
@@ -68,7 +73,6 @@ def process_uploaded_file(
     else:
         chunks = [file.raw_bytes.decode(UTF8_ENCODING, errors="replace")]
 
-    stored_name = os.path.basename(file_path)
     saved_file = AssetRepository().create_file(
         name=stored_name,
         storage_path=file_path,

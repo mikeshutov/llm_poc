@@ -33,6 +33,28 @@ logger = logging.getLogger(__name__)
 FAILURE_RESPONSE = "The request could not be completed. Please try again."
 
 
+def _build_task_with_attachments(user_query: str, roundtrip_metadata: dict | None) -> str:
+    attachments = (roundtrip_metadata or {}).get("attachments", [])
+    if not isinstance(attachments, list) or not attachments:
+        return user_query
+
+    attachment_lines = []
+    for attachment in attachments:
+        if not isinstance(attachment, dict):
+            continue
+        filename = attachment.get("filename")
+        asset_id = attachment.get("asset_id")
+        if not isinstance(filename, str) or not filename.strip():
+            continue
+        line = f"- {filename.strip()}"
+        if isinstance(asset_id, str) and asset_id.strip():
+            line += f" (asset_id: {asset_id.strip()})"
+        attachment_lines.append(line)
+    if not attachment_lines:
+        return user_query
+    return f"{user_query}\n\nAttached files:\n" + "\n".join(attachment_lines)
+
+
 def run_request_orchestrator_for_query(
     conversation_id: str,
     user_query: str,
@@ -113,6 +135,7 @@ def run_request_orchestrator_for_query(
         conversation_context = build_roundtrip_context(
             conversation_id,
             limit=context_limit,
+            include_roundtrip_id=roundtrip.id,
         )
         user_profile = build_user_profile(
             user_id=resolved_user_id,
@@ -127,7 +150,7 @@ def run_request_orchestrator_for_query(
             allow_questions=allow_questions,
         )
         main_state = MainState.new(
-            task=user_query,
+            task=_build_task_with_attachments(user_query, roundtrip.metadata),
             execution_context=execution_context,
             agent_profiles=[
                 build_profile_management_profile(user_profile),
@@ -154,10 +177,11 @@ def run_request_orchestrator_for_query(
     execution_progress = AgentStateRepository().get_state(roundtrip_id=roundtrip.id) or {}
     waiting_for_input = execution_progress.get("status") == AgentLifecycleStatus.WAITING_FOR_INPUT.value
 
-    if not waiting_for_input and (
-        main_state.main_agent_state.execution.status == AgentLifecycleStatus.FAILED
-        or not orchestrator_result.raw_response.strip()
-    ):
+    # A lifecycle failure can occur after the reasoner has already produced a
+    # usable response (for example, during a later bookkeeping step). Never
+    # replace that response with the generic failure message; only classify the
+    # roundtrip as failed when no user-visible response was produced.
+    if not waiting_for_input and not orchestrator_result.raw_response.strip():
         roundtrip = repo.update_roundtrip(
             roundtrip.id,
             FAILURE_RESPONSE,

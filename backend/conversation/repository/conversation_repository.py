@@ -124,6 +124,7 @@ class ConversationRepository:
         roundtrip_summary: Optional[str] = None,
         roundtrip_summary_embedding: Optional[list[float]] = None,
         metadata: dict[str, Any] | None = None,
+        user_message_metadata: dict[str, Any] | None = None,
     ) -> ConversationRoundtrip:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -154,8 +155,9 @@ class ConversationRepository:
         self._message_repo.create_message(
             roundtrip.id,
             kind=ConversationMessageKind.USER,
-                role=ROLE_USER,
+            role=ROLE_USER,
             content=user_prompt,
+            metadata=user_message_metadata,
         )
         return roundtrip
 

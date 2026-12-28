@@ -26,6 +26,8 @@ from conversation.repository.repo_factory import get_conversation_repo, get_mess
 from conversation.replay import execute_replay, prepare_replay
 from llm.repository.repo_factory import get_conversation_model_config_repo
 from capabilities.registry.repository.message_repository import MessageToolRepository
+from assets.models import AssetOrigin
+from assets.repository.repo_factory import get_asset_repo
 
 router = APIRouter(prefix="/api/v1", tags=["Turns"], dependencies=[Depends(get_current_user_id)])
 
@@ -177,6 +179,23 @@ def _roundtrip_turn(roundtrip) -> Turn:
     )
 
 
+def _attachment_metadata(asset_ids: list[UUID], user_id: str) -> dict[str, object]:
+    if not asset_ids:
+        return {}
+
+    attachments = []
+    for asset_id in asset_ids:
+        asset = get_asset_repo().get_file(asset_id, user_id=user_id, origin=AssetOrigin.UPLOADED)
+        if asset is None:
+            raise not_found("File")
+        attachments.append({
+            "asset_id": str(asset.id),
+            "filename": asset.name,
+            "content_type": asset.mime_type,
+        })
+    return {"attachments": attachments}
+
+
 @router.post("/conversations/{conversation_id}/turns", response_model=Turn, status_code=HTTPStatus.ACCEPTED, summary="Start an agent turn", description="Starts a turn in a conversation owned by the authenticated user.")
 def create_turn(
     conversation_id: UUID,
@@ -187,6 +206,8 @@ def create_turn(
     conversation = get_conversation_repo().get_conversation(conversation_id)
     if conversation is None or conversation.user_id != user_id:
         raise not_found("Conversation")
+
+    attachment_metadata = _attachment_metadata(request.asset_ids, user_id)
 
     active_roundtrips = get_conversation_repo().list_roundtrips(
         [conversation_id],
@@ -214,7 +235,7 @@ def create_turn(
             kind="user",
             role=ROLE_USER,
             content=request.query,
-            metadata={**request.metadata, "steering": True},
+            metadata={**request.metadata, **attachment_metadata, "steering": True},
         )
         return _roundtrip_turn(active_roundtrip)
 
@@ -224,7 +245,8 @@ def create_turn(
         request.query,
         model_provider=model_config.provider,
         model=model_config.model,
-        metadata=request.metadata,
+        metadata={**request.metadata, **attachment_metadata},
+        user_message_metadata=attachment_metadata,
     )
     background_tasks.add_task(
         _start_temporal_turn,

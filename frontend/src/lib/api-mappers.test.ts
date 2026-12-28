@@ -16,6 +16,23 @@ describe("toMessage", () => {
 
     expect(message.metadata?.steering).toBe(true)
   })
+
+  it("maps persisted attachment metadata back onto the message", () => {
+    const message = toMessage({
+      message_id: "message-2",
+      roundtrip_id: "roundtrip-1",
+      conversation_id: "conversation-1",
+      role: "user",
+      content: "Review this image",
+      created_at: "2026-01-01T00:00:00Z",
+      metadata: {
+        attachments: [{ asset_id: "asset-1", filename: "photo.png", content_type: "image/png" }],
+      },
+      payload: {},
+    })
+
+    expect(message.attachments).toEqual([{ assetId: "asset-1", name: "photo.png", type: "image/png", status: "ready" }])
+  })
 })
 
 describe("toRoundtripMessages", () => {
