@@ -32,7 +32,8 @@ class ScopedIdType:
 @dataclass(frozen=True)
 class ResolvedScopedId:
     type: ScopedIdType
-    value: str
+    canonical_id: str
+    scoped_id: str
     components: tuple[str, ...]
 
 
@@ -49,7 +50,8 @@ def register_scoped_id_type(scoped_type: ScopedIdType) -> None:
         raise ValueError("A scoped ID type with a non-empty name is required")
     if not scoped_type.pattern.strip():
         raise ValueError("A scoped ID type with a non-empty pattern is required")
-    SCOPED_ID_TYPES[scoped_type.name] = scoped_type
+    normalized_type = ScopedIdType(scoped_type.name.strip(), scoped_type.pattern)
+    SCOPED_ID_TYPES[normalized_type.name] = normalized_type
 
 
 class ScopedIdRepository:
@@ -63,11 +65,10 @@ class ScopedIdRepository:
         item_type: str,
         canonical_ids: Sequence[str],
         *,
-        pattern: str | None = None,
         parameters: Sequence[Sequence[Any]],
         user_id: str,
     ) -> dict[str, str]:
-        scoped_type = _get_scoped_id_type(item_type, pattern)
+        scoped_type = _get_scoped_id_type(item_type)
         user_id = _require_user_id(user_id)
         normalized = _normalize_values(canonical_ids)
         if not normalized:
@@ -78,7 +79,7 @@ class ScopedIdRepository:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT canonical_id, scoped_id, components
+                SELECT canonical_id, scoped_id
                 FROM scoped_id
                 WHERE user_id = %s
                   AND item_type = %s
@@ -124,17 +125,7 @@ class ScopedIdRepository:
         *,
         user_id: str,
     ) -> dict[str, str]:
-        item_type = _get_scoped_id_type(item_type).name
-        user_id = _require_user_id(user_id)
-        normalized = _normalize_values(values)
-        if not normalized:
-            return {}
-        rows = self._find_rows(item_type, normalized, user_id)
-        resolved: dict[str, str] = {}
-        for row in rows:
-            resolved[row["canonical_id"]] = row["canonical_id"]
-            resolved[row["scoped_id"]] = row["canonical_id"]
-        return {value: resolved[value] for value in normalized if value in resolved}
+        return self._resolve_values(item_type, values, user_id=user_id, target="canonical_id")
 
     def resolve_to_scoped_id(
         self,
@@ -143,17 +134,7 @@ class ScopedIdRepository:
         *,
         user_id: str,
     ) -> dict[str, str]:
-        item_type = _get_scoped_id_type(item_type).name
-        user_id = _require_user_id(user_id)
-        normalized = _normalize_values(values)
-        if not normalized:
-            return {}
-        rows = self._find_rows(item_type, normalized, user_id)
-        resolved: dict[str, str] = {}
-        for row in rows:
-            resolved[row["canonical_id"]] = row["scoped_id"]
-            resolved[row["scoped_id"]] = row["scoped_id"]
-        return {value: resolved[value] for value in normalized if value in resolved}
+        return self._resolve_values(item_type, values, user_id=user_id, target="scoped_id")
 
     def resolve(
         self,
@@ -169,9 +150,36 @@ class ScopedIdRepository:
         row = rows[0]
         raw_components = row.get("components") or []
         components = tuple(str(component) for component in raw_components)
-        return ResolvedScopedId(scoped_type, row["scoped_id"], components)
+        return ResolvedScopedId(
+            type=scoped_type,
+            canonical_id=row["canonical_id"],
+            scoped_id=row["scoped_id"],
+            components=components,
+        )
 
-    def _find_rows(self, item_type: str, values: list[str], user_id: str) -> list[dict[str, Any]]:
+    def _resolve_values(
+        self,
+        item_type: str,
+        values: Sequence[str],
+        *,
+        user_id: str,
+        target: str,
+    ) -> dict[str, str]:
+        if target not in {"canonical_id", "scoped_id"}:
+            raise ValueError(f"Unsupported scoped ID resolution target: {target}")
+        scoped_type = _get_scoped_id_type(item_type)
+        user_id = _require_user_id(user_id)
+        normalized = _normalize_values(values)
+        if not normalized:
+            return {}
+        rows = self._find_rows(scoped_type.name, normalized, user_id)
+        resolved: dict[str, str] = {}
+        for row in rows:
+            resolved[row["canonical_id"]] = row[target]
+            resolved[row["scoped_id"]] = row[target]
+        return {value: resolved[value] for value in normalized if value in resolved}
+
+    def _find_rows(self, item_type: str, values: Sequence[str], user_id: str) -> list[dict[str, Any]]:
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
@@ -186,18 +194,13 @@ class ScopedIdRepository:
             return cur.fetchall()
 
 
-def _get_scoped_id_type(item_type: str, pattern: str | None = None) -> ScopedIdType:
+def _get_scoped_id_type(item_type: str) -> ScopedIdType:
     if not isinstance(item_type, str) or not item_type.strip():
         raise ValueError("item_type is required for scoped ID operations")
     item_type = item_type.strip()
     scoped_type = SCOPED_ID_TYPES.get(item_type)
     if scoped_type is None:
-        if not isinstance(pattern, str) or not pattern.strip():
-            raise ValueError(f"Unknown scoped ID type: {item_type}")
-        scoped_type = ScopedIdType(name=item_type, pattern=pattern)
-        SCOPED_ID_TYPES[item_type] = scoped_type
-    elif pattern is not None and scoped_type.pattern != pattern:
-        raise ValueError(f"Pattern does not match registered scoped ID type: {item_type}")
+        raise ValueError(f"Unknown scoped ID type: {item_type}")
     return scoped_type
 
 
