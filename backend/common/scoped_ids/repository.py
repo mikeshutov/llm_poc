@@ -8,6 +8,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from common.data.serialization import sanitize_for_json_storage
 from db.connection import get_connection
 
 
@@ -109,7 +110,7 @@ class ScopedIdRepository:
                         scoped_id,
                         canonical_id,
                         user_id,
-                        Jsonb(list(item_parameters)),
+                        Jsonb(sanitize_for_json_storage(item_parameters)),
                     ),
                 )
                 row = cur.fetchone()

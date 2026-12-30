@@ -550,6 +550,10 @@ def answer_question(
             )
             user_message = next((message for message in messages if message.role == ROLE_USER), None)
             if user_message is not None:
+                get_conversation_repo().update_roundtrip_status(
+                    turn_id,
+                    ConversationRoundtripStatus.PENDING,
+                )
                 background_tasks.add_task(
                     _start_temporal_turn,
                     AgentRequestInput(

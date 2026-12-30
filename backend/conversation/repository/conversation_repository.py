@@ -221,6 +221,30 @@ class ConversationRepository:
                 )
         return roundtrip
 
+    def update_roundtrip_status(
+        self,
+        roundtrip_id: UUID,
+        status: ConversationRoundtripStatus,
+    ) -> ConversationRoundtrip:
+        """Update a roundtrip lifecycle status without creating a response message."""
+        with self._conn.transaction():
+            with self._conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(
+                    """
+                    UPDATE conversation_roundtrip
+                    SET status = %s,
+                        updated_at = now()
+                    WHERE id = %s
+                    RETURNING id, conversation_id, message_index, status,
+                              roundtrip_summary, roundtrip_summary_embedding,
+                              created_at, metadata, model_provider, model
+                    """,
+                    (status.value, roundtrip_id),
+                )
+                row = cur.fetchone()
+                assert row is not None
+                return ConversationRoundtrip(**row)
+
     def get_roundtrip(
         self,
         roundtrip_id: UUID,

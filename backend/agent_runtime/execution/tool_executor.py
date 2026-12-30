@@ -273,8 +273,12 @@ def _record_step_result(
     })
     if output.evidence and execution_context.roundtrip_id:
         parameters = [
-            (execution_context.conversation_id, execution_context.roundtrip_id, index)
-            for index, _ in enumerate(output.evidence, start=1)
+            (
+                execution_context.conversation_id,
+                execution_context.roundtrip_id,
+                str(item.canonical_id or item.id),
+            )
+            for item in output.evidence
         ]
         scoped_ids = scoped_id_repository.ensure_scoped_ids(
             ITEM_TYPE_EVIDENCE,
