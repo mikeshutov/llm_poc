@@ -12,6 +12,7 @@ from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, Questi
 from api.services import not_found, iso
 from common.constants import JSON_MODE
 from common.logging import fetch_llm_trace_for_roundtrip
+from common.scoped_ids.repo_factory import get_scoped_id_repo
 from llm.usage import build_llm_usage_payload
 from agent_runtime.temporal.client import start_agent_request
 from agent_runtime.temporal.models import AgentRequestInput
@@ -409,8 +410,7 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
     if turn is None:
         raise not_found("Turn")
     messages = get_message_repo().list_messages(turn_id, include_internal=False, exclude_subagents=True)
-    from common.scoped_ids import ScopedIdRepository
-    scoped_id_repository = ScopedIdRepository()
+    scoped_id_repository = get_scoped_id_repo()
     sources = []
     seen: set[str] = set()
     for message in messages:

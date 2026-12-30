@@ -8,12 +8,14 @@ from psycopg.rows import dict_row
 
 from conversation.models.messages import ConversationMessageKind
 from db.connection import get_connection
+from common.scoped_ids import ScopedIdRepository
 from retrieval.evidence import EvidenceView
 
 
 class EvidenceRepository:
     def __init__(self, conn: psycopg.Connection | None = None):
         self._conn = conn or get_connection()
+        self._scoped_id_repository = ScopedIdRepository(self._conn)
 
     def get_by_ids(
         self,
@@ -30,8 +32,7 @@ class EvidenceRepository:
         ))
         if not normalized_ids:
             return {}
-        from common.scoped_ids import ScopedIdRepository
-        resolved = ScopedIdRepository(self._conn).resolve_to_canonical(
+        resolved = self._scoped_id_repository.resolve_to_canonical(
             "evidence",
             normalized_ids,
             user_id=user_id,
