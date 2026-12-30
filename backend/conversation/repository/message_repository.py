@@ -24,6 +24,10 @@ class MessageRepository:
         self._conn = conn or get_connection()
         register_vector(self._conn)
 
+    @property
+    def connection(self) -> psycopg.Connection:
+        return self._conn
+
     def create_message(
         self,
         roundtrip_id: UUID,

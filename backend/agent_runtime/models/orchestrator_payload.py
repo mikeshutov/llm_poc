@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from retrieval.evidence import EvidenceView
 
-
-class EvidenceProducedByTool(RootModel[dict[str, list[UUID]]]):
+class EvidenceProducedByTool(RootModel[dict[str, list[str]]]):
     @classmethod
     def empty(cls) -> "EvidenceProducedByTool":
         return cls({})
@@ -20,16 +17,16 @@ class OrchestratorPayloadToolSummary(BaseModel):
     def build(
         cls,
         evidence_by_id: dict[str, EvidenceView],
-    ) -> "OrchestratorPayloadToolSummary":
-        evidence_ids_by_tool: dict[str, list[UUID]] = {}
-        seen_evidence_ids: set[UUID] = set()
+    ) -> OrchestratorPayloadToolSummary:
+        evidence_ids_by_tool: dict[str, list[str]] = {}
+        seen_evidence_ids: set[str] = set()
 
         for evidence in evidence_by_id.values():
             tool_name = evidence.source.strip()
             if not tool_name or evidence.id in seen_evidence_ids:
                 continue
             seen_evidence_ids.add(evidence.id)
-            evidence_ids_by_tool.setdefault(tool_name, []).append(evidence.id)
+            evidence_ids_by_tool.setdefault(tool_name, []).append(str(evidence.id))
 
         return cls(evidence_produced=EvidenceProducedByTool(evidence_ids_by_tool))
 

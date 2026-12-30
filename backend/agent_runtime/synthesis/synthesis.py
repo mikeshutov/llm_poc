@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from time import perf_counter
-from uuid import UUID
 
 from langsmith import traceable
 
@@ -63,8 +62,10 @@ def _build_result_blocks(
     for step in evidence_steps:
         for evidence in step.evidence:
             evidence_id = str(evidence.id)
-            supplied_evidence_ids.add(evidence_id)
+            canonical_id = str(evidence.canonical_id or evidence.id)
+            supplied_evidence_ids.update({evidence_id, canonical_id})
             supplied_evidence_by_id[evidence_id] = evidence
+            supplied_evidence_by_id[canonical_id] = evidence
             evidence_url = _evidence_url(evidence)
             dedupe_key = f"url:{evidence_url}" if evidence_url else f"id:{evidence_id}"
             if evidence_id in seen or dedupe_key in seen_urls:
@@ -89,7 +90,7 @@ def _build_result_blocks(
             if dedupe_key in seen_block_keys:
                 continue
             seen_block_keys.add(dedupe_key)
-            normalized_block_ids.append(evidence_id)
+            normalized_block_ids.append(str(evidence.id))
         block.evidence_ids = normalized_block_ids
 
     used_evidence_ids = list(dict.fromkeys(
@@ -265,7 +266,7 @@ def run_synthesis(state: MainState) -> MainState:
     state.result = OrchestratorResult(
         agent_result=state.result.agent_result.copy(
             tool_call_ids=state.gather_tool_call_ids(),
-            relevant_evidence_ids=[UUID(evidence_id) for evidence_id in relevant_evidence_ids],
+            relevant_evidence_ids=list(relevant_evidence_ids),
         ),
         result_blocks=result_blocks,
         answer=[

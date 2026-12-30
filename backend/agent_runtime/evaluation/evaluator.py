@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from time import perf_counter
-from uuid import UUID
 
 from langsmith import traceable
 
@@ -34,33 +33,24 @@ from llm.chat_models import build_llm_for_stage, resolve_stage_model_name, resol
 from agent_runtime.persistence.lifecycle import persisted_operation
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 
-def _dedupe_evidence_ids(values: list[str]) -> list[UUID]:
-    seen: set[UUID] = set()
-    deduped: list[UUID] = []
-    for value in values:
-        try:
-            evidence_id = UUID(value)
-        except (TypeError, ValueError):
-            continue
-        if evidence_id in seen:
-            continue
-        seen.add(evidence_id)
-        deduped.append(evidence_id)
-    return deduped
-
-
 def _apply_evaluation(
     state: AgentState,
     evaluation: EvaluationResult,
     evidence_steps: list[EvidenceStep],
-) -> list[UUID]:
-    all_evidence_ids = [
-        str(evidence.id)
+) -> list[str]:
+    evidence_by_reference = {
+        reference: evidence.id
         for step in evidence_steps
         for evidence in step.evidence
+        for reference in (str(evidence.id), str(evidence.canonical_id or evidence.id))
+    }
+    available_evidence_ids = set(evidence_by_reference.values())
+    requested_evidence_ids = [
+        evidence_by_reference[reference]
+        for reference in evaluation.relevant_evidence
+        if reference in evidence_by_reference
     ]
-    available_evidence_ids = set(_dedupe_evidence_ids(all_evidence_ids))
-    requested_evidence_ids = _dedupe_evidence_ids(evaluation.relevant_evidence)
+    requested_evidence_ids = list(dict.fromkeys(requested_evidence_ids))
     deduped_relevant_evidence = [
         evidence_id
         for evidence_id in requested_evidence_ids

@@ -13,6 +13,7 @@ from uuid import UUID
 from langsmith import traceable
 from pydantic import ValidationError
 
+from common.constants import JSON_MODE
 from common.data import bounded_json_value
 from common.signatures import build_signature
 from common.logging import compact_trace_inputs, compact_trace_outputs, record_node_log
@@ -44,6 +45,8 @@ from capabilities.registry.constants import (
     TOOL_NAME_FILE_PROMOTE,
     TOOL_NAME_UPDATE_AGENT_STATE,
 )
+from common.scoped_ids import ITEM_TYPE_EVIDENCE
+
 from agent_runtime.execution.message_history import (
     append_evidence_retrieval_message,
     append_execution_messages,
@@ -255,6 +258,7 @@ def _record_step_result(
     tool_repo: MessageToolRepository | None,
     iteration_number: int,
     execution_result: StepExecutionResult,
+    scoped_id_repository=None,
 ) -> None:
     execution_context = agent_state.execution_context
     step = execution_result.step
@@ -267,6 +271,26 @@ def _record_step_result(
         "hypothesis": step.hypothesis,
         "call_metadata": step.metadata,
     })
+    if output.evidence and execution_context.roundtrip_id and scoped_id_repository is not None:
+        parameters = [
+            (execution_context.conversation_id, execution_context.roundtrip_id, index)
+            for index, _ in enumerate(output.evidence, start=1)
+        ]
+        scoped_ids = scoped_id_repository.ensure_scoped_ids(
+            ITEM_TYPE_EVIDENCE,
+            [str(item.canonical_id or item.id) for item in output.evidence],
+            parameters=parameters,
+            user_id=execution_context.user_profile.user_id,
+        )
+        output = output.model_copy(update={
+            "evidence": [
+                item.model_copy(update={
+                    "id": scoped_ids.get(str(item.canonical_id or item.id), item.id),
+                    "canonical_id": str(item.canonical_id or item.id),
+                })
+                for item in output.evidence
+            ]
+        })
     if tool_repo is None:
         agent_state.tool_state.add_direct_result(output)
     evidence_count = len(output.evidence)
@@ -332,6 +356,12 @@ def run_executor(agent_state: AgentState) -> AgentState:
     )
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
+    from common.scoped_ids import ScopedIdRepository
+    scoped_id_repository = (
+        ScopedIdRepository(tool_repo.connection)
+        if tool_repo is not None
+        else None
+    )
     allowed = ToolManager().get_eligible_tool_names(agent_state)
     prior_results = _tool_results_by_local_step_id(agent_state)
     pending: list[tuple[PlanStep, dict[str, Any], str]] = []
@@ -399,6 +429,7 @@ def run_executor(agent_state: AgentState) -> AgentState:
                 tool_repo=tool_repo,
                 iteration_number=planner_state.plan_count,
                 execution_result=result,
+                scoped_id_repository=scoped_id_repository,
             )
         append_execution_messages(agent_state)
     if agent_state.checkpoints.task_completed:
@@ -478,7 +509,7 @@ def _agent_completion_result(
             relevant_evidence=state.checkpoints.relevant_evidence,
             scratchpad=state.scratchpad,
             artifacts=list(artifacts.values()),
-        ).model_dump(mode="json"),
+        ).model_dump(mode=JSON_MODE),
         evidence=evidence,
         state=outcome,
     )

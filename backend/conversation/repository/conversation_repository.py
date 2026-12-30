@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from common.config import ROLE_ASSISTANT, ROLE_USER
+from common.constants import JSON_MODE
 
 from conversation.models.conversation import Conversation, ConversationMetadata
 from conversation.models.llm import LlmCallRecord
@@ -104,7 +105,7 @@ class ConversationRepository:
                 """,
                 (
                     user_id,
-                    Jsonb(metadata.model_dump(mode="json", exclude_none=True)),
+                    Jsonb(metadata.model_dump(mode=JSON_MODE, exclude_none=True)),
                     title,
                     Jsonb({}),
                 ),
@@ -172,8 +173,13 @@ class ConversationRepository:
         status: ConversationRoundtripStatus = ConversationRoundtripStatus.COMPLETED,
         assistant_metadata: dict[str, Any] | None = None,
     ) -> ConversationRoundtrip:
-        synthesis_payload = payload.model_dump(mode="json", exclude_none=True)
         with self._conn.transaction():
+            synthesis_payload = payload.model_dump(mode=JSON_MODE, exclude_none=True)
+            for evidence_id, evidence in synthesis_payload.get("evidence_by_id", {}).items():
+                if isinstance(evidence, dict):
+                    source = payload.evidence_by_id.get(evidence_id)
+                    if source is not None and source.canonical_id:
+                        evidence["canonical_id"] = source.canonical_id
             with self._conn.cursor(row_factory=dict_row) as cur:
                 cur.execute(
                     """
@@ -641,7 +647,7 @@ class ConversationRepository:
             params.append(title)
         if tone_state is not None:
             updates.append("tone_state = %s")
-            params.append(Jsonb(tone_state.model_dump(mode="json", exclude_none=True)))
+            params.append(Jsonb(tone_state.model_dump(mode=JSON_MODE, exclude_none=True)))
         if summary is not None:
             updates.extend(("summary = %s", "summary_embedding = (%s)::vector"))
             params.extend((summary, summary_embedding))

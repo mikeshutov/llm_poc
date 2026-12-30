@@ -19,7 +19,7 @@ from capabilities.registry.global_registry import (
 from common.cache.policy import ToolCachePolicy
 from capabilities.registry.models import RateLimitPolicy, Tool
 from capabilities.retry.policy import RetryPolicy
-from retrieval.evidence import ToolResult
+from retrieval.evidence import EvidenceView, ToolResult
 from capabilities.tools.profile import USER_MANAGEMENT_TOOL
 
 
@@ -406,6 +406,28 @@ def test_user_specific_cache_isolated_by_user(cache_repository_factory, tool_fac
     assert third == {"value": 2}
     assert calls == 2
     assert cache.put_calls == 2
+
+
+def test_shared_cache_reissues_evidence_for_each_user(cache_repository_factory, tool_factory, agent_state_factory) -> None:
+    cache = cache_repository_factory()
+    calls = 0
+
+    def callback(_tool_input):
+        nonlocal calls
+        calls += 1
+        return ToolResult(evidence=[EvidenceView(summary=f"Result {calls}")])
+
+    registry = ToolRegistry(cache_repository=cache, enable_cache=True)
+    registry.register(Tool(tool_factory("shared_search", callback), cache_policy=ToolCachePolicy(60)))
+
+    with bind_agent_context(agent_state_factory(user_id="user-a")):
+        first = registry.call_tool("shared_search", {"query": "chicken"})
+    with bind_agent_context(agent_state_factory(user_id="user-b")):
+        second = registry.call_tool("shared_search", {"query": "chicken"})
+
+    assert calls == 1
+    assert first.evidence[0].id != second.evidence[0].id
+    assert first.evidence[0].canonical_id != second.evidence[0].canonical_id
 
 
 def test_user_specific_cache_bypasses_anonymous_requests(cache_repository_factory, tool_factory, agent_state_factory) -> None:

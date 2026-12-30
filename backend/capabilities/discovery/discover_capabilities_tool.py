@@ -5,6 +5,7 @@ from typing import Any
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
+from common.constants import JSON_MODE
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
 from agent_runtime.context import current_agent_state
@@ -29,8 +30,8 @@ def _discover(prompt: str) -> dict[str, Any]:
     state.inputs.discovered_capabilities = result
     payload = {
         "prompt": query,
-        "tools": [tool.model_dump(mode="json") for tool in result.tools],
-        "agents": [agent.model_dump(mode="json") for agent in result.agents],
+        "tools": [tool.model_dump(mode=JSON_MODE) for tool in result.tools],
+        "agents": [agent.model_dump(mode=JSON_MODE) for agent in result.agents],
     }
     record_node_log(
         roundtrip_id=state.execution_context.roundtrip_id,

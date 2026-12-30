@@ -3,6 +3,7 @@ from __future__ import annotations
 from time import perf_counter
 from typing import Any
 
+from common.constants import JSON_MODE
 from common.logging import record_node_log
 from personalization.profile.models import UserProfile
 from serviceclients.reranker import RerankerBackend, RerankerClient
@@ -38,7 +39,7 @@ def _record_reranker_event(
             "query_length": len(query),
             "candidate_ids": [candidate.id for candidate in candidates[:100]],
             "result_ids": [score.id for score in (results or [])[:100]],
-            "scores": [score.model_dump(mode="json") for score in (results or [])[:100]],
+            "scores": [score.model_dump(mode=JSON_MODE) for score in (results or [])[:100]],
             "candidate_count": len(candidates),
             "limit": limit,
             "batch_size": batch_size,

@@ -44,11 +44,12 @@ def _is_evidence_excluded_from_persistence(evidence: EvidenceView) -> bool:
 
 
 def _project_evidence_for_persistence(evidence: EvidenceView) -> EvidenceView:
-    data = evidence.model_dump(mode="json")
+    data = evidence.storage_payload()
     projected = bounded_json_value(data, max_bytes=12_000)
     if isinstance(projected, dict) and projected.get("_truncated"):
         return EvidenceView(
             id=evidence.id,
+            canonical_id=evidence.canonical_id,
             type=evidence.type,
             source=evidence.source,
             summary=(evidence.summary or "")[:4_000],

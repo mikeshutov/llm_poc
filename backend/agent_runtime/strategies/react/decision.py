@@ -9,6 +9,7 @@ from langchain_core.tools import BaseTool
 
 from agent_runtime.compaction import tool_result_for_prompt
 
+from common.constants import JSON_MODE
 from common.data import sanitize_for_json_storage
 from common.logging import record_node_log
 from agent_runtime.constants import NodeName
@@ -224,7 +225,7 @@ def run_decision(
             "message": decision_response.message,
             "data": sanitize_for_json_storage({
                 "steps": [
-                    step.model_dump(mode="json")
+                    step.model_dump(mode=JSON_MODE)
                     for step in plan.steps
                 ],
             }),

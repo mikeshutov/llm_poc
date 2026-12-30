@@ -4,7 +4,6 @@ import re
 from copy import deepcopy
 from pathlib import PurePosixPath
 from urllib.parse import unquote
-from uuid import UUID
 
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentName, AgentProfile
@@ -170,13 +169,5 @@ def run_main_request_strategy(main_state: MainState) -> MainState:
         roundtrip_summary=synthesis_result.roundtrip_summary,
         roundtrip_latency_ms=main_state.result.roundtrip_latency_ms,
     )
-    main_state.relevant_evidence_ids = [UUID(value) for value in used_evidence_ids if _is_uuid(value)]
+    main_state.relevant_evidence_ids = list(used_evidence_ids)
     return main_state
-
-
-def _is_uuid(value: str) -> bool:
-    try:
-        UUID(value)
-        return True
-    except (ValueError, AttributeError, TypeError):
-        return False

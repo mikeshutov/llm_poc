@@ -4,6 +4,7 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 from requests.exceptions import RequestException
 
+from common.constants import JSON_MODE
 from integrations.meal_db import MealDbClient
 from integrations.meal_db.models import MealSearchResult
 from retrieval.evidence import EvidenceUrl, EvidenceUrlType, EvidenceView, ToolMetadata, ToolResult
@@ -69,7 +70,7 @@ def _tool_result(result: MealSearchResult) -> ToolResult:
             summary=summary,
             source=TOOL_NAME_SEARCH_RECIPES,
         type=TOOL_RESULT_TYPE_MEAL_RESULTS,
-        metadata=metadata.model_dump(mode="json", exclude_none=True),
+        metadata=metadata.model_dump(mode=JSON_MODE, exclude_none=True),
         data={
             "item_id": meal.id,
             "title": meal.name,

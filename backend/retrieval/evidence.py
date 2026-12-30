@@ -4,8 +4,9 @@ from enum import StrEnum
 from typing import Any, Mapping, TypeVar
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
+from common.constants import JSON_MODE
 from common.html_text import html_to_plain_text, normalize_html_values
 from retrieval.reranker_models.reranker import Candidate
 
@@ -26,19 +27,26 @@ class EvidenceView(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(default_factory=lambda: str(uuid4()))
+    canonical_id: str | None = Field(default=None, exclude=True)
     type: str = "generic"
     source: str = ""
     summary: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def set_canonical_id(self) -> "EvidenceView":
+        if not self.canonical_id:
+            self.canonical_id = self.id
+        return self
+
     @field_validator("data", "metadata", mode="before")
     @classmethod
     def normalize_mapping(cls, value: object) -> dict[str, Any]:
         if isinstance(value, BaseModel):
-            value = value.model_dump(mode="json")
+            value = value.model_dump(mode=JSON_MODE)
         normalized = normalize_html_values(dict(value or {}))
-        return TypeAdapter(dict[str, Any]).dump_python(normalized, mode="json")
+        return TypeAdapter(dict[str, Any]).dump_python(normalized, mode=JSON_MODE)
 
     @field_validator("id", "type", "source", mode="before")
     @classmethod
@@ -64,6 +72,12 @@ class EvidenceView(BaseModel):
                 if value is not None and value != "" and value != [] and value != {}
             },
         )
+
+    def storage_payload(self) -> dict[str, Any]:
+        payload = self.model_dump(mode=JSON_MODE)
+        if self.canonical_id:
+            payload["canonical_id"] = self.canonical_id
+        return payload
 
 EVIDENCE_TYPES: dict[str, type[BaseModel]] = {}
 EvidenceModel = TypeVar("EvidenceModel", bound=BaseModel)

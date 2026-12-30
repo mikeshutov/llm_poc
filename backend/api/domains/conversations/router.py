@@ -14,6 +14,7 @@ from api.domains.conversations.schemas import (
     RoundtripMessages,
 )
 from api.services import not_found, iso
+from common.constants import JSON_MODE
 from conversation.models.conversation import ConversationMetadata
 from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 from llm.repository.repo_factory import get_conversation_model_config_repo
@@ -35,7 +36,7 @@ def _to_conversation(value) -> Conversation:
         user_id=value.user_id,
         title=value.title,
         summary=value.summary,
-        metadata=value.metadata.model_dump(mode="json"),
+        metadata=value.metadata.model_dump(mode=JSON_MODE),
         created_at=iso(value.created_at),
         updated_at=iso(value.updated_at),
         model_provider=value.model_provider,

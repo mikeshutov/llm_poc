@@ -6,9 +6,9 @@ from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 
+from conversation.models.messages import ConversationMessageKind
 from db.connection import get_connection
 from retrieval.evidence import EvidenceView
-from conversation.models.messages import ConversationMessageKind
 
 
 class EvidenceRepository:
@@ -19,21 +19,24 @@ class EvidenceRepository:
         self,
         evidence_ids: Sequence[str],
         *,
-        user_id: str | None = None,
+        user_id: str,
     ) -> dict[str, EvidenceView]:
-        parsed_ids: list[UUID] = []
-        seen_ids: set[UUID] = set()
-        for evidence_id in evidence_ids:
-            if not isinstance(evidence_id, str) or not evidence_id.strip():
-                continue
-            try:
-                parsed_id = UUID(evidence_id.strip())
-            except ValueError:
-                continue
-            if parsed_id in seen_ids:
-                continue
-            seen_ids.add(parsed_id)
-            parsed_ids.append(parsed_id)
+        if not isinstance(user_id, str) or not user_id.strip():
+            raise ValueError("user_id is required for evidence lookup")
+        user_id = user_id.strip()
+        normalized_ids = list(dict.fromkeys(
+            value.strip() for value in evidence_ids
+            if isinstance(value, str) and value.strip()
+        ))
+        if not normalized_ids:
+            return {}
+        from common.scoped_ids import ScopedIdRepository
+        resolved = ScopedIdRepository(self._conn).resolve_to_canonical(
+            "evidence",
+            normalized_ids,
+            user_id=user_id,
+        )
+        parsed_ids = [UUID(value) for value in resolved.values() if _is_uuid(value)]
         if not parsed_ids:
             return {}
 
@@ -59,9 +62,20 @@ class EvidenceRepository:
                     except Exception:
                         continue
                     try:
-                        evidence_uuid = UUID(evidence.id)
+                        canonical_id = str(evidence.canonical_id or evidence.id)
+                        evidence_uuid = UUID(canonical_id)
                     except ValueError:
                         continue
-                    if evidence_uuid in parsed_ids and str(evidence.id) not in evidence_by_id:
-                        evidence_by_id[str(evidence.id)] = evidence
+                    if evidence_uuid in parsed_ids:
+                        for requested_id, resolved_id in resolved.items():
+                            if resolved_id == canonical_id and requested_id not in evidence_by_id:
+                                evidence_by_id[requested_id] = evidence
         return evidence_by_id
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        UUID(value)
+    except (ValueError, AttributeError):
+        return False
+    return True

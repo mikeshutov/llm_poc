@@ -6,6 +6,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from common.constants import JSON_MODE
 from db.connection import get_connection
 from agent_runtime.models.plan import Plan, PlanKind, PlanStatus
 
@@ -55,7 +56,7 @@ class PlanRepository:
                     roundtrip_id,
                     user_id,
                     job_id,
-                    Jsonb([step.model_dump(mode="json") for step in plan.steps]),
+                    Jsonb([step.model_dump(mode=JSON_MODE) for step in plan.steps]),
                     plan.current_step_index,
                     plan.status.value,
                     version,

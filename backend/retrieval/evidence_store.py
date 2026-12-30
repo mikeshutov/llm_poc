@@ -164,7 +164,7 @@ def _rehydrate_evidence_item(
     *,
     tool_name: str,
 ) -> EvidenceView:
-    merged = EvidenceView.model_validate(evidence.model_dump(mode="json"))
+    merged = EvidenceView.model_validate(evidence.storage_payload())
     if not merged.source:
         merged.source = tool_name
     if not merged.type or merged.type == "generic":

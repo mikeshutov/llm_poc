@@ -10,6 +10,7 @@ from api.schemas.common import Page, PaginationParams
 from api.domains.conversations.schemas import Conversation, Message
 from api.domains.turns.schemas import Feedback, FeedbackCreate, Question, QuestionAnswer, ReplayState, Source, Turn, TurnCreate, TurnEvent, TurnPhase, TurnStatus, TurnUsageSummary
 from api.services import not_found, iso
+from common.constants import JSON_MODE
 from common.logging import fetch_llm_trace_for_roundtrip
 from llm.usage import build_llm_usage_payload
 from agent_runtime.temporal.client import start_agent_request
@@ -408,6 +409,8 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
     if turn is None:
         raise not_found("Turn")
     messages = get_message_repo().list_messages(turn_id, include_internal=False, exclude_subagents=True)
+    from common.scoped_ids import ScopedIdRepository
+    scoped_id_repository = ScopedIdRepository()
     sources = []
     seen: set[str] = set()
     for message in messages:
@@ -423,6 +426,13 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
             item = evidence_by_id.get(evidence_id)
             if not isinstance(item, dict):
                 continue
+            evidence_reference = item.get("id") if isinstance(item.get("id"), str) else evidence_id
+            scoped_id = scoped_id_repository.resolve_to_scoped_id(
+                "evidence",
+                [evidence_reference], user_id=user_id,
+            ).get(evidence_reference, evidence_reference)
+            if scoped_id in seen:
+                continue
             data = item.get("data") if isinstance(item.get("data"), dict) else {}
             urls = data.get("urls") if isinstance(data.get("urls"), list) else []
             first_url = next(
@@ -434,13 +444,13 @@ def turn_sources(turn_id: UUID, user_id: Annotated[str, Depends(get_current_user
                 None,
             )
             sources.append(Source(
-                source_id=evidence_id,
-                title=str(data.get("title") or item.get("summary") or evidence_id),
+                source_id=scoped_id,
+                title=str(data.get("title") or item.get("summary") or scoped_id),
                 url=first_url,
                 excerpt=str(item.get("summary") or ""),
                 metadata={"source": item.get("source"), "type": item.get("type")},
             ))
-            seen.add(evidence_id)
+            seen.add(scoped_id)
     return sources
 
 @router.get("/turns/{turn_id}/questions", response_model=list[Question], summary="Get pending agent questions")
@@ -623,7 +633,7 @@ def replay_turn(
             conversation_id=replay_conversation.id,
             user_id=replay_conversation.user_id,
             title=replay_conversation.title,
-            metadata=replay_conversation.metadata.model_dump(mode="json"),
+            metadata=replay_conversation.metadata.model_dump(mode=JSON_MODE),
             created_at=iso(replay_conversation.created_at),
             updated_at=iso(replay_conversation.updated_at),
             model_provider=replay_conversation.model_provider,

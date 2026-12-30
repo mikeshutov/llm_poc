@@ -5,6 +5,7 @@ from typing import Any
 
 
 from common.cache.policy import ToolCachePolicy
+from capabilities.registry.constants import TOOL_RESULT_TYPE_GENERIC
 from capabilities.registry.discovery_metadata import get_tool_discovery_metadata
 from capabilities.registry.result_schemas import RESULT_SCHEMAS
 from capabilities.retry.policy import RetryPolicy
@@ -28,7 +29,7 @@ class RateLimitPolicy:
 @dataclass(frozen=True)
 class Tool:
     fn: Any
-    result_type: str = "generic"
+    result_type: str = TOOL_RESULT_TYPE_GENERIC
     rules: tuple[str, ...] = ()
     excluded_result_fields: frozenset[str] = frozenset()
     rate_limit_key: str | None = None
