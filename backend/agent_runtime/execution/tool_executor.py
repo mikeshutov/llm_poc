@@ -45,7 +45,7 @@ from capabilities.registry.constants import (
     TOOL_NAME_FILE_PROMOTE,
     TOOL_NAME_UPDATE_AGENT_STATE,
 )
-from common.scoped_ids import ITEM_TYPE_EVIDENCE
+from common.scoped_ids import ITEM_TYPE_EVIDENCE, ScopedIdRepository
 
 from agent_runtime.execution.message_history import (
     append_evidence_retrieval_message,
@@ -258,7 +258,7 @@ def _record_step_result(
     tool_repo: MessageToolRepository | None,
     iteration_number: int,
     execution_result: StepExecutionResult,
-    scoped_id_repository=None,
+    scoped_id_repository: ScopedIdRepository,
 ) -> None:
     execution_context = agent_state.execution_context
     step = execution_result.step
@@ -271,7 +271,7 @@ def _record_step_result(
         "hypothesis": step.hypothesis,
         "call_metadata": step.metadata,
     })
-    if output.evidence and execution_context.roundtrip_id and scoped_id_repository is not None:
+    if output.evidence and execution_context.roundtrip_id:
         parameters = [
             (execution_context.conversation_id, execution_context.roundtrip_id, index)
             for index, _ in enumerate(output.evidence, start=1)
@@ -356,11 +356,8 @@ def run_executor(agent_state: AgentState) -> AgentState:
     )
     context = agent_state.execution_context
     tool_repo = MessageToolRepository() if isinstance(context.roundtrip_id, UUID) else None
-    from common.scoped_ids import ScopedIdRepository
-    scoped_id_repository = (
-        ScopedIdRepository(tool_repo.connection)
-        if tool_repo is not None
-        else None
+    scoped_id_repository = ScopedIdRepository(
+        tool_repo.connection if tool_repo is not None else None
     )
     allowed = ToolManager().get_eligible_tool_names(agent_state)
     prior_results = _tool_results_by_local_step_id(agent_state)

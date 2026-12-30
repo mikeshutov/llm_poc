@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from uuid import uuid4
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -26,6 +25,8 @@ class InvalidCachePayloadError(ValueError):
 
 
 def encode_cache_output(output_payload: Any) -> dict[str, Any]:
+    if isinstance(output_payload, ToolResult) and output_payload.evidence:
+        raise ValueError("Evidence-bearing tool results cannot be cached")
     output_kind = CACHE_OUTPUT_KIND_TOOL_RESULT if isinstance(output_payload, ToolResult) else CACHE_OUTPUT_KIND_RAW
     return {
         CACHE_PAYLOAD_VERSION_KEY: CACHE_PAYLOAD_VERSION,
@@ -45,34 +46,15 @@ def decode_cache_output(payload: Any) -> Any:
         return payload.get(CACHE_OUTPUT_KEY)
     if output_kind == CACHE_OUTPUT_KIND_TOOL_RESULT:
         try:
-            return ToolResult.model_validate(payload[CACHE_OUTPUT_KEY])
+            output = ToolResult.model_validate(payload[CACHE_OUTPUT_KEY])
+            if output.evidence:
+                raise InvalidCachePayloadError("cached tool result contains evidence")
+            return output
         except (KeyError, TypeError, ValueError) as exc:
+            if isinstance(exc, InvalidCachePayloadError):
+                raise
             raise InvalidCachePayloadError("invalid cached ToolResult payload") from exc
     raise InvalidCachePayloadError(f"unsupported cache output kind: {output_kind!r}")
-
-
-def reissue_shared_tool_result_evidence(output: Any) -> Any:
-    """Give evidence from a shared cache hit a fresh identity for this user."""
-    if not isinstance(output, ToolResult) or not output.evidence:
-        return output
-
-    evidence_id_map: dict[str, str] = {}
-    evidence = []
-    for item in output.evidence:
-        new_id = str(uuid4())
-        evidence_id_map[str(item.id)] = new_id
-        evidence.append(item.model_copy(update={"id": new_id, "canonical_id": new_id}))
-
-    visible_evidence_ids = output.visible_evidence_ids
-    if visible_evidence_ids is not None:
-        visible_evidence_ids = [
-            evidence_id_map.get(evidence_id, evidence_id)
-            for evidence_id in visible_evidence_ids
-        ]
-    return output.model_copy(update={
-        "evidence": evidence,
-        "visible_evidence_ids": visible_evidence_ids,
-    })
 
 
 class ToolCacheRepository:

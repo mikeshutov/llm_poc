@@ -267,7 +267,7 @@ def test_tool_registry_cache_hit_skips_tool_invocation(cache_repository_factory,
     assert cache.put_calls == 1
 
 
-def test_search_meals_cache_hit_reconstructs_tool_result_with_evidence(cache_repository_factory, tool_factory, evidence_factory) -> None:
+def test_evidence_bearing_tool_results_are_not_cached(cache_repository_factory, tool_factory, evidence_factory) -> None:
     cache = cache_repository_factory()
     calls = 0
     evidence = evidence_factory(
@@ -292,8 +292,10 @@ def test_search_meals_cache_hit_reconstructs_tool_result_with_evidence(cache_rep
 
     assert isinstance(first, ToolResult)
     assert isinstance(second, ToolResult)
+    assert first.evidence[0].data["title"] == "Chicken soup"
     assert second.evidence[0].data["title"] == "Chicken soup"
-    assert calls == 1
+    assert calls == 2
+    assert cache.put_calls == 0
 
 
 def test_tool_registry_legacy_cache_payload_is_treated_as_miss(cache_repository_factory, tool_factory) -> None:
@@ -408,7 +410,7 @@ def test_user_specific_cache_isolated_by_user(cache_repository_factory, tool_fac
     assert cache.put_calls == 2
 
 
-def test_shared_cache_reissues_evidence_for_each_user(cache_repository_factory, tool_factory, agent_state_factory) -> None:
+def test_shared_cache_does_not_cache_evidence_bearing_results(cache_repository_factory, tool_factory, agent_state_factory) -> None:
     cache = cache_repository_factory()
     calls = 0
 
@@ -425,9 +427,10 @@ def test_shared_cache_reissues_evidence_for_each_user(cache_repository_factory, 
     with bind_agent_context(agent_state_factory(user_id="user-b")):
         second = registry.call_tool("shared_search", {"query": "chicken"})
 
-    assert calls == 1
-    assert first.evidence[0].id != second.evidence[0].id
-    assert first.evidence[0].canonical_id != second.evidence[0].canonical_id
+    assert first.evidence
+    assert second.evidence
+    assert calls == 2
+    assert cache.put_calls == 0
 
 
 def test_user_specific_cache_bypasses_anonymous_requests(cache_repository_factory, tool_factory, agent_state_factory) -> None:

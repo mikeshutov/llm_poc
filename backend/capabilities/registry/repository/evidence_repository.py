@@ -36,7 +36,12 @@ class EvidenceRepository:
             normalized_ids,
             user_id=user_id,
         )
-        parsed_ids = [UUID(value) for value in resolved.values() if _is_uuid(value)]
+        parsed_ids: list[UUID] = []
+        for value in resolved.values():
+            try:
+                parsed_ids.append(UUID(value))
+            except (ValueError, AttributeError):
+                continue
         if not parsed_ids:
             return {}
 
@@ -71,11 +76,3 @@ class EvidenceRepository:
                             if resolved_id == canonical_id and requested_id not in evidence_by_id:
                                 evidence_by_id[requested_id] = evidence
         return evidence_by_id
-
-
-def _is_uuid(value: str) -> bool:
-    try:
-        UUID(value)
-    except (ValueError, AttributeError):
-        return False
-    return True
