@@ -4,7 +4,7 @@ from uuid import UUID
 
 from agent_runtime.models.agent_prompt import EvidenceStep
 from retrieval.evidence import EvidenceBundle, EvidenceView, ToolResult
-from capabilities.registry.tools import get_tool_result_type
+from capabilities.registry.tools import get_tool_result_type, get_tool_supported_components
 
 
 def _resolve_tool_call_id(
@@ -169,6 +169,9 @@ def _rehydrate_evidence_item(
         merged.source = tool_name
     if not merged.type or merged.type == "generic":
         merged.type = get_tool_result_type(tool_name)
+    merged.supported_components = list(dict.fromkeys(
+        [*merged.supported_components, *get_tool_supported_components(tool_name)]
+    ))
     return merged
 
 

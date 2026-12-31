@@ -1,13 +1,13 @@
 from common.markdown_components.registry import (
+    MARKDOWN_COMPONENT_CARDS,
     MarkdownComponentDefinition,
     definitions_for_components,
     definitions_for_evidence,
-    supported_components_for_evidence_type,
 )
 
 __all__ = [
+    "MARKDOWN_COMPONENT_CARDS",
     "MarkdownComponentDefinition",
     "definitions_for_components",
     "definitions_for_evidence",
-    "supported_components_for_evidence_type",
 ]

@@ -9,33 +9,21 @@ class MarkdownComponentDefinition(BaseModel):
     name: str
     syntax: str
     description: str
-    supported_evidence_types: tuple[str, ...] = ()
+
+
+MARKDOWN_COMPONENT_CARDS = "cards"
 
 
 MARKDOWN_COMPONENTS: dict[str, MarkdownComponentDefinition] = {
-    "cards": MarkdownComponentDefinition(
-        name="cards",
+    MARKDOWN_COMPONENT_CARDS: MarkdownComponentDefinition(
+        name=MARKDOWN_COMPONENT_CARDS,
         syntax=":cards[scoped_evidence_id,scoped_evidence_id]",
         description=(
             "Render one or more supported evidence records as visual cards. "
             "Use the exact scoped evidence IDs from EVIDENCE, separated by commas."
         ),
-        supported_evidence_types=(
-            "card_results",
-            "magic_card_results",
-            "meal",
-            "meal_results",
-        ),
     ),
 }
-
-
-def supported_components_for_evidence_type(evidence_type: str) -> list[str]:
-    return [
-        definition.name
-        for definition in MARKDOWN_COMPONENTS.values()
-        if evidence_type in definition.supported_evidence_types
-    ]
 
 
 def definitions_for_components(component_names: set[str]) -> list[MarkdownComponentDefinition]:
