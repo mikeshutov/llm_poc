@@ -33,12 +33,24 @@ class EvidenceView(BaseModel):
     summary: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    supported_components: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def set_canonical_id(self) -> "EvidenceView":
         if not self.canonical_id:
             self.canonical_id = self.id
         return self
+
+    @field_validator("supported_components", mode="before")
+    @classmethod
+    def normalize_supported_components(cls, value: object) -> list[str]:
+        if not isinstance(value, (list, tuple, set)):
+            return []
+        return list(dict.fromkeys(
+            component.strip()
+            for component in value
+            if isinstance(component, str) and component.strip()
+        ))
 
     @field_validator("data", "metadata", mode="before")
     @classmethod

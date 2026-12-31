@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from api.domains.agents.router import router as agents_router
 from api.domains.auth.router import router as auth_router
 from api.domains.conversations.router import router as conversations_router
+from api.domains.evidence.router import router as evidence_router
 from api.domains.files.router import router as files_router
 from api.domains.identity.router import router as identity_router
 from api.domains.jobs.router import router as jobs_router
@@ -21,6 +22,7 @@ for domain_router in (
     identity_router,
     jobs_router,
     conversations_router,
+    evidence_router,
     turns_router,
     files_router,
     agents_router,

@@ -105,6 +105,7 @@ from capabilities.registry.constants import TOOL_RESULT_TYPE_TIME
 from capabilities.registry.constants import TOOL_RESULT_TYPE_TONE
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WEATHER
 from common.cache.policy import ToolCachePolicy
+from common.markdown_components import MarkdownComponentName
 from capabilities.retry.policy import RetryPolicy
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WEB_SEARCH_RESULTS
 from capabilities.registry.constants import TOOL_RESULT_TYPE_WEB_PAGE
@@ -156,6 +157,7 @@ FOOD_TOOLS = [
     Tool(
         search_meals, can_run_concurrently=True,
         result_type=TOOL_RESULT_TYPE_MEAL_RESULTS,
+        supported_components=(MarkdownComponentName.CARDS,),
         cache_policy=ToolCachePolicy(3600),
     ),
     Tool(search_cocktails, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_COCKTAIL_RESULTS, cache_policy=ToolCachePolicy(3600)),
@@ -164,8 +166,8 @@ MATH_TOOLS = [Tool(calculate, can_run_concurrently=True, version=4, result_type=
 CODE_EXECUTION_TOOLS = [Tool(code_execute, result_type=TOOL_RESULT_TYPE_CODE_EXECUTION, version=3)]
 GAMES_TOOLS = [
     Tool(get_commander_details, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_DECKS, cache_policy=ToolCachePolicy(3600)),
-    Tool(get_commander_cards, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CARD_RESULTS, cache_policy=ToolCachePolicy(3600)),
-    Tool(search_magic_cards, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CARD_RESULTS, cache_policy=ToolCachePolicy(3600)),
+    Tool(get_commander_cards, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CARD_RESULTS, supported_components=(MarkdownComponentName.CARDS,), cache_policy=ToolCachePolicy(3600)),
+    Tool(search_magic_cards, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_CARD_RESULTS, supported_components=(MarkdownComponentName.CARDS,), cache_policy=ToolCachePolicy(3600)),
     Tool(get_magic_card_rulings, can_run_concurrently=True, result_type=TOOL_RESULT_TYPE_RULES, cache_policy=ToolCachePolicy(3600)),
 ]
 MEMORY_TOOLS = [
@@ -295,4 +297,9 @@ def get_tool_result_type(name: str) -> str:
     if tool is None:
         return TOOL_RESULT_TYPE_GENERIC
     return tool.result_type or TOOL_RESULT_TYPE_GENERIC
+
+
+def get_tool_supported_components(name: str) -> tuple[str, ...]:
+    tool = TOOLS_BY_NAME.get(name)
+    return tool.supported_components if tool is not None else ()
 
