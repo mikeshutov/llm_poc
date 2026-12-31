@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator,
 
 from common.constants import JSON_MODE
 from common.html_text import html_to_plain_text, normalize_html_values
+from common.markdown_components import supported_components_for_evidence_type
 from retrieval.reranker_models.reranker import Candidate
 
 
@@ -33,12 +34,26 @@ class EvidenceView(BaseModel):
     summary: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    supported_components: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def set_canonical_id(self) -> "EvidenceView":
         if not self.canonical_id:
             self.canonical_id = self.id
+        if not self.supported_components:
+            self.supported_components = supported_components_for_evidence_type(self.type)
         return self
+
+    @field_validator("supported_components", mode="before")
+    @classmethod
+    def normalize_supported_components(cls, value: object) -> list[str]:
+        if not isinstance(value, (list, tuple, set)):
+            return []
+        return list(dict.fromkeys(
+            component.strip()
+            for component in value
+            if isinstance(component, str) and component.strip()
+        ))
 
     @field_validator("data", "metadata", mode="before")
     @classmethod
