@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
+from enum import StrEnum
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -11,12 +14,13 @@ class MarkdownComponentDefinition(BaseModel):
     description: str
 
 
-MARKDOWN_COMPONENT_CARDS = "cards"
+class MarkdownComponentName(StrEnum):
+    CARDS = "cards"
 
 
-MARKDOWN_COMPONENTS: dict[str, MarkdownComponentDefinition] = {
-    MARKDOWN_COMPONENT_CARDS: MarkdownComponentDefinition(
-        name=MARKDOWN_COMPONENT_CARDS,
+MARKDOWN_COMPONENTS: dict[MarkdownComponentName, MarkdownComponentDefinition] = {
+    MarkdownComponentName.CARDS: MarkdownComponentDefinition(
+        name=MarkdownComponentName.CARDS,
         syntax=":cards[scoped_evidence_id,scoped_evidence_id]",
         description=(
             "Render one or more supported evidence records as visual cards. "
@@ -26,12 +30,15 @@ MARKDOWN_COMPONENTS: dict[str, MarkdownComponentDefinition] = {
 }
 
 
-def definitions_for_components(component_names: set[str]) -> list[MarkdownComponentDefinition]:
-    return [
-        definition
-        for name, definition in MARKDOWN_COMPONENTS.items()
-        if name in component_names
-    ]
+def definitions_for_components(component_names: Iterable[str]) -> list[MarkdownComponentDefinition]:
+    definitions: list[MarkdownComponentDefinition] = []
+    for name in component_names:
+        try:
+            component_name = MarkdownComponentName(name)
+        except ValueError:
+            continue
+        definitions.append(MARKDOWN_COMPONENTS[component_name])
+    return definitions
 
 
 def definitions_for_evidence(evidence_steps: list[object]) -> list[MarkdownComponentDefinition]:
