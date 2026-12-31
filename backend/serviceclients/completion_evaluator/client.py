@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import requests
 from pydantic import ValidationError
 
+from common.constants import JSON_MODE
 from serviceclients.completion_evaluator.models import CompletionEvaluatorRequest, CompletionEvaluatorResult
 
 
@@ -22,7 +23,7 @@ class CompletionEvaluatorClient:
         try:
             response = requests.post(
                 f"{self.base_url.rstrip('/')}/evaluate",
-                json=CompletionEvaluatorRequest(premise=premise, hypothesis=hypothesis).model_dump(mode="json"),
+                json=CompletionEvaluatorRequest(premise=premise, hypothesis=hypothesis).model_dump(mode=JSON_MODE),
                 timeout=self.timeout_seconds,
             )
             response.raise_for_status()

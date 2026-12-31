@@ -6,6 +6,7 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 from requests.exceptions import RequestException
 
+from common.constants import JSON_MODE
 from capabilities.registry.constants import TOOL_NAME_GET_WEATHER, TOOL_RESULT_TYPE_WEATHER
 from integrations.open_meteo import OPEN_METEO_WEBSITE_URL, OpenMeteoClient
 from integrations.open_meteo.models import DailyWeather
@@ -33,14 +34,14 @@ def _tool_result(location, daily: DailyWeather) -> ToolResult:
         summary=summary,
         source=TOOL_NAME_GET_WEATHER,
         type=TOOL_RESULT_TYPE_WEATHER,
-        metadata={"daily": daily.model_dump(mode="json"), "country": location.country, "timezone": location.timezone},
+        metadata={"daily": daily.model_dump(mode=JSON_MODE), "country": location.country, "timezone": location.timezone},
         data={
             "item_id": location_name,
             "title": "Weather Forecast",
             "urls": [EvidenceUrl(url=OPEN_METEO_WEBSITE_URL, url_type=EvidenceUrlType.WEBSITE)],
             "location_name": location_name,
         })
-    return ToolResult(result={"location": location.model_dump(mode="json"), "daily": daily.model_dump(mode="json")}, evidence=[evidence])
+    return ToolResult(result={"location": location.model_dump(mode=JSON_MODE), "daily": daily.model_dump(mode=JSON_MODE)}, evidence=[evidence])
 
 
 @tool(

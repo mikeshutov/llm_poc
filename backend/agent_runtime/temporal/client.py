@@ -47,7 +47,7 @@ def _build_orchestrator_result(reference: AgentRequestReference) -> Orchestrator
     return OrchestratorResult(
         agent_result=AgentResult(
             tool_call_ids=[UUID(value) for value in agent_result.tool_call_ids],
-            relevant_evidence_ids=[UUID(value) for value in agent_result.relevant_evidence_ids],
+            relevant_evidence_ids=list(agent_result.relevant_evidence_ids),
             answer_status=AnswerStatus(agent_result.answer_status),
             execution_status=ExecutionStatus(agent_result.execution_status),
         ),

@@ -16,6 +16,7 @@ from db.connection import get_connection
 class AssetRepository:
     def __init__(self, conn: psycopg.Connection | None = None):
         self._conn = conn or get_connection()
+        self._chunk_repository = AssetChunkRepository(self._conn)
 
     @staticmethod
     def _normalize_user_id(user_id: str | None) -> str | None:
@@ -76,7 +77,7 @@ class AssetRepository:
             assert file_data is not None
             file_asset = self._file_from_row({**asset, **file_data})
             if index_content:
-                AssetChunkRepository(self._conn).ensure_asset_chunk(file_asset)
+                self._chunk_repository.ensure_asset_chunk(file_asset)
             return file_asset
 
     def delete_file(
@@ -142,7 +143,7 @@ class AssetRepository:
             chunk_source = "\n".join(
                 part for part in (f"Title: {title}", f"URL: {url}", content.strip()) if part
             )
-            AssetChunkRepository(self._conn).replace_content(page.id, page.asset_type, [chunk_source])
+            self._chunk_repository.replace_content(page.id, page.asset_type, [chunk_source])
             return page
 
     def update_file_path(self, asset_id: UUID, *, storage_path: str, name: str, user_id: str | None = None) -> bool:
@@ -261,7 +262,7 @@ class AssetRepository:
                 metadata=row["metadata"],
                 created_at=row["created_at"],
             )
-            AssetChunkRepository(self._conn).ensure_asset_chunk(
+            self._chunk_repository.ensure_asset_chunk(
                 Asset(
                     id=reference.id,
                     user_id=reference.user_id,

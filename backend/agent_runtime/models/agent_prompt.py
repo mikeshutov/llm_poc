@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from common.constants import JSON_MODE
 from common.config import ROLE_ASSISTANT, ROLE_TOOL, ROLE_USER, UTF8_ENCODING
 from common.data import bounded_json_value, is_meaningful_prompt_value, prune_empty_prompt_values
 from common.tokenization import count_tokens
@@ -163,7 +164,7 @@ class AgentPrompt:
                     include_tone=bool(metadata.get("include_tone", False)),
                 )
             elif key == PromptSectionKeys.CONVERSATION_CONTEXT and self.conversation_context is not None:
-                value = self.conversation_context.model_dump(mode="json")
+                value = self.conversation_context.model_dump(mode=JSON_MODE)
             elif key == PromptSectionKeys.AVAILABLE_TOOL_CATEGORIES:
                 value = self._normalize_section_value(self.available_tool_categories)
             elif key == PromptSectionKeys.AVAILABLE_TOOLS:
@@ -399,7 +400,7 @@ class AgentPrompt:
                         "evaluation_fields": list(step.evaluation_fields),
                         "metadata": dict(step.metadata),
                         "no_results": step.no_results,
-                        "evidence": [evidence.model_dump(mode="json") for evidence in step.evidence],
+                        "evidence": [evidence.model_dump(mode=JSON_MODE) for evidence in step.evidence],
                     }
                 )
             )

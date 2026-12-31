@@ -18,6 +18,7 @@ from capabilities.registry.repository.plan_repository import PlanRepository
 class JobRepository:
     def __init__(self, conn: psycopg.Connection | None = None):
         self._conn = conn or get_connection()
+        self._plan_repository = PlanRepository(self._conn)
 
     @staticmethod
     def _job_from_row(row: dict[str, Any]) -> Job:
@@ -205,7 +206,7 @@ class JobRepository:
             return None
         next_version = current_job.plan_version if current_job.current_plan_id is None else current_job.plan_version + 1
         prompt_hash = self._prompt_hash(current_job.prompt)
-        plan_id = PlanRepository(self._conn).save_job_plan(
+        plan_id = self._plan_repository.save_job_plan(
             job_id=job_id,
             user_id=resolved_user_id,
             plan=plan,

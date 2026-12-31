@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from common.config import ROLE_ASSISTANT, ROLE_TOOL
+from common.constants import JSON_MODE
 from common.data import bounded_json_value
 from agent_runtime.tool_payload import serialize_tool_payload
 from common.signatures import build_signature
@@ -42,6 +43,10 @@ class MessageToolRepository:
             repository = repository._message_repo
         self._repo = repository
 
+    @property
+    def connection(self):
+        return self._repo.connection
+
     @staticmethod
     def _sanitize_for_storage(value: Any) -> Any:
         return bounded_json_value(value, max_bytes=16_000)
@@ -50,8 +55,10 @@ class MessageToolRepository:
     def _evidence_for_storage(cls, evidence: Any) -> list[dict[str, Any]]:
         result = []
         for item in evidence or []:
-            if isinstance(item, BaseModel):
-                item = item.model_dump(mode="json")
+            if isinstance(item, EvidenceView):
+                item = item.storage_payload()
+            elif isinstance(item, BaseModel):
+                item = item.model_dump(mode=JSON_MODE)
             elif isinstance(item, dict):
                 item = dict(item)
             result.append(cls._sanitize_for_storage(item))
@@ -130,7 +137,7 @@ class MessageToolRepository:
         result_payload = {
             "tool_name": QUESTION_TOOL_NAME,
             "status": QUESTION_TOOL_ANSWERED_STATUS,
-            "questions": [answer.model_dump(mode="json") for answer in answers],
+            "questions": [answer.model_dump(mode=JSON_MODE) for answer in answers],
         }
         messages = self._repo.list_messages(roundtrip_id, include_internal=True)
         for message in reversed(messages):

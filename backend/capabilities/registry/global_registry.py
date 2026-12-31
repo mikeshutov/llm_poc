@@ -27,7 +27,11 @@ from capabilities.tools.profile import (
     update_user_tone,
 )
 from capabilities.tools.user_attributes import upsert_user_attribute
-from common.cache.repository import InvalidCachePayloadError, ToolCacheRepository
+from common.cache.repository import (
+    InvalidCachePayloadError,
+    ToolCacheRepository,
+)
+from retrieval.evidence import ToolResult
 from agent_runtime.context import current_agent_state
 from agent_runtime.persistence.errors import AgentStatePersistenceError
 from agent_runtime.models.agent_profile import AgentKind, AgentProfile
@@ -234,7 +238,9 @@ class ToolRegistry:
                 self._acquire_rate_limit_slot(tool)
                 try:
                     output = tool.invoke(tool_input or {})
-                    if cache_repository is not None:
+                    if cache_repository is not None and not (
+                        isinstance(output, ToolResult) and output.evidence
+                    ):
                         try:
                             cache_repository.put(
                                 tool=tool,

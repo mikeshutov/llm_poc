@@ -8,6 +8,7 @@ from typing import Any, Protocol
 import requests
 from pydantic import ValidationError
 
+from common.constants import JSON_MODE
 from retrieval.reranker_models import (
     Candidate,
     RerankerRequest,
@@ -64,7 +65,7 @@ class RerankerClient:
         try:
             response = requests.post(
                 f"{self.base_url.rstrip('/')}/rerank",
-                json=RerankerRequest(query=query, candidates=candidates).model_dump(mode="json"),
+                json=RerankerRequest(query=query, candidates=candidates).model_dump(mode=JSON_MODE),
                 timeout=self.timeout_seconds,
             )
             response.raise_for_status()

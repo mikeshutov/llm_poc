@@ -39,7 +39,9 @@ def lookup_evidence(evidence_ids: list[str]) -> ToolResult:
         )
     )
     active_state = current_agent_state.get()
-    active_user_id = active_state.execution_context.user_profile.user_id if active_state is not None else None
+    if active_state is None:
+        raise ValueError("An active agent context is required for evidence lookup")
+    active_user_id = active_state.execution_context.user_profile.user_id
     evidence_by_id = EvidenceRepository().get_by_ids(
         normalized_ids,
         user_id=active_user_id,

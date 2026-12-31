@@ -23,7 +23,7 @@ class MainState:
     discovery_query: str = ""
     discovery_query_embedding: list[float] | None = None
     missing_information: list[str] = field(default_factory=list)
-    relevant_evidence_ids: list[UUID] = field(default_factory=list)
+    relevant_evidence_ids: list[str] = field(default_factory=list)
     plan: Plan | None = None
     main_agent_state: AgentState | None = None
     direct_tool_results: list[ToolResult] = field(default_factory=list)
@@ -58,7 +58,7 @@ class MainState:
 
         register_agent_tools(self.agent_profiles, user_id=self.execution_context.user_profile.user_id)
 
-    def gather_relevant_evidence_ids(self) -> list[UUID]:
+    def gather_relevant_evidence_ids(self) -> list[str]:
         if self.main_agent_state is None:
             return []
         return list(dict.fromkeys(self.main_agent_state.result.relevant_evidence_ids))

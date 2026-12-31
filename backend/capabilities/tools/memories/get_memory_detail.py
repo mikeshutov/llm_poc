@@ -6,6 +6,7 @@ from uuid import UUID
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
+from common.constants import JSON_MODE
 from llm.conversation_model_config import ConversationModelConfig
 from conversation.repository.repo_factory import get_conversation_repo, get_message_repo
 from retrieval.evidence import EvidenceView, ToolResult
@@ -138,7 +139,7 @@ def get_memory_detail(roundtrip_id: str) -> ToolResult:
         summary=result.summary.strip() or "Retrieved prior conversation memory detail.",
         source=TOOL_NAME_GET_MEMORY_DETAIL,
         type=TOOL_RESULT_TYPE_MEMORY_DETAIL,
-        metadata=metadata.model_dump(mode="json", exclude_none=True),
+        metadata=metadata.model_dump(mode=JSON_MODE, exclude_none=True),
         data={
             "item_id": result.roundtrip_id,
             "title": result.title.strip() or "Memory Detail",

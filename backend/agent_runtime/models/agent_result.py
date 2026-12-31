@@ -25,7 +25,7 @@ class ExecutionStatus(StrEnum):
 @dataclass(frozen=True)
 class AgentResult:
     tool_call_ids: list[UUID] = field(default_factory=list)
-    relevant_evidence_ids: list[UUID] = field(default_factory=list)
+    relevant_evidence_ids: list[str] = field(default_factory=list)
     answer_status: AnswerStatus = AnswerStatus.PENDING
     execution_status: ExecutionStatus = ExecutionStatus.PENDING
 
@@ -38,7 +38,7 @@ class AgentResult:
         self,
         *,
         tool_call_ids: list[UUID] | None = None,
-        relevant_evidence_ids: list[UUID] | None = None,
+        relevant_evidence_ids: list[str] | None = None,
         answer_status: AnswerStatus | None = None,
         execution_status: ExecutionStatus | None = None,
     ) -> "AgentResult":

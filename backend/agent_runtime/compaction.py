@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from common.constants import JSON_MODE
 from retrieval.evidence import ToolResult
 
 
@@ -32,6 +33,6 @@ def tool_result_for_prompt(result: ToolResult) -> ToolResult:
     if result.visible_evidence_ids is None:
         return result
     return ToolResult.model_validate({
-        **filter_evidence(result.model_dump(mode="json"), set(result.visible_evidence_ids)),
+        **filter_evidence(result.model_dump(mode=JSON_MODE), set(result.visible_evidence_ids)),
         "visible_evidence_ids": result.visible_evidence_ids,
     })

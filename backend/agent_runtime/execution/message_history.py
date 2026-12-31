@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from langchain_core.messages import AIMessage, ToolMessage
 
+from common.constants import JSON_MODE
 from agent_runtime.tool_payload import serialize_tool_payload
 from agent_runtime.compaction import tool_result_for_prompt
 from agent_runtime.models.agent_profile import AgentExecutionStrategy
@@ -24,11 +25,11 @@ def _model_facing_tool_result(result: ToolResult) -> dict:
         "iteration": result.iteration,
         "hypothesis": result.hypothesis,
         "result": serialize_tool_payload(result.result, max_bytes=12_000),
-        "tool_metadata": result.tool_metadata.model_dump(mode="json", exclude_none=True),
-        "evidence": [evidence.model_dump(mode="json") for evidence in result.evidence],
+        "tool_metadata": result.tool_metadata.model_dump(mode=JSON_MODE, exclude_none=True),
+        "evidence": [evidence.model_dump(mode=JSON_MODE) for evidence in result.evidence],
     }
     if result.state is not None:
-        payload["state"] = result.state.model_dump(mode="json", exclude_none=True)
+        payload["state"] = result.state.model_dump(mode=JSON_MODE, exclude_none=True)
     return payload
 
 

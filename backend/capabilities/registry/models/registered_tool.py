@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from capabilities.registry.constants import TOOL_RESULT_TYPE_GENERIC
 from capabilities.registry.models.tool_definition import RateLimitPolicy
 from capabilities.retry.policy import RetryPolicy
 
@@ -15,7 +16,7 @@ class RegisteredTool(BaseModel):
     name: str
     version: int = 1
     description: str = ""
-    result_type: str = "generic"
+    result_type: str = TOOL_RESULT_TYPE_GENERIC
     rate_limit_key: str | None = None
     retry_policy: RetryPolicy = Field(default_factory=RetryPolicy)
     rate_limit_policy: RateLimitPolicy | None = None

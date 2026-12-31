@@ -5,6 +5,7 @@ from time import perf_counter
 from langsmith import traceable
 from langchain_core.tools import BaseTool
 
+from common.constants import JSON_MODE
 from common.data import sanitize_for_json_storage
 from common.logging import compact_trace_inputs, compact_trace_outputs, record_node_log
 from agent_runtime.models.agent_state import AgentState
@@ -139,7 +140,7 @@ def run_planner(agent_state: AgentState) -> AgentState:
     if not plan.steps:
         agent_state.node_states.evaluator.evaluation_status = EVALUATION_STATUS_TERMINAL
 
-    plan_steps = [step.model_dump(mode="json") for step in plan.steps]
+    plan_steps = [step.model_dump(mode=JSON_MODE) for step in plan.steps]
     payload = {
         "agent_name": agent_state.agent_profile.name,
         "kind": LogEventType.PLAN,

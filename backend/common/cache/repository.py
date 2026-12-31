@@ -25,6 +25,8 @@ class InvalidCachePayloadError(ValueError):
 
 
 def encode_cache_output(output_payload: Any) -> dict[str, Any]:
+    if isinstance(output_payload, ToolResult) and output_payload.evidence:
+        raise ValueError("Evidence-bearing tool results cannot be cached")
     output_kind = CACHE_OUTPUT_KIND_TOOL_RESULT if isinstance(output_payload, ToolResult) else CACHE_OUTPUT_KIND_RAW
     return {
         CACHE_PAYLOAD_VERSION_KEY: CACHE_PAYLOAD_VERSION,
@@ -44,8 +46,13 @@ def decode_cache_output(payload: Any) -> Any:
         return payload.get(CACHE_OUTPUT_KEY)
     if output_kind == CACHE_OUTPUT_KIND_TOOL_RESULT:
         try:
-            return ToolResult.model_validate(payload[CACHE_OUTPUT_KEY])
+            output = ToolResult.model_validate(payload[CACHE_OUTPUT_KEY])
+            if output.evidence:
+                raise InvalidCachePayloadError("cached tool result contains evidence")
+            return output
         except (KeyError, TypeError, ValueError) as exc:
+            if isinstance(exc, InvalidCachePayloadError):
+                raise
             raise InvalidCachePayloadError("invalid cached ToolResult payload") from exc
     raise InvalidCachePayloadError(f"unsupported cache output kind: {output_kind!r}")
 
