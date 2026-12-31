@@ -194,6 +194,9 @@ function toResultBlocks(
           data: item.data && typeof item.data === "object" ? (item.data as Record<string, unknown>) : {},
           metadata:
             item.metadata && typeof item.metadata === "object" ? (item.metadata as Record<string, unknown>) : {},
+          supportedComponents: Array.isArray(item.supported_components)
+            ? item.supported_components.filter((value): value is string => typeof value === "string")
+            : [],
         }
       })
       .filter((item): item is Evidence => item !== null)

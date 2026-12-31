@@ -1,5 +1,6 @@
 import { render, screen } from "../../test/test-utils"
-import { describe, expect, it } from "vitest"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { describe, expect, it, vi } from "vitest"
 import { AssistantResult } from "./assistant-result"
 
 describe("AssistantResult", () => {
@@ -94,5 +95,37 @@ describe("AssistantResult", () => {
     expect(screen.getAllByText("Pasta")).not.toHaveLength(0)
     expect(screen.getByText("Dinner | Italian")).toBeInTheDocument()
     expect(screen.getByText("This card enters tapped.")).toBeInTheDocument()
+  })
+
+  it("retrieves and renders evidence referenced by a markdown directive", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          {
+            id: "c42_r8_e1",
+            source: "magic",
+            type: "magic_card_results",
+            summary: "A card result",
+            data: { title: "Fetched card" },
+            metadata: {},
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AssistantResult content="Fallback" blocks={[{ id: "markdown", content: "Here is :cards[c42_r8_e1]" }]} />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText("Fetched card")).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/evidence?ids=c42_r8_e1",
+      expect.objectContaining({ headers: expect.any(Object) }),
+    )
+    fetchMock.mockRestore()
   })
 })

@@ -48,6 +48,7 @@ export type Evidence = {
   summary: string
   data: Record<string, unknown>
   metadata: Record<string, unknown>
+  supportedComponents?: string[]
 }
 
 export type ResultBlock = {

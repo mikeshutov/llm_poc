@@ -3,6 +3,7 @@ import remarkGfm from "remark-gfm"
 import { resolveApiResourceUrl } from "../../api"
 import { EVIDENCE_TYPES, RESULT_BLOCK_KIND } from "../../constants/domain-values"
 import type { Evidence, EvidenceCard, ResultBlock } from "../../types/domain"
+import { EvidenceMarkdownComponent, parseMarkdownComponents } from "./markdown-evidence-components"
 
 export function AssistantResult({ blocks, content }: { blocks?: ResultBlock[]; content: string }) {
   const renderedBlocks = blocks?.length ? blocks : [{ id: "fallback", kind: RESULT_BLOCK_KIND.MARKDOWN, content }]
@@ -30,27 +31,49 @@ function ResultBlockView({ block }: { block: ResultBlock }) {
   return (
     <>
       <div className="markdown-content max-w-none text-sm text-marble">
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          urlTransform={(url) => resolveApiResourceUrl(url) ?? ""}
-          components={{
-            a: ({ href, children }) => (
-              <a
-                href={resolveApiResourceUrl(href)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-marble-muted underline hover:text-marble-bright"
-              >
-                {children}
-              </a>
-            ),
-          }}
-        >
-          {block.content ?? ""}
-        </ReactMarkdown>
+        <MarkdownContent content={block.content ?? ""} />
       </div>
       {special.some(isMagicCard) && <MagicCardGrid cards={special.filter(isMagicCard)} />}
+      {special.some(isMeal) && <MagicCardGrid cards={special.filter(isMeal)} />}
       {special.some(isRuling) && <RulingsTable rows={special.filter(isRuling).map(toRulingRow)} />}
+    </>
+  )
+}
+
+function MarkdownContent({ content }: { content: string }) {
+  const parts = parseMarkdownComponents(content)
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.kind === "text" ? (
+          <ReactMarkdown
+            key={`markdown-${index}`}
+            remarkPlugins={[remarkGfm]}
+            urlTransform={(url) => resolveApiResourceUrl(url) ?? ""}
+            components={{
+              a: ({ href, children }) => (
+                <a
+                  href={resolveApiResourceUrl(href)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-marble-muted underline hover:text-marble-bright"
+                >
+                  {children}
+                </a>
+              ),
+            }}
+          >
+            {part.value}
+          </ReactMarkdown>
+        ) : (
+          <EvidenceMarkdownComponent
+            key={`${part.name}-${index}`}
+            name={part.name}
+            evidenceIds={part.evidenceIds}
+            source={part.source}
+          />
+        ),
+      )}
     </>
   )
 }
@@ -105,6 +128,7 @@ function MagicCardGrid({ cards }: { cards: Evidence[] }) {
           ? item.metadata.color_identity.join(", ")
           : "Colorless"
         const typeLine = stringValue(item.metadata.type_line)
+        const mealDetails = [item.metadata.category, item.metadata.area].map(stringValue).filter(Boolean).join(" | ")
         const oracleText = stringValue(item.data.oracle_text)
         return (
           <article key={item.id} className="overflow-hidden rounded-xl border border-marble-border bg-marble-bright">
@@ -113,9 +137,13 @@ function MagicCardGrid({ cards }: { cards: Evidence[] }) {
             )}
             <div className="space-y-1 p-3 text-xs">
               <div className="font-semibold text-charcoal">{card.title}</div>
-              <div className="text-marble-muted">
-                CMC {stringValue(item.data.cmc) || "Unknown"} | {colors}
-              </div>
+              {isMeal(item) ? (
+                mealDetails && <div className="text-marble-muted">{mealDetails}</div>
+              ) : (
+                <div className="text-marble-muted">
+                  CMC {stringValue(item.data.cmc) || "Unknown"} | {colors}
+                </div>
+              )}
               {typeLine && <div className="text-marble-muted">{typeLine}</div>}
               {oracleText && <p className="whitespace-pre-wrap text-marble-text">{oracleText}</p>}
               {card.url && (

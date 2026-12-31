@@ -1,4 +1,5 @@
 from conversation.models.context import ConversationContext
+from common.markdown_components import definitions_for_evidence
 from agent_runtime.models.agent_profile import DEFAULT_SYNTHESIS_INSTRUCTION
 from agent_runtime.models.agent_prompt import (
     AgentPrompt,
@@ -46,6 +47,7 @@ def build_synthesis_prompt(evidence: list[EvidenceStep], state: AgentState | Mai
             apply_profile_personalization=_has_profile_information(state),
         ),
         evidence=evidence,
+        markdown_components=definitions_for_evidence(evidence),
         schema=SYNTHESIS_SCHEMA,
         task=state.task if isinstance(state, MainState) else state.inputs.task,
         agent_state=(
@@ -61,6 +63,7 @@ def build_synthesis_prompt(evidence: list[EvidenceStep], state: AgentState | Mai
     prompt.include_section(PromptSectionKeys.RULES)
     prompt.include_section(PromptSectionKeys.CONVERSATION_CONTEXT)
     prompt.include_section(PromptSectionKeys.EVIDENCE)
+    prompt.include_section(PromptSectionKeys.MARKDOWN_COMPONENTS)
     prompt.include_section(PromptSectionKeys.TASK)
     prompt.include_section(PromptSectionKeys.SCHEMA)
     prompt.include_section(PromptSectionKeys.AGENT_STATE)

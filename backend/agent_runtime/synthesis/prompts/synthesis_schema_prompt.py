@@ -4,6 +4,7 @@ Ensure the `roundtrip_summary` field is a detailed plain-language diagnostic sum
 Set `next_question` to a follow-up question or statement only when it is useful; otherwise use an empty string.
 Ground every factual claim and every citation, source title, URL, and date in EVIDENCE. If EVIDENCE does not support the requested answer, say so instead of filling the gap from general knowledge or inventing references.
 Associate each result block with supporting `evidence_ids`; never expose internal IDs in content. Use each evidence reference exactly as it appears in EVIDENCE.
+When EVIDENCE declares supported Markdown components, you may invoke them in content using `:component-name[scoped_id]` or `:component-name[scoped_id,scoped_id]`. Use only declared component names and exact scoped evidence IDs. Component arguments may contain evidence IDs only.
 
 Return only a valid JSON object. Do not include commentary, markdown, or a refusal outside the JSON object.
 You must respond with this shape:

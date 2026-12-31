@@ -15,6 +15,7 @@ from personalization.profile.models import UserProfile
 from conversation.models.context import ConversationContext
 from conversation.models.messages import ConversationMessageKind
 from retrieval.evidence import EvidenceView
+from common.markdown_components import MarkdownComponentDefinition
 from capabilities.discovery.models import AvailableSkill, AvailableTool
 from agent_runtime.models.agent_question import AgentQuestionAnswer
 
@@ -90,6 +91,7 @@ class PromptSectionKeys:
     QUESTION_ANSWERS = "question_answers"
     AGENT_STATE = "agent_state"
     SKILLS = "skills"
+    MARKDOWN_COMPONENTS = "markdown_components"
 
 
 BUILTIN_SECTION_KEYS = (
@@ -106,6 +108,7 @@ BUILTIN_SECTION_KEYS = (
     PromptSectionKeys.QUESTION_ANSWERS,
     PromptSectionKeys.AGENT_STATE,
     PromptSectionKeys.SKILLS,
+    PromptSectionKeys.MARKDOWN_COMPONENTS,
 )
 
 ROLE_RULES_SECTION_KEYS = (PromptSectionKeys.RULES,)
@@ -121,6 +124,7 @@ INPUT_SECTION_KEYS = (
     PromptSectionKeys.QUESTION_ANSWERS,
     PromptSectionKeys.AGENT_STATE,
     PromptSectionKeys.SKILLS,
+    PromptSectionKeys.MARKDOWN_COMPONENTS,
 )
 OUTPUT_CONTRACT_SECTION_KEYS = (PromptSectionKeys.SCHEMA,)
 
@@ -135,6 +139,7 @@ class AgentPrompt:
     available_tool_categories: Any = ""
     available_tools: list[AvailableTool] = field(default_factory=list)
     skills: list[AvailableSkill] = field(default_factory=list)
+    markdown_components: list[MarkdownComponentDefinition] = field(default_factory=list)
     evidence: list[EvidenceStep] | None = None
     missing_information: list[str] = field(default_factory=list)
     evidence_ids: list[str] = field(default_factory=list)
@@ -187,6 +192,8 @@ class AgentPrompt:
                 value = self.agent_state
             elif key == PromptSectionKeys.SKILLS:
                 value = _render_matched_skills(self.skills)
+            elif key == PromptSectionKeys.MARKDOWN_COMPONENTS:
+                value = self._normalize_section_value(self.markdown_components)
             if is_meaningful_prompt_value(value):
                 sections[key] = value
         return prune_empty_prompt_values(sections)
